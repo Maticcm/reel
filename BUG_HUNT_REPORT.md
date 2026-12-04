@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 10
-- **Claimed IDs** BH-A3-010
-- **Stage** Live and fixture verified, preparing Git commit
-- **Scope** Short-landscape player menus clear both docks
-- **Reserved files** packages/obsidian-web/src/components/player/video-player.tsx, packages/obsidian-web/src/components/player/player-menus.tsx, packages/obsidian-web/e2e/reel-captions.spec.ts
-- **Last updated** 2026-12-04 23:00:14 +01:00
-- **Next** Publish the player menu fix and move to live music library interactions.
+- **Cycle** Agent #3 Cycle 11
+- **Claimed IDs** None
+- **Stage** Starting live music library inspection
+- **Scope** Live music navigation, album and artist artwork, player and queue layout
+- **Reserved files** None
+- **Last updated** 2026-12-04 23:00:38 +01:00
+- **Next** Open real Music and an album on integrated main, confirm library content, then inspect queue and transport at short widths with progress reporting suppressed.
 
 ## Executive summary
 
@@ -448,4 +448,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Chromium decoded and paused a 1920 × 1080 Jellyfin transcode. The last run reached advancing video in 6.50 s from Play. Two HLS manifest requests returned 200 and seven media responses returned 206. Both menu tops landed at y=79 with the Back control ending at y=63 at 568 × 320, and at y=81 with the Back control ending at y=65 at 844 × 390. Both menus scrolled at 568 × 320 and restored keyboard focus on Escape at both landscape sizes and 1440 × 900. Playback reporting was intercepted to protect the shared account. Durable progress and actual subtitle synchronization were outside this check.
 - **Fixture verified** The new browser regression reproduced the overlap before the fix. All nine caption and player-preview Chromium tests passed after it. Targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Evidence** Local Agent #3 captures `live-cycle10-568-tracks.png`, `live-cycle10-after-568-tracks.png`, and corresponding settings and 844 px captures in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-010`.
+- **Status** Verified and pushed as commit 50c5fca8330fc8028657ef75edaa3ee26a063eaa on branch codex/reel-agent3-bh-a3-010. GitHub returned the same commit for the branch tip immediately after the push.
