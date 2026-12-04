@@ -229,6 +229,7 @@ export async function fetchDetailEpisodes(
   seasonId?: string
 ): Promise<BaseItemDto[]> {
   const result: BaseItemDto[] = [];
+  const pageSize = 200;
   let startIndex = 0;
   // Page the API instead of truncating long-running series at a server default page size.
   while (true) {
@@ -241,7 +242,7 @@ export async function fetchDetailEpisodes(
         isMissing: false,
         fields: [ItemFields.Overview],
         startIndex,
-        limit: 200,
+        limit: pageSize,
         enableUserData: true
       },
       { signal }
@@ -255,12 +256,10 @@ export async function fetchDetailEpisodes(
       )
     );
     startIndex += items.length;
-    if (
-      items.length < 200 ||
-      result.length === previousCount ||
-      (data.TotalRecordCount !== undefined && startIndex >= data.TotalRecordCount)
-    )
-      break;
+    const reachedEnd = data.TotalRecordCount === undefined
+      ? items.length < pageSize
+      : startIndex >= data.TotalRecordCount;
+    if (reachedEnd || result.length === previousCount) break;
   }
   return orderEpisodes(result);
 }

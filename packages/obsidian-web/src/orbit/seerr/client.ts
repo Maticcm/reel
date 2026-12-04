@@ -128,9 +128,15 @@ export function extractDownloadProgress(
   let total = 0;
   let left = 0;
   for (const item of downloadStatus) {
-    if (typeof item.size === 'number' && item.size > 0) {
+    if (
+      typeof item.size === 'number' &&
+      Number.isFinite(item.size) &&
+      item.size > 0 &&
+      typeof item.sizeLeft === 'number' &&
+      Number.isFinite(item.sizeLeft)
+    ) {
       total += item.size;
-      left += typeof item.sizeLeft === 'number' ? Math.max(0, item.sizeLeft) : 0;
+      left += Math.max(0, Math.min(item.size, item.sizeLeft));
     }
   }
   if (total <= 0) return 0;
@@ -295,7 +301,12 @@ export class SeerrClient {
     try {
       const list = await this.requestJson<{ results?: SeerrUserDto[] }>('/api/v1/user?take=100');
       const users = list.results ?? [];
-      const exactId = users.find((u) => u.jellyfinUserId === jellyfinUserId);
+      const normalizeId = (value?: string) =>
+        value?.replaceAll('-', '').trim().toLowerCase() ?? '';
+      const targetNormalizedId = normalizeId(jellyfinUserId);
+      const exactId = targetNormalizedId
+        ? users.find((u) => normalizeId(u.jellyfinUserId) === targetNormalizedId)
+        : undefined;
       if (exactId) return exactId;
       if (username) {
         const lower = username.trim().toLowerCase();
@@ -330,10 +341,13 @@ export class SeerrClient {
     const res = await this.requestJson<{ results?: SeerrDiscoverItemDto[] }>(
       `/api/v1/discover/trending?page=${page}`
     );
-    return (res.results ?? []).filter(
-      (item): item is SeerrDiscoverItemDto =>
-        item.mediaType === 'movie' || item.mediaType === 'tv' || Boolean(item.title || item.name)
-    );
+    return (res.results ?? []).filter((item): item is SeerrDiscoverItemDto => {
+      const rawType = (item as { mediaType?: string }).mediaType;
+      if (typeof rawType === 'string' && rawType.length > 0) {
+        return rawType === 'movie' || rawType === 'tv';
+      }
+      return Boolean(item.title || item.name);
+    });
   }
 
   async getRecommendationsForSeed(
