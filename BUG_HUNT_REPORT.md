@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** BH-A3-009
-- **Stage** Verified, preparing Git commit
-- **Scope** Global search with a reduced visual viewport
-- **Reserved files** packages/obsidian-web/src/app/globals.css, packages/obsidian-web/e2e/reel-search.spec.ts
-- **Last updated** 2026-12-04 22:49:15 +01:00
-- **Next** Publish the search dialog fix, then test playback menus on short landscape viewports.
+- **Cycle** Agent #3 Cycle 9
+- **Claimed IDs** None
+- **Stage** Starting playback menu visual inspection
+- **Scope** Playback settings, audio and caption menus at short landscape heights
+- **Reserved files** None
+- **Last updated** 2026-12-04 22:49:39 +01:00
+- **Next** Open Playback settings, Audio, and Captions with a Jellyfin fixture at 568 × 320 and 844 × 390. Inspect panel bounds and keyboard focus.
 
 ## Executive summary
 
@@ -415,4 +415,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Files** `packages/obsidian-web/src/app/globals.css` and `packages/obsidian-web/e2e/reel-search.spec.ts`.
 - **Verification** The Chromium regression failed before the fix and all seven search tests passed after it. Targeted ESLint and TypeScript passed. Edge measured the 768 × 1024 dialog bottom moving from y=658 to y=356 within the 420 px visible area. The dialog also fit at 844 × 600 with a 300 px visible height and at 390 × 844 with a 270 px visible height. The 1440 × 900 desktop position matched the baseline. These checks simulated viewport geometry in the browser. Physical tablet keyboards were outside this check.
 - **Evidence** Local Agent #3 captures `search-visual-viewport-before-768.png` and `search-visual-viewport-after-768.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-009`.
+- **Status** Verified and pushed as commit a1ec1812cd727a059a8304e17e4b7d96be483126 on branch codex/reel-agent3-bh-a3-009. GitHub returned the same commit for the branch tip immediately after the push.
