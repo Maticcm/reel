@@ -56,7 +56,7 @@ export function extractAuthCredentials(request: Request): {
     }
   }
 
-  if (!token || token.length < 4 || token.length > 512 || /[\r\n\0"\s]/.test(token)) {
+  if (!token || token.length < 4 || token.length > 512) {
     throw new OrbitAuthError('Missing or invalid Jellyfin authentication token.', 401);
   }
 

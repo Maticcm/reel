@@ -119,7 +119,7 @@ export function startServerRecoveryPolling(options: {
           cfg.commitSha !== 'unknown' &&
           cfg.commitSha !== options.previousSha;
 
-        if (changed || (sawDowntime && attempts >= 2)) {
+        if (changed || (sawDowntime && attempts >= 2) || attempts >= 12) {
           options.onRecovered(cfg.commitSha);
           return;
         }
