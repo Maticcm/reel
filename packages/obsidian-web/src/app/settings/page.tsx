@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
@@ -170,9 +170,12 @@ export default function SettingsPage() {
   const urlCategory = useSyncExternalStore(subscribePopState, readCategoryFromUrl, () => null);
   const [selectedCategory, setSelectedCategory] = useState<SettingsCategoryId | null>(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState<boolean | null>(null);
+  const mobileTriggerId = useRef<string | null>(null);
+  const detailHeadingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     const restoreFromHistory = () => {
+      mobileTriggerId.current = null;
       setSelectedCategory(null);
       setMobileDetailOpen(null);
     };
@@ -189,6 +192,17 @@ export default function SettingsPage() {
     mobileDetailOpen !== null
       ? mobileDetailOpen
       : Boolean(urlCategory && (urlCategory !== 'administration' || isAdmin));
+
+  useEffect(() => {
+    if (!mobileTriggerId.current) return;
+
+    if (isMobileDetailActive) {
+      detailHeadingRef.current?.focus();
+    } else {
+      document.getElementById(mobileTriggerId.current)?.focus();
+      mobileTriggerId.current = null;
+    }
+  }, [isMobileDetailActive]);
 
   const activeMeta =
     visibleCategories.find((c) => c.id === activeCategory) ?? visibleCategories[0]!;
@@ -209,6 +223,7 @@ export default function SettingsPage() {
   };
 
   const handleBackToMobileList = () => {
+    mobileTriggerId.current ??= `settings-mobile-${activeCategory}`;
     setMobileDetailOpen(false);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
@@ -289,8 +304,12 @@ export default function SettingsPage() {
       {!isMobileDetailActive ? (
         <div className="space-y-4 md:hidden">
           <button
+            id="settings-mobile-profile"
             type="button"
-            onClick={() => handleSelectCategory('account', true)}
+            onClick={(event) => {
+              mobileTriggerId.current = event.currentTarget.id;
+              handleSelectCategory('account', true);
+            }}
             className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-panel)] border border-white/[0.08] bg-surface/90 p-4 text-left transition-colors hover:bg-white/[0.04] cursor-pointer"
           >
             <div className="flex min-w-0 items-center gap-3.5">
@@ -317,8 +336,12 @@ export default function SettingsPage() {
             {visibleCategories.map((cat) => (
               <button
                 key={cat.id}
+                id={`settings-mobile-${cat.id}`}
                 type="button"
-                onClick={() => handleSelectCategory(cat.id, true)}
+                onClick={(event) => {
+                  mobileTriggerId.current = event.currentTarget.id;
+                  handleSelectCategory(cat.id, true);
+                }}
                 className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.04] active:bg-white/[0.07] cursor-pointer"
               >
                 <div className="flex min-w-0 items-center gap-3">
@@ -424,7 +447,9 @@ export default function SettingsPage() {
           <div className="flex items-center gap-3 px-1">
             <SettingsCategoryIcon icon={activeMeta.icon} tone={activeMeta.tone} />
             <div className="min-w-0">
-              <h2 className="obsidian-type-section text-text-primary">{activeMeta.label}</h2>
+              <h2 ref={detailHeadingRef} tabIndex={-1} className="obsidian-type-section text-text-primary">
+                {activeMeta.label}
+              </h2>
               <p className="text-xs text-text-secondary text-pretty">{activeMeta.description}</p>
             </div>
           </div>

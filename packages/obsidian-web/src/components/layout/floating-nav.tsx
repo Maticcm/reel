@@ -257,6 +257,7 @@ export function FloatingNav() {
       {/* Mobile bottom floating Liquid Glass dock */}
       <nav
         aria-label="Mobile navigation"
+        data-mobile-navigation=""
         className="fixed inset-x-0 bottom-0 z-40 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] md:hidden"
       >
         <LiquidGlassSurface

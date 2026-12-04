@@ -10,6 +10,42 @@ const TEST_USER = process.env.OBSIDIAN_TEST_USER ?? 'test';
 const TEST_PASS = process.env.OBSIDIAN_TEST_PASS ?? 'test';
 const VISUAL_DIR = path.resolve(import.meta.dirname, '../test-results/visual-settings');
 
+test('moves and restores keyboard focus when opening mobile Settings details', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await installMediaFixture(page);
+  await page.goto('/settings');
+
+  const categories = page.getByRole('navigation', { name: 'Settings categories mobile' });
+  const entries = [
+    { trigger: categories.getByRole('button', { name: /^Playback/ }), heading: 'Playback' },
+    { trigger: page.getByRole('button', { name: /^Test Reel Test Library/ }), heading: 'Account' }
+  ];
+
+  for (const { trigger, heading } of entries) {
+    await trigger.press('Enter');
+    await expect(page.getByRole('heading', { name: heading, exact: true })).toBeFocused();
+    await page.getByRole('button', { name: 'All Settings', exact: true }).press('Enter');
+    await expect(trigger).toBeFocused();
+  }
+});
+
+test('scrolls focused Playback controls above the mobile navigation dock', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await installMediaFixture(page);
+  await page.goto('/settings?section=playback');
+
+  await page.getByRole('heading', { name: 'Playback', exact: true }).focus();
+  await page.keyboard.press('Tab');
+
+  const quality = page.getByRole('combobox', { name: 'Maximum streaming quality' });
+  await expect(quality).toBeFocused();
+  const dock = page.getByRole('navigation', { name: 'Mobile navigation', exact: true });
+  await expect.poll(async () => {
+    const [control, navigation] = await Promise.all([quality.boundingBox(), dock.boundingBox()]);
+    return control && navigation ? navigation.y - (control.y + control.height) : -Infinity;
+  }).toBeGreaterThanOrEqual(0);
+});
+
 test('keeps the newest local setting when an older Jellyfin save finishes', async ({ page }) => {
   await installMediaFixture(page);
   const firstSave = Promise.withResolvers<void>();
