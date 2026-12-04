@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 28
-- **Claimed IDs** BH-A2-028 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 29
+- **Claimed IDs** BH-A2-029 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live poster fallback and recovery after image transport failure
+- **Scope** Live cast strip keyboard navigation and focus visibility
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:23:57 +01:00
-- **Next** Interrupt one movie poster request in the isolated browser and check fallback, layout stability, and recovery on return.
+- **Last updated** 2026-12-04 23:25:07 +01:00
+- **Next** Tab through the real cast list on a narrow viewport and check that each focused link stays visible and usable.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -531,3 +531,10 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/navigation/navigation-runtime.tsx` and `packages/obsidian-web/e2e/navigation-ready.spec.ts`. The browser regression checks Back and Forward through two separate Movies entries.
 - **Verification** The fixture and live self-hosted run failed before the patch. Afterward the live run restored 7,406 px on the original visit and retained 1,928 px on the second. Chromium navigation-ready 9/9, the seamless-navigation fixture 1 passed with its optional integration case skipped, the focused Firefox and WebKit history checks 4/4, navigation unit tests 4/4, TypeScript, targeted ESLint, and diff checks passed. The first Chromium suite had a trace-file cleanup failure while other Playwright processes shared the results parent; the isolated rerun passed all cases.
 - **GitHub** Fix `541d3d66603ebb4e76a80206890f9fc18d025053` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 28 — BH-A2-028
+
+- **Scope** Live Movies artwork retry, fallback, and navigation recovery using a Chromium touch viewport.
+- **Result** The browser blocked one poster's responsive requests. Reel retried and displayed the allowed base image. With both sources blocked, the fallback retained the card's dimensions and the detail link's accessible name. After removing the fault and returning from detail, the real poster loaded at the same size.
+- **Verification** One Playwright Chromium case against live Jellyfin passed in 8.0s. Request failures were confined to the browser. The probe made no shared account or catalog changes.
+- **GitHub** Report-only cycle. No source fix or regression was confirmed.
