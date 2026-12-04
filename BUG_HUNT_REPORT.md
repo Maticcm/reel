@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 15 — BH-55 released, claiming BH-56`
+- **Current cycle**: `Cycle 16 — Live Integration Hunt (https://video.maticcm.com)`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`
-- **Next free Bug ID for any agent**: `BH-56`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`
+- **Next free Bug ID for any agent**: `BH-57`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-55 fixed, verified, and pushed (8b6ac20) to origin/main` (Updated `2026-12-04 22:45 CET`)
-- **Claimed files**: `None active (BH-55 files released)`
+- **Status**: `BH-56 fixed, fixture verified, and pushed (9b64614) to origin/main — starting live Jellyfin playback/ORBIT/music/captions audit on port 3111` (Updated `2026-12-04 22:52 CET`)
+- **Claimed files**: `None active (BH-56 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -414,3 +414,10 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/public/sw.js` caches the required manifest and lets branding downloads settle independently. An unavailable branding asset no longer aborts installation.
 - **Regression and verification** The new browser case in `packages/obsidian-web/e2e/pwa.spec.ts` uses the real worker and an isolated HTTP fixture. Chromium, Firefox, and WebKit verified activation and offline access to a successfully cached logo. The failed response was absent from the cache. Both existing service-worker unit checks, targeted ESLint, and Git whitespace checks passed.
 - **Coordination** BH-01 restored the tracked worker. This fix addresses failure during installation. Agent #1 and Agent #3 source edits were excluded.
+
+### Agent #1 Cycle 15 — BH-56
+
+- **Severity and status** P2 UI metadata formatting & edge-case safety (**fixture verified**). Reproduced and fixed 2026-12-04 22:45 CET. Fixed in `9b64614` on `main` and pushed to `origin/main` from isolated worktree `reel-agent1-wt` atop `2fb1d2c` (verified `HEAD === origin/main`). Reservations released.
+- **Reproduction and cause** In `MediaInfoSheet`, `formatBitrate()` returned `'—'` for missing bitrates and checked `!bps || bps <= 0` without checking `Number.isFinite`, so missing video track bitrates appended a stray `· —` separator to the video spec summary and `Infinity`/`NaN` rendered `Infinity Mbps` or `NaN kbps`. File sizes always divided by `1_073_741_824` without finite checks or unit scaling, displaying `0.01 GB` / `0.00 GB` for MB/KB-scale clips and `NaN GB` / `Infinity GB` on invalid inputs.
+- **Fix and files** Updated `packages/obsidian-web/src/components/media/media-info-sheet.tsx` so `formatBitrate()` returns `null` for non-finite/non-positive values (omitted cleanly by `.filter(Boolean)` in video track lines while falling back to `'—'` in the Container table) and added `formatFileSize()` with finite bounds and KB/MB/GB unit selection.
+- **Regression and verification** Added `BH-56` unit regression in `packages/obsidian-web/src/components/__tests__/cycle15-ui-regressions.test.tsx`. Ran `pnpm --filter @obsidian/web check:types` (`tsc --noEmit`: 0 errors), `pnpm --filter @obsidian/web lint` (`eslint .`: 0 errors), `pnpm --filter @obsidian/web exec vitest run` (**47/47 files, 183/183 tests passed**), and `pnpm --filter @obsidian/web build:worker` (37 JS modules) inside the isolated worktree against integrated `origin/main`.
