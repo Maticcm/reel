@@ -1691,6 +1691,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
                   onScrubStart={() => setScrubPreviewSec(currentTimeSec)}
                   onScrubPreview={(sec) => setScrubPreviewSec(sec)}
                   onScrubCommit={(sec) => commitSeek(sec)}
+                  onScrubCancel={() => setScrubPreviewSec(null)}
                 />
 
                 {/* Clock & Remaining Time Row */}

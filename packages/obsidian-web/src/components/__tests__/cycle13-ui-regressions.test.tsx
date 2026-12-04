@@ -56,6 +56,7 @@ vi.mock('@/store/preferences-store', async () => {
 });
 
 import MusicGenrePage from '@/app/music/genre/[name]/page';
+import { PlayerTimeline } from '@/components/player/player-timeline';
 import { VideoPlayer } from '@/components/player/video-player';
 import { useAuthStore } from '@/store/auth-store';
 import { usePlaybackStore } from '@/store/playback-store';
@@ -104,7 +105,7 @@ function seedAuth() {
   });
 }
 
-describe('Cycle 13 UI and player regressions (BH-50..BH-51)', () => {
+describe('Cycle 13 UI and player regressions (BH-50..BH-52)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     vi.clearAllMocks();
@@ -330,5 +331,131 @@ describe('Cycle 13 UI and player regressions (BH-50..BH-51)', () => {
       expect(screen.getByRole('heading', { level: 2, name: 'Albums' })).toBeInTheDocument();
     });
     expect(screen.getByText('Neon Waves')).toBeInTheDocument();
+  });
+
+  it('BH-52: PlayerTimeline cancels cleanly on pointercancel/lostPointerCapture without seeking to drag preview and ignores scrubs at duration 0', () => {
+    const onScrubStart = vi.fn();
+    const onScrubPreview = vi.fn();
+    const onScrubCommit = vi.fn();
+    const onScrubCancel = vi.fn();
+
+    const { rerender, unmount } = render(
+      <PlayerTimeline
+        currentTimeSec={30}
+        durationSec={300}
+        bufferedRanges={[]}
+        chapters={[]}
+        segments={[]}
+        onScrubStart={onScrubStart}
+        onScrubPreview={onScrubPreview}
+        onScrubCommit={onScrubCommit}
+        onScrubCancel={onScrubCancel}
+      />
+    );
+
+    const slider = screen.getByRole('slider', { name: 'Seek timeline' });
+    slider.getBoundingClientRect = () =>
+      ({
+        left: 0,
+        top: 0,
+        width: 300,
+        height: 44,
+        right: 300,
+        bottom: 44,
+        x: 0,
+        y: 0,
+        toJSON: () => ({})
+      }) as DOMRect;
+
+    // 1. Start drag at 30s and preview 200s (simulating VideoPlayer passing scrubPreviewSec back as currentTimeSec)
+    fireEvent.pointerDown(slider, { button: 0, pointerType: 'mouse', clientX: 200 });
+    rerender(
+      <PlayerTimeline
+        currentTimeSec={200}
+        durationSec={300}
+        bufferedRanges={[]}
+        chapters={[]}
+        segments={[]}
+        onScrubStart={onScrubStart}
+        onScrubPreview={onScrubPreview}
+        onScrubCommit={onScrubCommit}
+        onScrubCancel={onScrubCancel}
+      />
+    );
+
+    fireEvent.pointerCancel(slider, { pointerType: 'mouse', clientX: 200 });
+    expect(onScrubCancel).toHaveBeenCalledTimes(1);
+    expect(onScrubCommit).not.toHaveBeenCalled();
+
+    // 2. Without onScrubCancel, pointercancel must restore the original dragStartTime (30s), NOT the previewed 200s
+    rerender(
+      <PlayerTimeline
+        currentTimeSec={30}
+        durationSec={300}
+        bufferedRanges={[]}
+        chapters={[]}
+        segments={[]}
+        onScrubPreview={onScrubPreview}
+        onScrubCommit={onScrubCommit}
+      />
+    );
+    fireEvent.pointerDown(slider, { button: 0, pointerType: 'mouse', clientX: 250 });
+    rerender(
+      <PlayerTimeline
+        currentTimeSec={250}
+        durationSec={300}
+        bufferedRanges={[]}
+        chapters={[]}
+        segments={[]}
+        onScrubPreview={onScrubPreview}
+        onScrubCommit={onScrubCommit}
+      />
+    );
+    fireEvent.pointerCancel(slider, { pointerType: 'mouse', clientX: 250 });
+    expect(onScrubCommit).toHaveBeenCalledWith(30);
+
+    // 3. Lost pointer capture also invokes onScrubCancel without committing mid-drag seek
+    onScrubCommit.mockClear();
+    onScrubCancel.mockClear();
+    rerender(
+      <PlayerTimeline
+        currentTimeSec={45}
+        durationSec={300}
+        bufferedRanges={[]}
+        chapters={[]}
+        segments={[]}
+        onScrubPreview={onScrubPreview}
+        onScrubCommit={onScrubCommit}
+        onScrubCancel={onScrubCancel}
+      />
+    );
+    fireEvent.pointerDown(slider, { button: 0, pointerType: 'mouse', clientX: 150 });
+    fireEvent.lostPointerCapture(slider);
+    expect(onScrubCancel).toHaveBeenCalledTimes(1);
+    expect(onScrubCommit).not.toHaveBeenCalled();
+
+    unmount();
+
+    // 4. Unknown/zero duration guards pointer and keyboard scrubbing completely
+    onScrubPreview.mockClear();
+    onScrubCommit.mockClear();
+    render(
+      <PlayerTimeline
+        currentTimeSec={0}
+        durationSec={0}
+        bufferedRanges={[]}
+        chapters={[]}
+        segments={[]}
+        onScrubPreview={onScrubPreview}
+        onScrubCommit={onScrubCommit}
+      />
+    );
+    const zeroSlider = screen.getByRole('slider', { name: 'Seek timeline' });
+    expect(zeroSlider).toHaveAttribute('aria-valuemax', '0');
+    fireEvent.pointerDown(zeroSlider, { button: 0, pointerType: 'mouse', clientX: 100 });
+    fireEvent.keyDown(zeroSlider, { key: 'End' });
+    fireEvent.keyDown(zeroSlider, { key: 'ArrowRight' });
+    expect(onScrubPreview).not.toHaveBeenCalled();
+    expect(onScrubCommit).not.toHaveBeenCalled();
   });
 });

@@ -29,6 +29,7 @@ export interface PlayerTimelineProps {
   onScrubStart?: () => void;
   onScrubPreview: (seconds: number) => void;
   onScrubCommit: (seconds: number) => void;
+  onScrubCancel?: () => void;
 }
 
 export function PlayerTimeline({
@@ -43,11 +44,13 @@ export function PlayerTimeline({
   portalContainer,
   onScrubStart,
   onScrubPreview,
-  onScrubCommit
+  onScrubCommit,
+  onScrubCancel
 }: PlayerTimelineProps) {
   const reducedMotion = useReducedMotion();
   const trackRef = useRef<HTMLDivElement | null>(null);
   const draggingPointerIdRef = useRef<number | null>(null);
+  const dragStartTimeRef = useRef<number>(0);
 
   const [dragging, setDragging] = useState(false);
   const [hoverPercent, setHoverPercent] = useState<number | null>(null);
@@ -77,48 +80,55 @@ export function PlayerTimeline({
     };
   }, [portalContainer]);
 
-  const safeDuration = Math.max(durationSec, 1);
-  const clampedCurrent = Math.max(0, Math.min(safeDuration, currentTimeSec));
-  const progressPercent = (clampedCurrent / safeDuration) * 100;
+  const hasKnownDuration = Number.isFinite(durationSec) && durationSec > 0;
+  const safeDuration = hasKnownDuration ? durationSec : 0;
+  const clampedCurrent = hasKnownDuration
+    ? Math.max(0, Math.min(safeDuration, currentTimeSec))
+    : 0;
+  const progressPercent = hasKnownDuration ? (clampedCurrent / safeDuration) * 100 : 0;
 
   const hoverTimeSec =
-    hoverPercent !== null ? (hoverPercent / 100) * safeDuration : null;
+    hasKnownDuration && hoverPercent !== null ? (hoverPercent / 100) * safeDuration : null;
 
   const chapterMarkers = useMemo(
     () =>
-      chapters
-        .map((ch, idx) => {
-          const startSec = ticksToSeconds(ch.StartPositionTicks);
-          const pct = (startSec / safeDuration) * 100;
-          return {
-            index: idx,
-            name: ch.Name ?? `Chapter ${idx + 1}`,
-            startSec,
-            pct,
-            tag: ch.ImageTag
-          };
-        })
-        .filter((m) => m.pct > 0.5 && m.pct < 99.5),
-    [chapters, safeDuration]
+      !hasKnownDuration
+        ? []
+        : chapters
+            .map((ch, idx) => {
+              const startSec = ticksToSeconds(ch.StartPositionTicks);
+              const pct = (startSec / safeDuration) * 100;
+              return {
+                index: idx,
+                name: ch.Name ?? `Chapter ${idx + 1}`,
+                startSec,
+                pct,
+                tag: ch.ImageTag
+              };
+            })
+            .filter((m) => m.pct > 0.5 && m.pct < 99.5),
+    [chapters, hasKnownDuration, safeDuration]
   );
 
   const segmentMarkers = useMemo(
     () =>
-      segments
-        .map((seg, idx) => {
-          const start = ticksToSeconds(seg.StartTicks);
-          const end = ticksToSeconds(seg.EndTicks);
-          const left = Math.max(0, Math.min(100, (start / safeDuration) * 100));
-          const right = Math.max(0, Math.min(100, (end / safeDuration) * 100));
-          return {
-            id: seg.Id ?? idx,
-            type: seg.Type,
-            left,
-            width: Math.max(0, right - left)
-          };
-        })
-        .filter((s) => s.width > 0.3),
-    [segments, safeDuration]
+      !hasKnownDuration
+        ? []
+        : segments
+            .map((seg, idx) => {
+              const start = ticksToSeconds(seg.StartTicks);
+              const end = ticksToSeconds(seg.EndTicks);
+              const left = Math.max(0, Math.min(100, (start / safeDuration) * 100));
+              const right = Math.max(0, Math.min(100, (end / safeDuration) * 100));
+              return {
+                id: seg.Id ?? idx,
+                type: seg.Type,
+                left,
+                width: Math.max(0, right - left)
+              };
+            })
+            .filter((s) => s.width > 0.3),
+    [segments, hasKnownDuration, safeDuration]
   );
 
   const previewChapter = useMemo(() => {
@@ -155,13 +165,14 @@ export function PlayerTimeline({
   };
 
   const handlePointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (event.button !== 0 && event.pointerType === 'mouse') return;
+    if ((event.button !== 0 && event.pointerType === 'mouse') || !hasKnownDuration) return;
     event.preventDefault();
     event.stopPropagation();
     event.currentTarget.focus();
 
+    dragStartTimeRef.current = clampedCurrent;
     draggingPointerIdRef.current = event.pointerId;
-    event.currentTarget.setPointerCapture(event.pointerId);
+    event.currentTarget.setPointerCapture?.(event.pointerId);
     setDragging(true);
     onScrubStart?.();
 
@@ -171,6 +182,7 @@ export function PlayerTimeline({
   };
 
   const handlePointerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (!hasKnownDuration) return;
     const { pct, seconds } = computeFraction(event.clientX);
     setHoverPercent(pct);
 
@@ -179,21 +191,43 @@ export function PlayerTimeline({
     }
   };
 
+  const cancelDrag = () => {
+    draggingPointerIdRef.current = null;
+    setDragging(false);
+    setHoverPercent(null);
+    if (onScrubCancel) {
+      onScrubCancel();
+    } else {
+      onScrubCommit(dragStartTimeRef.current);
+    }
+  };
+
   const finishDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     if (draggingPointerIdRef.current !== event.pointerId) return;
 
     draggingPointerIdRef.current = null;
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId);
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId)) {
+      event.currentTarget.releasePointerCapture?.(event.pointerId);
+    }
+
+    if (event.type === 'pointercancel') {
+      cancelDrag();
+      return;
     }
 
     const { seconds } = computeFraction(event.clientX);
     setDragging(false);
-    onScrubCommit(event.type === 'pointercancel' ? clampedCurrent : seconds);
+    onScrubCommit(seconds);
     setHoverPercent(null);
   };
 
+  const handleLostPointerCapture = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (draggingPointerIdRef.current !== event.pointerId) return;
+    cancelDrag();
+  };
+
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (!hasKnownDuration) return;
     const step = event.shiftKey ? 30 : 10;
     let nextTime: number | null = null;
 
@@ -292,6 +326,7 @@ export function PlayerTimeline({
         onPointerMove={handlePointerMove}
         onPointerUp={finishDrag}
         onPointerCancel={finishDrag}
+        onLostPointerCapture={handleLostPointerCapture}
         onPointerLeave={() => {
           if (!dragging) {
             setHoverPercent(null);
@@ -309,21 +344,23 @@ export function PlayerTimeline({
           )}
         >
           {/* Buffered Ranges */}
-          {bufferedRanges.map((range, idx) => {
-            const left = Math.max(0, Math.min(100, (range.start / safeDuration) * 100));
-            const right = Math.max(0, Math.min(100, (range.end / safeDuration) * 100));
-            const width = Math.max(0, right - left);
-            if (width <= 0.1) return null;
+          {hasKnownDuration
+            ? bufferedRanges.map((range, idx) => {
+                const left = Math.max(0, Math.min(100, (range.start / safeDuration) * 100));
+                const right = Math.max(0, Math.min(100, (range.end / safeDuration) * 100));
+                const width = Math.max(0, right - left);
+                if (width <= 0.1) return null;
 
-            return (
-              <span
-                key={idx}
-                aria-hidden="true"
-                className="absolute inset-y-0 rounded-full bg-white/32"
-                style={{ left: `${left}%`, width: `${width}%` }}
-              />
-            );
-          })}
+                return (
+                  <span
+                    key={idx}
+                    aria-hidden="true"
+                    className="absolute inset-y-0 rounded-full bg-white/32"
+                    style={{ left: `${left}%`, width: `${width}%` }}
+                  />
+                );
+              })
+            : null}
 
           {/* Hover Scrub Preview Fill */}
           {hoverPercent !== null ? (
