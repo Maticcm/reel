@@ -589,8 +589,18 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
       await page.screenshot({ path: path.join(VISUAL_DIR, 'music-now-playing.png') });
 
       await page.getByRole('button', { name: /Queue \(/i }).click();
-      await expect(page.getByRole('heading', { name: 'Play Queue' })).toBeVisible();
-      await page.getByRole('button', { name: 'Close queue' }).click();
+      const queue = page.getByRole('dialog', { name: 'Up Next Queue' });
+      await expect(queue.getByRole('heading', { name: 'Play Queue' })).toBeVisible();
+      const removeMirror = queue.getByRole('button', { name: 'Remove Submerged Mirror from queue' });
+      const removeEncore = queue.getByRole('button', { name: 'Remove Midnight Encore (Live) from queue' });
+      await removeMirror.focus();
+      await page.keyboard.press('Enter');
+      await expect(removeMirror).toHaveCount(0);
+      await expect(removeEncore).toBeFocused({ timeout: 1_500 });
+      await page.keyboard.press('Enter');
+      await expect(removeEncore).toHaveCount(0);
+      await expect(queue.getByRole('button', { name: 'Remove Telemetry One from queue' })).toBeFocused();
+      await queue.getByRole('button', { name: 'Close queue' }).click();
 
       // Minimize Now Playing, check Playlist creation via SPA navigation
       await page.getByRole('button', { name: 'Minimize Now Playing' }).click();
@@ -615,6 +625,13 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
       );
       expect(overflowX).toBeLessThanOrEqual(2);
       await page.screenshot({ path: path.join(VISUAL_DIR, 'music-mobile.png') });
+
+      await page.getByRole('button', { name: 'Open Now Playing' }).click();
+      await page.getByRole('button', { name: /Queue \(/i }).click();
+      await queue.getByRole('button', { name: 'Remove Telemetry One from queue' }).focus();
+      await page.keyboard.press('Enter');
+      await expect(queue.getByText('Your music queue is empty.')).toBeVisible();
+      await expect(queue.getByRole('button', { name: 'Close queue' })).toBeFocused();
     } finally {
       await mock.close();
     }

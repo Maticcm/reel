@@ -1,5 +1,6 @@
 'use client';
 
+import { useLayoutEffect, useRef } from 'react';
 import { ArrowDown, ArrowUp, AudioLines, Play, Trash2, X } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { JellyfinImage } from '@/components/obsidian/jellyfin-image';
@@ -24,6 +25,19 @@ export function MusicQueueDrawer() {
   const reorderQueue = useMusicPlayerStore((s) => s.reorderQueue);
   const removeFromQueue = useMusicPlayerStore((s) => s.removeFromQueue);
   const clearQueue = useMusicPlayerStore((s) => s.clearQueue);
+  const queueListRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const removedIndexWithFocus = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    const index = removedIndexWithFocus.current;
+    if (index === null) return;
+    removedIndexWithFocus.current = null;
+
+    const removeButtons = queueListRef.current?.querySelectorAll<HTMLButtonElement>('[data-queue-remove]');
+    const nextButton = removeButtons?.[Math.min(index, queue.length - 1)];
+    (nextButton ?? closeButtonRef.current)?.focus();
+  }, [queue]);
 
   const keyCounts = new Map<string, number>();
 
@@ -48,6 +62,7 @@ export function MusicQueueDrawer() {
               </Button>
             ) : null}
             <Button
+              ref={closeButtonRef}
               variant="ghost"
               size="icon"
               type="button"
@@ -60,7 +75,7 @@ export function MusicQueueDrawer() {
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-1.5">
+        <div ref={queueListRef} className="flex-1 overflow-y-auto overscroll-contain p-3 space-y-1.5">
           {queue.length === 0 ? (
             <p className="py-12 text-center text-sm text-text-muted">Your music queue is empty.</p>
           ) : (
@@ -140,7 +155,13 @@ export function MusicQueueDrawer() {
                       size="icon"
                       type="button"
                       aria-label={`Remove ${track.Name} from queue`}
-                      onClick={() => removeFromQueue(idx)}
+                      data-queue-remove
+                      onClick={(event) => {
+                        if (document.activeElement === event.currentTarget) {
+                          removedIndexWithFocus.current = idx;
+                        }
+                        removeFromQueue(idx);
+                      }}
                       className="rounded text-text-muted hover:text-error"
                     >
                       <Trash2 className="size-3.5" aria-hidden="true" />
