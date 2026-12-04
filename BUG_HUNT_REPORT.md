@@ -25,13 +25,14 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 2
-- **Claimed IDs** BH-A2-002 reserved pending independent reproduction
+- **Cycle** Agent #2 Cycle 3
+- **Claimed IDs** BH-A2-003 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Rapid consecutive Settings edits with delayed Jellyfin acknowledgements and reload
-- **Reserved files** `packages/obsidian-web/src/store/preferences-store.ts`, `packages/obsidian-web/e2e/settings.spec.ts`
-- **Last updated** 2026-12-04 22:16:16 +01:00
-- **Next** Hold two browser fixture writes independently and check which preference survives a reload during sync.
+- **Scope** Music queue editing, keyboard interaction, and playback continuity
+- **Reserved files** `packages/obsidian-web/src/components/music/queue-drawer.tsx`, `packages/obsidian-web/e2e/music.spec.ts`
+- **Last updated** 2026-12-04 22:18:29 +01:00
+- **Next** Exercise queued track selection, removal, and keyboard input with mocked media.
+- **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
 
@@ -193,3 +194,19 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** Native grouped radio inputs inside the existing styled labels in `packages/obsidian-web/src/components/settings/subtitle-appearance-section.tsx` provide Arrow selection, one Tab stop, and a visible focus outline. The existing preview and saved-preference path handle native selection changes.
 - **Regression and verification** The new browser test in `packages/obsidian-web/e2e/reel-captions.spec.ts` failed before the fix on Arrow Down. After the fix, Chromium, Firefox, and WebKit verified Arrow Down and Arrow Right, Tab leaving the group, the matching preview, and persistence after sync and reload. The caption suite passed 10 tests. Two playback-fixture tests skipped on Windows WebKit because its browser lacks the bundled H.264/AAC decoder. Targeted ESLint and Git whitespace checks passed.
 - **Coordination** Agent #1 preserved the Agent #2 reservation through its Cycle 12 checkpoint. The browser suite used an isolated server and fixture account.
+
+### Agent #2 Cycle 1 — BH-A2-001
+
+- **Severity and status** P2 accessibility. Reproduced 2026-12-04 22:13 CET. Fixed in `be15787` on `origin/main`. Cycle 1 file reservations released.
+- **Reproduction and cause** Open Settings → Playback, focus Reel Signature under Reel Captions preset, then press Arrow Down. Focus and selection stay on Reel Signature. The custom buttons declared radio roles but had no radio-group keyboard handling, and all four buttons were separate Tab stops.
+- **Fix and files** Native grouped radio inputs inside the existing styled labels in `packages/obsidian-web/src/components/settings/subtitle-appearance-section.tsx` provide Arrow selection, one Tab stop, and a visible focus outline. The existing preview and saved-preference path handle native selection changes.
+- **Regression and verification** The new browser test in `packages/obsidian-web/e2e/reel-captions.spec.ts` failed before the fix on Arrow Down. After the fix, Chromium, Firefox, and WebKit verified Arrow Down and Arrow Right, Tab leaving the group, the matching preview, and persistence after sync and reload. The caption suite passed 10 tests. Two playback-fixture tests skipped on Windows WebKit because its browser lacks the bundled H.264/AAC decoder. Targeted ESLint and Git whitespace checks passed.
+- **Coordination** Agent #1 preserved the Agent #2 reservation through its Cycle 12 checkpoint. The browser suite used an isolated server and fixture account.
+
+### Agent #2 Cycle 2 — BH-A2-002
+
+- **Severity and status** P2 reliability. Reproduced 2026-12-04 22:17 CET. Fix verified and pushed in `a2b83c0` to `origin/main`. Remote ancestry verified after fetching. Cycle 2 reservations released.
+- **Reproduction** In Settings, change Show technology badges, delay that Jellyfin write, and change it back. Release the first write while holding the second. Before the fix, the visible switch shows the second value while the account-scoped local cache contains the first.
+- **Cause and fix** A successful response wrote its request snapshot to local storage despite a newer edit already being visible. `packages/obsidian-web/src/store/preferences-store.ts` now writes the latest in-memory preferences to the local cache while retaining the acknowledged snapshot for server rollback.
+- **Regression and verification** The new browser test in `packages/obsidian-web/e2e/settings.spec.ts` reproduced the old local value and verified the corrected cache and eventual sync. Both Settings browser fixture tests passed, including failure rollback and cross-user isolation. One opt-in live test skipped. All nine preference store unit tests, targeted ESLint, and Git whitespace checks passed.
+- **Coordination** No Agent #1 or Agent #3 source files were needed. The report update is serialized through an exclusive file handle.
