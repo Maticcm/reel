@@ -11,39 +11,39 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 14 — BH-53 released, claiming BH-54`
+- **Current cycle**: `Cycle 14 — BH-54 released, investigating BH-55`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`
-- **Next free Bug ID for any agent**: `BH-54`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`
+- **Next free Bug ID for any agent**: `BH-55`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-53 fixed, verified, and pushed (52d9206) to origin/main` (Updated `2026-12-04 22:34 CET`)
-- **Claimed files**: `None active (BH-53 files released)`
+- **Status**: `BH-54 fixed, verified, and pushed (a3ca717) to origin/main — investigating BH-55+` (Updated `2026-12-04 22:38 CET`)
+- **Claimed files**: `None active (BH-54 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
   - `packages/obsidian-web/src/components/settings/{account,general,playback,personalization,administration}-section.tsx`
-  - `packages/obsidian-web/src/lib/jellyfin/{images,items,media-detail,search,music-queries}.ts`
+  - `packages/obsidian-web/src/lib/jellyfin/{images,items,media-detail,search}.ts`
 
 ### Agent #2 coordination
 
 - **Cycle** Agent #2 Cycle 10
-- **Claimed IDs** BH-A2-010 reserved pending reproduction
-- **Stage** Investigating
-- **Scope** Now Playing lyrics under delayed Jellyfin requests and track changes
-- **Reserved files** `packages/obsidian-web/src/components/music/now-playing-overlay.tsx`, `packages/obsidian-web/e2e/music.spec.ts`
-- **Last updated** 2026-12-04 22:36:19 +01:00
-- **Next** Exercise delayed lyric loads and check that switching tracks keeps the lyric state current.
+- **Claimed IDs** BH-A2-010
+- **Stage** Fixing
+- **Scope** Now Playing lyrics incorrectly report missing after a transient server failure
+- **Reserved files** `packages/obsidian-web/src/components/music/now-playing-overlay.tsx`, `packages/obsidian-web/e2e/music.spec.ts`, `packages/obsidian-web/src/lib/jellyfin/music-queries.ts`
+- **Last updated** 2026-12-04 22:37:13 +01:00
+- **Next** Route missing lyrics and server failures to distinct UI states and add a retry.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 7
-- **Claimed IDs** BH-A3-007
-- **Stage** Confirmed Escape focus loss on mobile and desktop
-- **Scope** Global search dialog focus restoration
-- **Reserved files** packages/obsidian-web/src/components/search/search-experience.tsx, packages/obsidian-web/e2e/reel-search.spec.ts
-- **Last updated** 2026-12-04 22:34:13 +01:00
-- **Next** Add a regression for the mobile dock and desktop header, then let the dialog manage autofocus.
+- **Claimed IDs** BH-A3-007, BH-A3-008
+- **Stage** Search focus regression passed, verifying missing-artwork crash separately
+- **Scope** Search dialog focus restoration and external result without artwork
+- **Reserved files** packages/obsidian-web/src/components/search/search-experience.tsx, packages/obsidian-web/e2e/reel-search.spec.ts, packages/obsidian-web/src/components/obsidian/jellyfin-image.tsx
+- **Last updated** 2026-12-04 22:36:41 +01:00
+- **Next** Verify the missing-artwork guard with the failing external-search test and the existing artwork rendition regression, then publish the two fixes independently.
 
 ## Executive summary
 
@@ -348,3 +348,10 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/src/components/obsidian/jellyfin-image.tsx` retries the base URL once if a different responsive candidate fails, and keeps the existing placeholder when the base also fails.
 - **Regression and verification** The new browser case in `packages/obsidian-web/e2e/reel-media-pages.spec.ts` failed against the original component. The corrected behavior passed in Chromium, Firefox, and WebKit, including the placeholder when both URLs fail. The Chromium media-detail suite passed 17 tests. Targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** Agent #1 and Agent #3 source changes were excluded.
+
+### Agent #1 Cycle 14 — BH-54
+
+- **Severity and status** P2 hero accessibility & navigation reliability. Reproduced and fixed 2026-12-04 22:35 CET. Fixed in `a3ca717` on `main` and pushed to `origin/main` (verified `HEAD === origin/main`). Reservations released.
+- **Reproduction and cause** In `HeroBillboard`, when Jellyfin returned a clear-logo image URL that failed to load (`404`/network error), there was no `onError` fallback so a broken `<img>` icon rendered while `<h1 className="sr-only">` kept the visible title hidden. When a valid clear-logo loaded, `alt={activeItem.Name}` duplicated the `sr-only` `<h1>` announcement, and `/watch/${activeItem.Id}` / `/item/${activeItem.Id}` interpolated raw `activeItem.Id` without `encodeURIComponent` or missing-ID guards.
+- **Fix and files** Updated `packages/obsidian-web/src/components/media/hero-billboard.tsx` to track `failedLogoUrl`, fall back cleanly to the visible `<h1 className="obsidian-type-hero">` on `onError`, mark decorative clear-logos `alt=""` (avoiding duplicate title speech), URL-encode `activeItem.Id` in `/watch/` and `/item/` links, and disable My List when `activeItem.Id` is missing.
+- **Regression and verification** Added `BH-54` regression in `packages/obsidian-web/src/components/__tests__/cycle14-ui-regressions.test.tsx`. Ran `pnpm --filter @obsidian/web check:types` (`tsc --noEmit`: 0 errors), `pnpm --filter @obsidian/web lint` (`eslint .`: 0 errors), `pnpm --filter @obsidian/web exec vitest run` (**46/46 files, 181/181 tests passed**), `pnpm --filter @obsidian/web build:worker` (37 JS modules), and standalone production `REEL_DIST_DIR=.next-verify-prod next build` + Chromium Playwright `e2e/orbit.spec.ts` on `http://127.0.0.1:3101` (**1 passed, 0 failed**).
