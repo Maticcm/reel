@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 20
-- **Claimed IDs** BH-A2-020 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 21
+- **Claimed IDs** BH-A2-021 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live My List, Favorites, and Continue Watching across reloads
+- **Scope** Live mobile navigation, route selection and history
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:09:15 +01:00
-- **Next** Compare displayed entries with the current profile data and keep the shared account unchanged.
+- **Last updated** 2026-12-04 23:11:03 +01:00
+- **Next** Exercise the authenticated mobile navigation and compare browser history with selected navigation state.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -471,3 +471,10 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live evidence** A fresh Chromium device signed in, opened Settings → Account, confirmed Sign out, and received a successful Jellyfin logout response. Jellyfin returned HTTP 401 for a read using the previous session. A protected My List visit then redirected to login and resumed My List after reconnecting. The probe signed out its second session.
 - **Test correction** The initial probe omitted selecting Account from the default General pane. Opening Account produced the verified flow.
 - **Scope** The probe used a unique device identifier. No other session, saved preferences, or shared playback history was changed.
+
+### Agent #2 Cycle 20 — BH-A2-020
+
+- **Scope** Live My List, Favorites, and Continue Watching on navigation and reload.
+- **Result** The isolated Chromium context read the live Jellyfin display preferences successfully. Both visits returned zero cards for Favorites and Continue Watching, and My List had zero saved entries in the test profile. The page showed all three corresponding empty states and each selected collection was marked checked.
+- **Verification** One local Playwright Chromium case against live Jellyfin passed in 5.4s. The profile did not provide populated data for these collections. The check made no list, favorite, or playback-state changes.
+- **GitHub** Report-only cycle. No source fix or regression was confirmed.
