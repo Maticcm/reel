@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 13
-- **Claimed IDs** BH-A2-013 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 14
+- **Claimed IDs** BH-A2-014 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Installed Reel behavior when offline or when a deployment changes the service worker
-- **Reserved files** `packages/obsidian-web/public/sw.js`, `packages/obsidian-web/src/lib/navigation/__tests__/service-worker.test.ts`
-- **Last updated** 2026-12-04 22:45:15 +01:00
-- **Next** Check which requests the worker handles and exercise the offline navigation fallback in isolation.
+- **Scope** Installed Reel cache freshness after an asset-only deployment
+- **Reserved files** `packages/obsidian-web/public/sw.js`, `packages/obsidian-web/e2e/pwa.spec.ts`
+- **Last updated** 2026-12-04 22:48:53 +01:00
+- **Next** Use the isolated worktree and update fixture branding without modifying the worker script, then verify online retrieval and offline retention.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -406,3 +406,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx` resolves the series parent independently, uses a matching season number when there is no explicit season, and preserves season membership for list entries missing SeriesId.
 - **Regression and verification** The updated browser tests in `packages/obsidian-web/e2e/reel-media-pages.spec.ts` verify series and season links, the current episode marker, season membership, and clicking through to Season 1, with and without SeriesId. The original implementation failed on the wrong season link. Five focused Chromium cases and four Firefox and WebKit sparse-metadata cases passed. Targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** Agent #1 and Agent #3 source edits were excluded.
+
+### Agent #2 Cycle 13 — BH-A2-013
+
+- **Severity and status** P2 installed-app reliability. Reproduced 2026-12-04 22:46 CET. Fix verified and pushed in `ea85385` to `origin/main` from an isolated worktree atop the integrated branch. Chromium install and the two service-worker unit checks passed again there. Remote ancestry verified after fetching. Cycle 13 reservations released.
+- **Reproduction and cause** Serve the Reel worker from a clean browser context and return 503 for `/reel-logo-light.svg` during installation. The single `Cache.addAll` operation rejects, and the worker never controls the page.
+- **Fix and files** `packages/obsidian-web/public/sw.js` caches the required manifest and lets branding downloads settle independently. An unavailable branding asset no longer aborts installation.
+- **Regression and verification** The new browser case in `packages/obsidian-web/e2e/pwa.spec.ts` uses the real worker and an isolated HTTP fixture. Chromium, Firefox, and WebKit verified activation and offline access to a successfully cached logo. The failed response was absent from the cache. Both existing service-worker unit checks, targeted ESLint, and Git whitespace checks passed.
+- **Coordination** BH-01 restored the tracked worker. This fix addresses failure during installation. Agent #1 and Agent #3 source edits were excluded.
