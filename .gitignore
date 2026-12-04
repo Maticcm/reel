@@ -49,3 +49,4 @@ packages/obsidian-web/test-results/
 packages/obsidian-web/reel-*-report/
 packages/obsidian-web/.reel-*-results/
 packages/obsidian-web/.reel-design-detect.json
+packages/obsidian-web/.reel-component-inventory.md

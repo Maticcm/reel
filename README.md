@@ -119,7 +119,7 @@ Reel communicates directly from the browser to your Jellyfin API, so both Reel a
 
 - Sample Nginx configuration: [`packaging/docker/obsidian/nginx.conf`](packaging/docker/obsidian/nginx.conf)
 - Nginx Proxy Manager guide: [`packaging/docker/obsidian/nginx-proxy-manager.md`](packaging/docker/obsidian/nginx-proxy-manager.md)
-- Detailed deployment guides: [`docs/deployment/reel.md`](docs/deployment/reel.md) and [`docs/deployment/orbit.md`](docs/deployment/orbit.md)
+- Detailed guides: [`docs/README.md`](docs/README.md), [`docs/deployment.md`](docs/deployment.md), [`docs/auto-updates.md`](docs/auto-updates.md), and [`docs/orbit.md`](docs/orbit.md)
 
 ---
 
@@ -129,10 +129,13 @@ Reel communicates directly from the browser to your Jellyfin API, so both Reel a
 .
 ├── .github/workflows/ci.yml              # Typecheck, lint, unit test, and build CI
 ├── docs/
-│   ├── architecture/                     # Platform, design system, feature matrix
-│   ├── deployment/                       # Production & ORBIT deployment guides
-│   ├── orbit/                            # Recommendation algorithm, API, data model, privacy
-│   └── reports/                          # Verification & audit reports
+│   ├── README.md                         # Documentation hub
+│   ├── getting-started.md                # Local setup, scripts, and testing
+│   ├── deployment.md                     # Production Docker & reverse proxy guides
+│   ├── auto-updates.md                   # In-UI updater (Webhook & self-update)
+│   ├── architecture.md                   # System & player/captions architecture
+│   ├── design-system.md                  # Colors, typography, Liquid Glass & a11y
+│   └── orbit.md                          # ORBIT recommendation engine & Seerr APIs
 ├── packages/
 │   └── obsidian-web/                     # Next.js 16 + React 19 application & ORBIT engine
 │       ├── e2e/                          # Playwright visual & behavioral test suites

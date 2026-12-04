@@ -62,7 +62,6 @@ ${total} static control usages across ${rows.length} tag/role groups.
     )
     .join('\n') +
   '\n';
-const outputPath = path.join(repo, 'docs', 'reports', 'REEL_COMPONENT_INVENTORY.md');
-fs.mkdirSync(path.dirname(outputPath), { recursive: true });
+const outputPath = path.join(repo, 'packages', 'obsidian-web', '.reel-component-inventory.md');
 fs.writeFileSync(outputPath, text);
-console.log(`Recorded ${total} interactive usages in docs/reports/REEL_COMPONENT_INVENTORY.md`);
+console.log(`Recorded ${total} interactive usages in packages/obsidian-web/.reel-component-inventory.md`);
