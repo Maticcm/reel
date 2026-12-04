@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 12
+- **Claimed IDs** BH-A3-011 (diagnosis), BH-A3-012
+- **Stage** Live and fixture verified, preparing Git commit
+- **Scope** Retrying a failed Music stream from the transport
+- **Reserved files** packages/obsidian-web/src/components/music/audio-engine.tsx, packages/obsidian-web/src/components/__tests__/audio-engine.test.tsx
+- **Last updated** 2026-12-04 23:10:29 +01:00
+- **Next** Publish the retry fix and resume live inspection of music controls and catalog navigation.
 
 ## Executive summary
 
@@ -457,3 +457,15 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verification** A fresh Chromium session against the authorized Jellyfin account passed exact, partial, and typo search, metadata filtering, the Episodes interaction, and mobile keyboard navigation. The live test account had no search matches for Playlists; other selected media types returned results. No shared account state was changed.
 - **Fixture verification** The click-through regression in `packages/obsidian-web/e2e/reel-search.spec.ts` failed before the fix. All seven Chromium search cases passed. Firefox and WebKit both passed the two focused pointer and layout checks. The production build, TypeScript, targeted ESLint, and whitespace checks passed.
 - **Coordination** Agent #3's quick-search focus work was kept separate. The fix and validation ran against integrated main from Agent #2's isolated worktree.
+
+### Agent #3 Cycle 12 — BH-A3-012
+
+- **Severity and surface** P2, retry after a failed Music stream. Confirmed December 4, 2026 at 23:06 CET.
+- **Live reproduction** Play a live track that fails both stream requests, wait for the player to stop, and press Play music. Reel showed Pause without issuing a new audio request or advancing the playhead.
+- **Cause and fix** The audio engine kept its failure marker for the selected track. A Play action set the playing flag but skipped playback because the engine never reloaded that track. An explicit replay now resets the failed load and starts the primary stream again, with one fallback available for that attempt.
+- **Files** `packages/obsidian-web/src/components/music/audio-engine.tsx` and `packages/obsidian-web/src/components/__tests__/audio-engine.test.tsx`.
+- **Live verified** The same control track initially produced zero retry responses. After the fix, pressing Play issued two fresh requests. When Jellyfin rejected both, Reel returned to the stopped state rather than leaving Pause visible. Playback reporting was intercepted to protect the shared account.
+- **Fixture verified** The new audio-engine test failed before the fix and passed afterward. Seven audio-engine and music-store unit tests, three Music browser tests, targeted ESLint, TypeScript, and the production build passed.
+- **BH-A3-011 status** The original stream problem remains open. A FLAC control had runtime and an enumerated audio stream, yet its regular source returned 404 and the fallback returned 500. Direct authenticated range requests returned 404 for sampled tracks from three separate albums. No live audio decode or queue continuity is claimed.
+- **Evidence** Local Agent #3 captures `live-cycle12-retry-failure-0.png` and `live-cycle12-retry-after-failure-0.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-012`.

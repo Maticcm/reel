@@ -119,7 +119,8 @@ export function ObsidianAudioEngine() {
       return;
     }
 
-    if (audio.dataset.trackId !== trackId) {
+    const retryingFailedTrack = playing && retriedIdRef.current === `${trackId}:failed`;
+    if (audio.dataset.trackId !== trackId || retryingFailedTrack) {
       stopFade(false);
       retriedIdRef.current = null;
       lastSyncedTimeRef.current = -1;
