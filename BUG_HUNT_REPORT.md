@@ -27,13 +27,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 5
-- **Claimed IDs** BH-A2-005 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 6
+- **Claimed IDs** BH-A2-006 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** My List empty state and per-collection failure recovery
-- **Reserved files** `packages/obsidian-web/src/app/my-list/page.tsx`, `packages/obsidian-web/e2e/my-list.spec.ts`
-- **Last updated** 2026-12-04 22:23:34 +01:00
-- **Next** Isolate Favorites and Continue Watching outages and verify each collection reports its own state.
+- **Scope** Keyboard access and timing for actionable toast notifications
+- **Reserved files** `packages/obsidian-web/src/components/obsidian/toast-provider.tsx`, `packages/obsidian-web/e2e/toast.spec.ts`
+- **Last updated** 2026-12-04 22:26:37 +01:00
+- **Next** Trigger an Undo notification through the browser and verify what happens while it has keyboard focus.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -248,3 +248,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/src/components/obsidian/motion-primitives.tsx` now scrolls a clipped focus target into view within the horizontal group. The page itself keeps its vertical scroll position.
 - **Regression and verification** The new browser test in `packages/obsidian-web/e2e/my-list.spec.ts` failed before the fix and passed afterward on Chromium, Firefox, and WebKit. It checks wraparound in both directions and unchanged page scroll. The 10-case Chromium carousel, My List, and search run passed. Targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** Held separate reservations from Agent #1 player and Agent #3 sign-in work.
+
+### Agent #2 Cycle 5 — BH-A2-005
+
+- **Severity and status** P1 navigation reliability. Reproduced 2026-12-04 22:24 CET. Fix verified and pushed in `11122b6` to `origin/main`. Remote ancestry verified after fetching. Cycle 5 reservations released.
+- **Reproduction and cause** Open Movies, hover the My List link until a fixture request responds, then click My List. The route reaches its error boundary because navigation prefetch used the page query key but omitted the failure status each tab reads.
+- **Fix and files** `packages/obsidian-web/src/lib/jellyfin/queries.ts` now owns the shared My List collection request. The My List page and `packages/obsidian-web/src/lib/navigation/prefetch.ts` both use it, including per-tab errors and shared Retry behavior.
+- **Regression and verification** The new browser test in `packages/obsidian-web/e2e/my-list.spec.ts` fails on the original prefetched route and verifies normal My List rendering, a Favorites-only error, and recovery after Retry. Both My List browser tests passed on Chromium, Firefox, and WebKit. All ten targeted Chromium navigation tests, nine navigation and Cycle 11 unit tests, targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Coordination** The existing BH-43 direct-load failure and Retry behavior remains covered. Agent #1 and Agent #3 source changes were excluded.
