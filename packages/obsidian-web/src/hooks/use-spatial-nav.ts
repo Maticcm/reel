@@ -3,12 +3,12 @@
 import { useCallback, type KeyboardEvent } from 'react';
 
 /**
- * Provides TV/D-pad horizontal ArrowLeft/ArrowRight focus navigation inside a horizontal container
- * without overriding standard form controls or vertical page scroll.
+ * Moves focus within a horizontal container using unmodified arrow keys.
  */
 export function useHorizontalFocusNav() {
   return useCallback((event: KeyboardEvent<HTMLElement>) => {
-    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') {
+    if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey ||
+        (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) {
       return;
     }
 

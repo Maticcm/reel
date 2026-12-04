@@ -58,6 +58,28 @@ test('keyboard focus reveals the containing snap group, not the end of the carou
   expect(box.x + box.width).toBeLessThanOrEqual(1440);
 });
 
+test('leaves modified arrow shortcuts available while focus is inside a shelf', async ({ page }) => {
+  const row = page.getByRole('region', { name: 'Recently Added Movies', exact: true });
+  const first = row.locator('article').first().getByRole('link').first();
+  await first.focus();
+  await page.keyboard.press('ArrowRight');
+  const action = row.locator('article').first().getByRole('button', { name: 'Play Carousel movie 0' });
+  await expect(action).toBeFocused();
+
+  const uncanceled = await action.evaluate((element) => {
+    const modifiers = [{ altKey: true }, { ctrlKey: true }, { metaKey: true }, { shiftKey: true }];
+    return modifiers.every((modifier) =>
+      ['ArrowLeft', 'ArrowRight'].every((key) =>
+        element.dispatchEvent(new KeyboardEvent('keydown', {
+          ...modifier, key, bubbles: true, cancelable: true
+        }))
+      )
+    );
+  });
+  expect(uncanceled).toBe(true);
+  await expect(action).toBeFocused();
+});
+
 test('card lift interpolates smoothly and reduced motion keeps the artwork still', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   const row = page.getByRole('region', { name: 'Recently Added Movies', exact: true });
