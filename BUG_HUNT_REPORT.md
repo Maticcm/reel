@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 26
-- **Claimed IDs** BH-A2-026 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 27
+- **Claimed IDs** BH-A2-027 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live Jellyfin library deep links and parent scoping
+- **Scope** Live catalog history and scroll restoration after a detail visit
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:18:35 +01:00
-- **Next** Open a live library from Home, verify that results use its Jellyfin parent ID, and exercise reload and Back.
+- **Last updated** 2026-12-04 23:19:34 +01:00
+- **Next** Open a title from a scrolled and sorted live movie catalog, then verify Back restores its place and selected ordering.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -515,3 +515,10 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/media/browse-library-view.tsx` and `packages/obsidian-web/src/components/__tests__/cycle12-ui-regressions.test.tsx`. The BH-46 regression now checks that the title count survives the next-page failure.
 - **Verification** The new assertion failed before the patch and all four tests in the regression suite passed afterward. TypeScript, targeted ESLint, and diff whitespace checks passed. The live Chromium retest matched the order from Jellyfin for all 36 Recently added entries and all 36 initial A–Z entries. With the injected failure the first page remained usable. Removing the fault and tapping Retry appended 36 more entries in order, for 72 distinct titles. No library or playback data was changed.
 - **GitHub** Fix `d11bb19600c3d073138e6794e0a99bc22ed2a56d` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 26 — BH-A2-026
+
+- **Scope** Live Home library shortcuts, their Jellyfin parent scope, and browser history in a Chromium touch viewport.
+- **Result** One library returned zero titles and showed the expected empty state on both open and reload. The Movies library returned 36 titles on each visit. Reel sent the correct parent ID and rendered the first page in the server's order. Back restored Home and Your Libraries for both shortcuts.
+- **Verification** Two Playwright Chromium probes against live Jellyfin passed in 7.5s and 7.8s. No library or playback data was changed.
+- **GitHub** Report-only cycle. No source fix or regression was confirmed.
