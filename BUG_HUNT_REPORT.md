@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 15
+- **Claimed IDs** BH-A3-015
+- **Stage** Verified and preparing the GitHub push
+- **Scope** Live Settings keyboard navigation between Integrations and Personalization
+- **Reserved files** packages/obsidian-web/src/app/settings/page.tsx, packages/obsidian-web/e2e/settings.spec.ts
+- **Last updated** 2026-12-04 23:22:36 +01:00
+- **Next** Push the independently verified fix and update its report entry.
 
 ## Executive summary
 
@@ -522,3 +522,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Result** One library returned zero titles and showed the expected empty state on both open and reload. The Movies library returned 36 titles on each visit. Reel sent the correct parent ID and rendered the first page in the server's order. Back restored Home and Your Libraries for both shortcuts.
 - **Verification** Two Playwright Chromium probes against live Jellyfin passed in 7.5s and 7.8s. No library or playback data was changed.
 - **GitHub** Report-only cycle. No source fix or regression was confirmed.
+
+### BH-A3-015 | Keyboard focus drops when Integrations opens Personalization
+
+- **Severity** Medium. The keyboard and screen-reader starting point resets to the page body when the Manage personalization button leaves the page.
+- **Reproduction** With a live non-admin Jellyfin session, open Settings → Integrations and press Enter on Manage personalization. The Personalization heading appeared with focus on BODY at 320×568, 568×320, 768×1024, and 1440×900. The fixture reproduced the failed heading focus assertion before the fix.
+- **Fix** Request heading focus when opening mobile details or following the in-panel action. Preserve the mobile Integrations trigger for the return to All Settings and keep focus on tablet and desktop sidebar buttons when using them directly.
+- **Verification** The same live workflow focused the Personalization heading at all four sizes. All Settings returned focus to Integrations at both mobile sizes. The Account sign-out dialog still restored focus on Escape, and the read-only Jellyfin health probe succeeded at all four sizes. Five Chromium Settings tests passed. The opt-in live account mutation audit was skipped. Targeted ESLint, TypeScript, and git diff checks passed.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-015`.
