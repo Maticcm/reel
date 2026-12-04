@@ -425,6 +425,48 @@ export async function fetchOrderedItemsByIds(
     .filter((item): item is BaseItemDto => Boolean(item));
 }
 
+export async function fetchMyListCollections(
+  api: Api,
+  userId: string,
+  myListIds: string[],
+  signal: AbortSignal
+) {
+  const libraryApi = getLibraryApi(api);
+  const fields = [ItemFields.Overview, ItemFields.MediaSources, ItemFields.MediaStreams];
+  const [myList, favorites, resume] = await Promise.allSettled([
+    fetchOrderedItemsByIds(api, userId, myListIds, signal),
+    libraryApi.getItems(
+      {
+        userId,
+        recursive: true,
+        filters: [ItemFilter.IsFavorite],
+        includeItemTypes: [BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.Episode],
+        limit: 48,
+        fields
+      },
+      { signal }
+    ),
+    libraryApi.getResumeItems({ userId, limit: 36, fields }, { signal })
+  ]);
+
+  const requests = myListIds.length > 0 ? [myList, favorites, resume] : [favorites, resume];
+  if (requests.every((request) => request.status === 'rejected')) {
+    const reason = requests[0]?.reason;
+    throw reason instanceof Error ? reason : new Error('Unable to load collections from Jellyfin.');
+  }
+
+  return {
+    myListItems: myList.status === 'fulfilled' ? myList.value : [],
+    favoriteItems: favorites.status === 'fulfilled' ? (favorites.value.data.Items ?? []) : [],
+    continueItems: resume.status === 'fulfilled' ? (resume.value.data.Items ?? []) : [],
+    failedTabs: {
+      'my-list': myList.status === 'rejected',
+      favorites: favorites.status === 'rejected',
+      continue: resume.status === 'rejected'
+    }
+  };
+}
+
 export async function fetchAllGenres(
   api: Api,
   userId: string,

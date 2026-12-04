@@ -3,33 +3,19 @@
 import { useMemo } from 'react';
 import Link from 'next/link';
 import { useQuery } from '@tanstack/react-query';
-import {
-  BaseItemKind,
-  ItemFields,
-  ItemFilter,
-  type BaseItemDto
-} from '@jellyfin/sdk/lib/generated-client';
-import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { RefreshCw } from 'lucide-react';
 import { PageLoadingShell, useRequireAuth } from '@/components/auth/auth-guard';
 import { MediaCard } from '@/components/media/media-card';
 import { SpringTabs } from '@/components/obsidian/motion-primitives';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { fetchOrderedItemsByIds, obsidianQueryKeys } from '@/lib/jellyfin/queries';
+import { fetchMyListCollections, obsidianQueryKeys } from '@/lib/jellyfin/queries';
 import {
   useNavStateStore,
   type MyListCollectionTab,
   type MyListSortOrder
 } from '@/store/nav-state-store';
 import { useWatchlistStore } from '@/store/watchlist-store';
-
-interface MyListPayload {
-  myListItems: BaseItemDto[];
-  favoriteItems: BaseItemDto[];
-  continueItems: BaseItemDto[];
-  failedTabs: Record<MyListCollectionTab, boolean>;
-}
 
 export default function MyListPage() {
   const { initialized, authenticated, api, server, session } = useRequireAuth();
@@ -44,58 +30,10 @@ export default function MyListPage() {
   const setTab = (next: MyListCollectionTab) => setMyListState({ tab: next });
   const setSort = (next: MyListSortOrder) => setMyListState({ sort: next });
 
-  const listQuery = useQuery<MyListPayload>({
+  const listQuery = useQuery({
     queryKey: obsidianQueryKeys.myListPage(serverUrl, userId, myListIdsKey),
     enabled: Boolean(authenticated && api && userId),
-    queryFn: async ({ signal }) => {
-      const libraryApi = getLibraryApi(api!);
-      const fields = [ItemFields.Overview, ItemFields.MediaSources, ItemFields.MediaStreams];
-      const reqOpts = { signal };
-
-      const [myListItems, favRes, resumeRes] = await Promise.allSettled([
-        myListIds.length > 0
-          ? fetchOrderedItemsByIds(api!, userId!, myListIds, signal)
-          : Promise.resolve([] as BaseItemDto[]),
-        libraryApi.getItems(
-          {
-            userId: userId!,
-            recursive: true,
-            filters: [ItemFilter.IsFavorite],
-            includeItemTypes: [BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.Episode],
-            limit: 48,
-            fields
-          },
-          reqOpts
-        ),
-        libraryApi.getResumeItems({ userId: userId!, limit: 36, fields }, reqOpts)
-      ]);
-
-      const executed = [
-        myListIds.length > 0 ? myListItems : null,
-        favRes,
-        resumeRes
-      ].filter((r): r is NonNullable<typeof r> => r !== null);
-
-      if (executed.length > 0 && executed.every((r) => r.status === 'rejected')) {
-        const firstRejected = executed.find(
-          (r): r is PromiseRejectedResult => r.status === 'rejected'
-        );
-        throw firstRejected?.reason instanceof Error
-          ? firstRejected.reason
-          : new Error('Unable to load collections from Jellyfin.');
-      }
-
-      return {
-        myListItems: myListItems.status === 'fulfilled' ? myListItems.value : [],
-        favoriteItems: favRes.status === 'fulfilled' ? (favRes.value.data.Items ?? []) : [],
-        continueItems: resumeRes.status === 'fulfilled' ? (resumeRes.value.data.Items ?? []) : [],
-        failedTabs: {
-          'my-list': myListIds.length > 0 && myListItems.status === 'rejected',
-          favorites: favRes.status === 'rejected',
-          continue: resumeRes.status === 'rejected'
-        }
-      };
-    }
+    queryFn: ({ signal }) => fetchMyListCollections(api!, userId!, myListIds, signal)
   });
 
   const activeItems = useMemo(() => {

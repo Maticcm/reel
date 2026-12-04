@@ -4,13 +4,13 @@ import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import type { Api } from '@jellyfin/sdk';
-import { BaseItemKind, ItemFields, ItemFilter, type BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
+import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import {
   fetchBrowseGenres,
   fetchBrowsePage,
   fetchHomeShelves,
-  fetchOrderedItemsByIds,
+  fetchMyListCollections,
   obsidianQueryKeys
 } from '@/lib/jellyfin/queries';
 import { detailItemOptions } from '@/lib/jellyfin/media-detail';
@@ -246,32 +246,7 @@ function scheduleRouteData({ href, queryClient, api, serverUrl, userId, myListId
     schedule(() =>
       prefetchQuery({
         queryKey: obsidianQueryKeys.myListPage(serverUrl, userId, myListIdsKey),
-        queryFn: async ({ signal }) => {
-          const libraryApi = getLibraryApi(api);
-          const fields = [ItemFields.Overview, ItemFields.MediaSources, ItemFields.MediaStreams];
-          const [myListItems, favRes, resumeRes] = await Promise.allSettled([
-            myListIds.length > 0
-              ? fetchOrderedItemsByIds(api, userId, myListIds, signal)
-              : Promise.resolve([] as BaseItemDto[]),
-            libraryApi.getItems(
-              {
-                userId,
-                recursive: true,
-                filters: [ItemFilter.IsFavorite],
-                includeItemTypes: [BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.Episode],
-                limit: 48,
-                fields
-              },
-              { signal }
-            ),
-            libraryApi.getResumeItems({ userId, limit: 36, fields }, { signal })
-          ]);
-          return {
-            myListItems: myListItems.status === 'fulfilled' ? myListItems.value : [],
-            favoriteItems: favRes.status === 'fulfilled' ? (favRes.value.data.Items ?? []) : [],
-            continueItems: resumeRes.status === 'fulfilled' ? (resumeRes.value.data.Items ?? []) : []
-          };
-        }
+        queryFn: ({ signal }) => fetchMyListCollections(api, userId, myListIds, signal)
       })
     );
     return;
