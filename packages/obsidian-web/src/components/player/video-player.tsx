@@ -1273,7 +1273,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
               (currentSource?.SupportsDirectStream || currentSource?.SupportsTranscoding)
             ) {
               fallbackStageRef.current = 1;
-              void startPlayback(itemId, {
+              void startPlayback(store.item?.Id ?? itemId, {
                 mediaSourceId: resolvedSourceId,
                 disableDirectPlay: true,
                 forceTranscode: false,
@@ -1288,7 +1288,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
               !store.forceTranscode
             ) {
               fallbackStageRef.current = 2;
-              void startPlayback(itemId, {
+              void startPlayback(store.item?.Id ?? itemId, {
                 mediaSourceId: resolvedSourceId,
                 forceTranscode: true,
                 audioStreamIndex: store.activeAudioIndex ?? undefined,
@@ -1436,7 +1436,8 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
               <Button
                 onClick={() => {
                   const store = usePlaybackStore.getState();
-                  void startPlayback(itemId, {
+                  fallbackStageRef.current = 2;
+                  void startPlayback(store.item?.Id ?? itemId, {
                     forceTranscode: true,
                     mediaSourceId: store.mediaSource?.Id ?? mediaSourceId,
                     startTicks: secondsToTicks(videoRef.current?.currentTime || store.currentTimeSec),
@@ -1604,7 +1605,14 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
                       onSeekTo={(sec) => commitSeek(sec)}
                       queue={queue}
                       queueIndex={queueIndex}
-                      onPlayQueueItem={(id) => void startPlayback(id, { startTicks: 0, queue })}
+                      onPlayQueueItem={(id) => {
+                        const currentId = usePlaybackStore.getState().item?.Id ?? itemId;
+                        if (id === currentId) {
+                          commitSeek(0);
+                          return;
+                        }
+                        router.replace(`/watch/${encodeURIComponent(id)}?t=0`, { scroll: false });
+                      }}
                     />
                   ) : null}
                 </div>
@@ -1853,14 +1861,18 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
                       }}
                       playMethod={playMethod}
                       forceTranscode={forceTranscode}
-                      onForceTranscode={(enable) =>
-                        void startPlayback(itemId, {
-                          mediaSourceId:
-                            usePlaybackStore.getState().mediaSource?.Id ?? mediaSourceId,
+                      onForceTranscode={(enable) => {
+                        const store = usePlaybackStore.getState();
+                        fallbackStageRef.current = enable ? 2 : 0;
+                        void startPlayback(store.item?.Id ?? itemId, {
+                          mediaSourceId: store.mediaSource?.Id ?? mediaSourceId,
+                          audioStreamIndex: store.activeAudioIndex ?? undefined,
+                          subtitleStreamIndex: store.activeSubtitleIndex,
                           forceTranscode: enable,
-                          startTicks: secondsToTicks(currentTimeSec)
-                        })
-                      }
+                          startTicks: secondsToTicks(videoRef.current?.currentTime || store.currentTimeSec),
+                          queue: store.queue
+                        });
+                      }}
                       maxStreamingBitrate={maxStreamingBitrate}
                       mediaSource={mediaSource}
                       onSelectQuality={(bitrate) => {
@@ -1871,15 +1883,16 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
                         const shortLabel =
                           option?.label.split(' (')[0] ??
                           `${Math.round(bitrate / 1_000_000)} Mbps`;
+                        fallbackStageRef.current = store.forceTranscode ? 2 : 0;
                         void updatePreferences({ maxStreamingBitrate: bitrate });
                         flashFeedback('quality', shortLabel);
-                        void startPlayback(itemId, {
+                        void startPlayback(store.item?.Id ?? itemId, {
                           mediaSourceId: store.mediaSource?.Id ?? mediaSourceId,
                           audioStreamIndex: store.activeAudioIndex ?? undefined,
-                          subtitleStreamIndex: store.activeSubtitleIndex ?? undefined,
+                          subtitleStreamIndex: store.activeSubtitleIndex,
                           forceTranscode: store.forceTranscode,
                           maxStreamingBitrate: bitrate,
-                          startTicks: secondsToTicks(videoRef.current?.currentTime || currentTimeSec),
+                          startTicks: secondsToTicks(videoRef.current?.currentTime || store.currentTimeSec),
                           queue: store.queue
                         });
                       }}
