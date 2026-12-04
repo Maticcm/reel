@@ -1,13 +1,14 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
-import { DEFAULT_RANKING_CONFIG, DEFAULT_USER_PREFERENCES } from '../core/config';
+import { DEFAULT_LOCAL_EMBEDDING_MODEL, DEFAULT_RANKING_CONFIG, DEFAULT_USER_PREFERENCES } from '../core/config';
 import { SlidingWindowRateLimiter } from '../core/utilities';
 import { ingestUserEvents } from '../ingestion/events';
 import { closeOrbitDb, openOrbitDb } from '../storage/db';
 import { OrbitRepository } from '../storage/repositories';
+import { runOrbitWorkerPass } from '../workers/scheduler';
 import {
   computeBayesianQualityPrior,
   cosineSparseVectors,
@@ -17,7 +18,7 @@ import {
 import { computeItemSimilarity } from '../core/similarity';
 import { extractUserItemState, normalizeJellyfinItem } from '../features/metadata';
 import { buildCorpusIdf, buildStructuredFeatureVector } from '../features/structured';
-import { computeLocalSemanticVector } from '../features/semantic';
+import { computeLocalSemanticVector, generateFeatureEmbedding } from '../features/semantic';
 import { buildUserProfileSnapshot } from '../profiles/taste-model';
 import { estimatePreferenceConfidence } from '../profiles/confidence';
 import { generateCandidates } from '../candidates/generators';
@@ -471,5 +472,80 @@ describe('ORBIT core ML, similarity, user modeling, ranking, MMR & explanations'
     expect(reranked.map((r) => r.itemId)).toEqual(['c1', 'c2', 'other']);
     // Input candidates remain unmutated
     expect(recs[3]!.breakdown.mmrScore).toBe(0.4);
+  });
+
+  it('guards external embedding fetches against SSRF/redirects/NaN vectors (BH-35) and counts worker embeddings accurately (BH-36)', async () => {
+    const prevMode = process.env.ORBIT_SEMANTIC_PROVIDER;
+    const prevEndpoint = process.env.ORBIT_EMBEDDING_ENDPOINT;
+    const sample = makeFeature('m-emb', 'Orbital Glass', {
+      genres: ['Sci-Fi'],
+      overview: 'Astronaut trapped in isolated orbital station'
+    }).feature;
+
+    try {
+      process.env.ORBIT_SEMANTIC_PROVIDER = 'ollama';
+      process.env.ORBIT_EMBEDDING_ENDPOINT = 'http://169.254.169.254/latest/meta-data';
+      const fetchSpy = vi.spyOn(globalThis, 'fetch');
+      const ssrfBlocked = await generateFeatureEmbedding(sample, { allowExternalProvider: true });
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(ssrfBlocked?.modelVersion).toBe(DEFAULT_LOCAL_EMBEDDING_MODEL);
+
+      process.env.ORBIT_EMBEDDING_ENDPOINT = 'https://ollama.internal.test';
+      // Still wait: *.internal is blocked by SSRF guard! Use a valid host for NaN vector fallback test:
+      process.env.ORBIT_EMBEDDING_ENDPOINT = 'https://ollama.example.test';
+      fetchSpy.mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ embedding: [Number.NaN, ...Array.from({ length: 15 }, () => 1)] }),
+          { status: 200 }
+        )
+      );
+      const nanFallback = await generateFeatureEmbedding(sample, { allowExternalProvider: true });
+      expect(fetchSpy).toHaveBeenCalledWith(
+        'https://ollama.example.test/api/embeddings',
+        expect.objectContaining({ redirect: 'error' })
+      );
+      expect(nanFallback?.modelVersion).toBe(DEFAULT_LOCAL_EMBEDDING_MODEL);
+      expect(nanFallback?.vector.every((n) => Number.isFinite(n))).toBe(true);
+      fetchSpy.mockRestore();
+    } finally {
+      if (prevMode === undefined) delete process.env.ORBIT_SEMANTIC_PROVIDER;
+      else process.env.ORBIT_SEMANTIC_PROVIDER = prevMode;
+      if (prevEndpoint === undefined) delete process.env.ORBIT_EMBEDDING_ENDPOINT;
+      else process.env.ORBIT_EMBEDDING_ENDPOINT = prevEndpoint;
+    }
+
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-worker-bh36-'));
+    try {
+      const db = openOrbitDb(path.join(tmpDir, 'orbit.sqlite'));
+      const repo = new OrbitRepository(db);
+      const f1 = makeFeature('w1', 'First Film', { genres: ['Drama'], overview: 'Family drama' });
+      const f2 = makeFeature('w2', 'Second Film', { genres: ['Sci-Fi'], overview: 'Space survival' });
+      repo.upsertMediaFeatures([
+        { ...f1.feature, serverKey: 'srv-w' },
+        { ...f2.feature, serverKey: 'srv-w' }
+      ]);
+      repo.replaceUserAccessibleSnapshot('srv-w', 'u-w', [f1.userState, f2.userState]);
+      repo.upsertSyncState({
+        serverKey: 'srv-w',
+        userId: 'u-w',
+        lastSyncAt: Date.now(),
+        lastFullSyncAt: Date.now(),
+        lastWorkerRunAt: null,
+        policyHash: 'pol-w',
+        itemCount: 2,
+        status: 'ok',
+        lastError: null
+      });
+
+      const report = await runOrbitWorkerPass(repo, undefined, { workerId: 'w-test' });
+      expect(report.usersProcessed).toBe(1);
+      expect(report.embeddingsGenerated).toBe(2);
+      expect(report.errors).toEqual([]);
+      // Lease is released cleanly after worker pass
+      expect(repo.tryAcquireSyncLease('srv-w', 'u-w', 'w-other', 60_000)).toBe(true);
+    } finally {
+      closeOrbitDb();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
   });
 });

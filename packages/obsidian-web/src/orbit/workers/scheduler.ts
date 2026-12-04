@@ -1,5 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { DEFAULT_RANKING_CONFIG, getEmbeddingModelName, getSemanticProviderMode } from '../core/config';
+import {
+  DEFAULT_LOCAL_EMBEDDING_MODEL,
+  DEFAULT_RANKING_CONFIG,
+  getEmbeddingModelName,
+  getSemanticProviderMode
+} from '../core/config';
 import type { RankingConfig, SparseFeatureVector } from '../core/types';
 import { buildCorpusIdf, buildStructuredFeatureVector } from '../features/structured';
 import { syncMissingEmbeddings } from '../features/semantic';
@@ -59,12 +64,15 @@ export async function runOrbitWorkerPass(
         featureVectors.set(f.itemId, buildStructuredFeatureVector(f, idf));
       }
 
-      const prevEmbeddedCount = repo.getUserCounts(serverKey, userId).embeddedItems;
+      const activeModel = allowExternal
+        ? `ollama:${getEmbeddingModelName()}`
+        : DEFAULT_LOCAL_EMBEDDING_MODEL;
+      const prevEmbeddedCount = repo.getEmbeddingsForServer(serverKey, activeModel).size;
       const embeddings = await syncMissingEmbeddings(repo, serverKey, features, {
         batchLimit: options?.embeddingBatchLimit ?? 120,
         allowExternalProvider: allowExternal
       });
-      const postEmbeddedCount = repo.getEmbeddingsForServer(serverKey, getEmbeddingModelName()).size;
+      const postEmbeddedCount = repo.getEmbeddingsForServer(serverKey, activeModel).size;
       embeddingsGenerated += Math.max(0, postEmbeddedCount - prevEmbeddedCount);
 
       // 3. Rebuild user preference profile snapshot

@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowUpCircle,
@@ -70,8 +70,20 @@ export function SystemUpdateSection() {
   const [recoveryAttempt, setRecoveryAttempt] = useState<number | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [copiedKey, setCopiedKey] = useState<'docker' | 'host' | null>(null);
+  const copiedTimerRef = useRef<number | null>(null);
 
-  const queryKey = systemUpdateQueryKey(server?.url, session?.user.Id);
+  const queryKey = useMemo(
+    () => systemUpdateQueryKey(server?.url, session?.user.Id),
+    [server?.url, session?.user.Id]
+  );
+
+  useEffect(() => {
+    return () => {
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+    };
+  }, []);
 
   const updateQuery = useQuery({
     queryKey,
@@ -92,17 +104,30 @@ export function SystemUpdateSection() {
   useEffect(() => {
     if (!canManageUpdates || !jobRunning || effectiveJob?.state === 'restarting') return;
 
+    let disposed = false;
+    let inFlight = false;
+    const controller = new AbortController();
+
     const timer = window.setInterval(async () => {
+      if (disposed || inFlight) return;
+      inFlight = true;
       try {
-        const fresh = await fetchSystemUpdateStatus(false);
+        const fresh = await fetchSystemUpdateStatus(false, controller.signal);
+        if (disposed) return;
         queryClient.setQueryData(queryKey, fresh);
         setActiveJob(fresh.job);
       } catch {
-        // Ignore transient network errors when server restarts mid-poll.
+        // Ignore transient network errors or aborted polls cleanly.
+      } finally {
+        inFlight = false;
       }
     }, 2_000);
 
-    return () => window.clearInterval(timer);
+    return () => {
+      disposed = true;
+      controller.abort();
+      window.clearInterval(timer);
+    };
   }, [canManageUpdates, jobRunning, effectiveJob?.state, queryClient, queryKey]);
 
   // Switch to lightweight /api/runtime-config recovery polling while restarting.
@@ -172,7 +197,13 @@ export function SystemUpdateSection() {
       await navigator.clipboard.writeText(cmd);
       setCopiedKey(key);
       notify('Update command copied to clipboard', { tone: 'success', persistent: false });
-      window.setTimeout(() => setCopiedKey((prev) => (prev === key ? null : prev)), 2_000);
+      if (copiedTimerRef.current !== null) {
+        window.clearTimeout(copiedTimerRef.current);
+      }
+      copiedTimerRef.current = window.setTimeout(() => {
+        copiedTimerRef.current = null;
+        setCopiedKey((prev) => (prev === key ? null : prev));
+      }, 2_000);
     } catch {
       notify('Unable to copy automatically — select the command text directly.', {
         tone: 'warning'

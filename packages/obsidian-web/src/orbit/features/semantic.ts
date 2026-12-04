@@ -5,6 +5,7 @@ import {
   getSemanticProviderMode
 } from '../core/config';
 import { normalizeDenseVector } from '../core/normalization';
+import { normalizeServerUrl } from '../core/utilities';
 import type { MediaEmbeddingRecord, MediaFeatureRecord } from '../core/types';
 import type { OrbitRepository } from '../storage/repositories';
 
@@ -135,18 +136,29 @@ async function fetchExternalEmbedding(
   model: string,
   text: string
 ): Promise<number[] | null> {
+  const safeEndpoint = normalizeServerUrl(endpoint);
+  if (!safeEndpoint) {
+    return null;
+  }
+
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 2500);
   try {
-    const res = await fetch(`${endpoint.replace(/\/+$/, '')}/api/embeddings`, {
+    const res = await fetch(`${safeEndpoint}/api/embeddings`, {
       method: 'POST',
+      redirect: 'error',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ model, prompt: text.slice(0, 2000) }),
       signal: controller.signal
     });
     if (!res.ok) return null;
-    const json = (await res.json()) as { embedding?: number[] };
-    if (!Array.isArray(json.embedding) || json.embedding.length < 16) {
+    const json = (await res.json()) as { embedding?: unknown };
+    if (
+      !Array.isArray(json.embedding)
+      || json.embedding.length < 16
+      || json.embedding.length > 4096
+      || !json.embedding.every((v) => typeof v === 'number' && Number.isFinite(v))
+    ) {
       return null;
     }
     return normalizeDenseVector(json.embedding);

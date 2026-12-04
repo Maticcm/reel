@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/store/auth-store';
 import { SystemUpdateSection } from '../settings/system-update-section';
@@ -198,5 +198,78 @@ describe('SystemUpdateSection', () => {
     });
     expect(screen.getByText('Manual Update Commands')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Rebuild & Restart/i })).toBeDisabled();
+  });
+
+  it('aborts in-flight update polls on unmount and avoids overlapping interval requests (BH-34)', async () => {
+    vi.useFakeTimers();
+    try {
+      const pollSignals: AbortSignal[] = [];
+      let initialResolved = false;
+
+      vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+        if (!initialResolved) {
+          initialResolved = true;
+          return Promise.resolve(
+            new Response(
+              JSON.stringify({
+                checkedAt: '2026-12-04T15:00:00Z',
+                mode: 'webhook',
+                canTriggerUpdate: true,
+                updateAvailable: false,
+                build: {
+                  version: '1.0.0',
+                  commitSha: 'c1308e9',
+                  shortSha: 'c1308e9',
+                  buildTime: null,
+                  repo: 'Maticcm/reel',
+                  branch: 'main'
+                },
+                latestRelease: null,
+                latestCommit: null,
+                recentCommits: [],
+                checkError: null,
+                job: {
+                  id: 'upd-2',
+                  state: 'updating',
+                  mode: 'webhook',
+                  startedAt: '2026-12-04T15:01:00Z',
+                  finishedAt: null,
+                  targetVersion: '1.0.0',
+                  targetSha: 'aaaaaaa',
+                  message: 'Building container',
+                  error: null,
+                  logs: []
+                },
+                manualCommands: {
+                  dockerCompose: 'docker compose up -d --build',
+                  hostGit: 'git pull && pnpm build'
+                }
+              }),
+              { status: 200 }
+            )
+          );
+        }
+        if (init?.signal) pollSignals.push(init.signal);
+        return new Promise(() => {}) as Promise<Response>;
+      });
+
+      const { unmount } = renderWithQuery(<SystemUpdateSection />);
+      await act(async () => {
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      // Advance 2 intervals while the first poll stays pending -> inFlight guard prevents overlapping poll calls
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(4500);
+      });
+      expect(pollSignals).toHaveLength(1);
+      expect(pollSignals[0]?.aborted).toBe(false);
+
+      unmount();
+      expect(pollSignals[0]?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
