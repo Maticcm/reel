@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 25
-- **Claimed IDs** BH-A2-025 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 26
+- **Claimed IDs** BH-A2-026 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live movie catalog ordering and pagination
+- **Scope** Live Jellyfin library deep links and parent scoping
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:15:16 +01:00
-- **Next** Check that sorting and loading the next page preserve the live catalog order and produce unique entries.
+- **Last updated** 2026-12-04 23:18:35 +01:00
+- **Next** Open a live library from Home, verify that results use its Jellyfin parent ID, and exercise reload and Back.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -506,3 +506,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Result** The movie detail sheet exposed Container and Video tracks, focused its visible Close panel button, and returned focus to More actions on Escape. In landscape the panel reached content below its fold through scrolling and closed on a tap without navigating away.
 - **Verification** Two Playwright Chromium probes against live Jellyfin passed in 5.1s each. The check covered the read-only information sheet without starting playback.
 - **GitHub** Report-only cycle. No source fix or regression was confirmed.
+
+### Agent #2 Cycle 25 — BH-A2-025
+
+- **Severity** P3. Reproduced 2026-12-04 23:17 CET.
+- **Reproduction** Open Movies, select A–Z, and let the next catalog request fail. The first page remains visible with Retry loading more, while the header incorrectly reads Unable to load catalog. Reproduced by aborting only page two in the browser against the live library. Jellyfin still served page one normally.
+- **Cause and fix** The header used the aggregate query error flag, which is also set by a next-page error. The header now uses the same no-items error condition as the full-page error view, preserving the total while loaded items remain. The inline retry continues to describe the pagination failure.
+- **Modified files** `packages/obsidian-web/src/components/media/browse-library-view.tsx` and `packages/obsidian-web/src/components/__tests__/cycle12-ui-regressions.test.tsx`. The BH-46 regression now checks that the title count survives the next-page failure.
+- **Verification** The new assertion failed before the patch and all four tests in the regression suite passed afterward. TypeScript, targeted ESLint, and diff whitespace checks passed. The live Chromium retest matched the order from Jellyfin for all 36 Recently added entries and all 36 initial A–Z entries. With the injected failure the first page remained usable. Removing the fault and tapping Retry appended 36 more entries in order, for 72 distinct titles. No library or playback data was changed.
+- **GitHub** Fix `d11bb19600c3d073138e6794e0a99bc22ed2a56d` pushed to `origin/main` and verified by fetching the remote branch.
