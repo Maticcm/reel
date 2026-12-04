@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { RadioGroup } from 'radix-ui';
 import { cn } from '@/lib/utils';
+import { usePreferencesStore } from '@/store/preferences-store';
 
 export interface BlurFadeProps {
   children: ReactNode;
@@ -87,7 +88,11 @@ export interface SpringTabsProps {
   onChange?: (id: string) => void;
   onItemPrefetch?: (item: SpringTabItem) => void;
   className?: string;
+  label?: string;
+  disabled?: boolean;
 }
+
+const arrowSteps: Record<string, number> = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 };
 
 /**
  * Smooth UI-inspired spring pill switcher supporting both Next.js links and callback tabs.
@@ -98,9 +103,13 @@ export function SpringTabs({
   layoutId,
   onChange,
   onItemPrefetch,
-  className
+  className,
+  label = layoutId.replaceAll('-', ' '),
+  disabled = false
 }: SpringTabsProps) {
-  const reduced = useReducedMotion();
+  const systemReducedMotion = useReducedMotion();
+  const reduceMotionOverride = usePreferencesStore((state) => state.reduceMotionOverride);
+  const reduced = systemReducedMotion || reduceMotionOverride;
 
   const rootClass = cn(
     'inline-flex max-w-full items-center gap-1 overflow-x-auto obsidian-scrollbar-hidden rounded-full border border-white/12 bg-surface p-1',
@@ -116,7 +125,7 @@ export function SpringTabs({
       <>
         {isActive && (
           <motion.span
-            layoutId={layoutId}
+            layoutId={reduced ? undefined : layoutId}
             transition={reduced ? { duration: 0 } : { type: 'spring', stiffness: 460, damping: 34, mass: 0.8 }}
             aria-hidden="true"
             className="absolute inset-0 rounded-full bg-elevated shadow-[0_1px_0_0_rgba(255,255,255,0.14)_inset,0_2px_8px_rgba(0,0,0,0.35)]"
@@ -156,13 +165,31 @@ export function SpringTabs({
       onValueChange={(value) => {
         if (value) onChange(value);
       }}
-      aria-label={layoutId.replaceAll('-', ' ')}
+      aria-label={label}
+      disabled={disabled}
+      onKeyDownCapture={(event) => {
+        const step = arrowSteps[event.key];
+        if (!step || disabled || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+
+        const options = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('button[role="radio"]'));
+        const current = options.findIndex((option) => option === event.target);
+        if (current < 0) return;
+
+        const horizontal = event.key === 'ArrowLeft' || event.key === 'ArrowRight';
+        const rtl = horizontal && getComputedStyle(event.currentTarget).direction === 'rtl';
+        const next = options[(current + (rtl ? -step : step) + options.length) % options.length];
+        if (!next) return;
+
+        event.preventDefault();
+        next.focus({ preventScroll: true });
+        next.click();
+      }}
       className={rootClass}
     >
       {controls}
     </RadioGroup.Root>
   ) : (
-    <nav aria-label={layoutId.replaceAll('-', ' ')} className={rootClass}>
+    <nav aria-label={label} className={rootClass}>
       {controls}
     </nav>
   );

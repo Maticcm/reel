@@ -127,6 +127,7 @@ function writePersistedAuth(state: PersistedAuthState): void {
 }
 
 export const useAuthStore = create<AuthStoreState>((set, get) => {
+  let quickConnectRequest = 0;
   setUnauthorizedHandler((failedBaseUrl, failedToken) => {
     const { activeServerUrl, sessions } = get();
     const targetUrl = unauthorizedSessionTarget(
@@ -460,11 +461,14 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
         return null;
       }
 
+      const request = ++quickConnectRequest;
+      const isCurrent = () => request === quickConnectRequest && get().activeServerUrl === server.url;
       set({ error: null });
 
       try {
         const api = createJellyfinApi(server.url);
         const res = await getAuthenticationApi(api).initiateQuickConnect();
+        if (!isCurrent()) return null;
 
         if (!res.data.Secret || !res.data.Code) {
           throw new Error('Quick Connect is disabled on this Jellyfin server.');
@@ -479,6 +483,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
         set({ quickConnect: nextState });
         return nextState;
       } catch {
+        if (!isCurrent()) return null;
         set({
           error:
             'Quick Connect is not available on this Jellyfin server. Sign in with username and password instead.'
@@ -495,12 +500,13 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
         return false;
       }
 
+      const isCurrent = () => get().quickConnect === qc && get().activeServerUrl === server.url;
       try {
         const api = createJellyfinApi(server.url);
         const authApi = getAuthenticationApi(api);
         const stateRes = await authApi.getQuickConnectState({ secret: qc.secret });
 
-        if (!stateRes.data.Authenticated) {
+        if (!stateRes.data.Authenticated || !isCurrent()) {
           return false;
         }
 
@@ -511,7 +517,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
         const token = loginRes.data.AccessToken;
         const user = loginRes.data.User;
 
-        if (!token || !user) {
+        if (!token || !user || !isCurrent()) {
           return false;
         }
 
@@ -539,7 +545,10 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
       }
     },
 
-    cancelQuickConnect: () => set({ quickConnect: null }),
+    cancelQuickConnect: () => {
+      quickConnectRequest += 1;
+      set({ quickConnect: null });
+    },
 
     switchUser: () => {
       const server = get().getActiveServer();
