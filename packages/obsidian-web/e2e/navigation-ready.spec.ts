@@ -148,6 +148,43 @@ test('restores scroll after query-only history changes without fading the page',
   expect(await page.locator('[data-reel-route="/settings"]').evaluate((element) => element.getAnimations().length)).toBe(0);
 });
 
+test('restores a distinct scroll position for each visit to the same catalog', async ({ page }) => {
+  await installMediaFixture(page);
+  await page.goto('/movies');
+  await page.addStyleTag({ content: 'main { min-height: 2600px !important; }' });
+
+  const nav = page.getByRole('navigation', { name: 'Primary navigation' });
+  const movies = page.getByRole('heading', { name: 'Movies', level: 1, exact: true });
+  const scrollY = () => page.evaluate(() => window.scrollY);
+
+  await expect(movies).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 900));
+  await expect.poll(scrollY).toBe(900);
+
+  await nav.getByRole('link', { name: 'Series', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Series', level: 1, exact: true })).toBeVisible();
+  await nav.getByRole('link', { name: 'Movies', exact: true }).click();
+  await expect(movies).toBeVisible();
+  await page.evaluate(() => window.scrollTo(0, 240));
+  await expect.poll(scrollY).toBe(240);
+  await nav.getByRole('link', { name: 'My List', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'My List', level: 1, exact: true })).toBeVisible();
+
+  await page.goBack();
+  await expect(movies).toBeVisible();
+  await expect.poll(scrollY).toBe(240);
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Series', level: 1, exact: true })).toBeVisible();
+  await page.goBack();
+  await expect(movies).toBeVisible();
+  await expect.poll(scrollY).toBe(900);
+  await page.goForward();
+  await expect(page.getByRole('heading', { name: 'Series', level: 1, exact: true })).toBeVisible();
+  await page.goForward();
+  await expect(movies).toBeVisible();
+  await expect.poll(scrollY).toBe(240);
+});
+
 test('a direct player link exits to its title within Reel', async ({ page }) => {
   await installMediaFixture(page);
   await page.goto('/series');

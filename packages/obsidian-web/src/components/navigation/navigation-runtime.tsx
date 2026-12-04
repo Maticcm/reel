@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { canPrefetchData } from '@/lib/navigation/prefetch';
 import { routeLocationKey } from '@/lib/navigation/route-location';
@@ -14,6 +14,15 @@ function currentLocation() {
   return routeLocationKey(window.location.pathname, window.location.search);
 }
 
+function currentHistoryEntryKey(): string {
+  const state = window.history.state;
+  if (typeof state?.reelScrollEntry === 'string') return state.reelScrollEntry;
+
+  const key = window.crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`;
+  window.history.replaceState({ ...state, reelScrollEntry: key }, '');
+  return key;
+}
+
 export function NavigationRuntime() {
   const router = useRouter();
   const activeServerUrl = useAuthStore((state) => state.activeServerUrl);
@@ -22,45 +31,76 @@ export function NavigationRuntime() {
   const preparingPath = useNavStateStore((state) => state.preparingPath);
   const [indicatorPath, setIndicatorPath] = useState<string | null>(null);
   const popTarget = useRef<string | null>(null);
+  const activeEntryKey = useRef<string | null>(null);
   const restoreFrame = useRef<number | null>(null);
   const warmedScope = useRef<string | null>(null);
 
+  const restoreScroll = useCallback((location: string, entryKey: string) => {
+    const top = useNavStateStore.getState().getScrollPosition(entryKey) ?? 0;
+    window.scrollTo({ top, behavior: 'instant' });
+    // App Router can apply its own scroll after layout effects on a history commit.
+    if (restoreFrame.current !== null) window.cancelAnimationFrame(restoreFrame.current);
+    restoreFrame.current = window.requestAnimationFrame(() => {
+      restoreFrame.current = null;
+      if (currentLocation() === location && window.history.state?.reelScrollEntry === entryKey &&
+          window.scrollY !== top) {
+        window.scrollTo({ top, behavior: 'instant' });
+      }
+    });
+  }, []);
+
   useEffect(() => {
     let scrollFrame: number | null = null;
-    let pendingPosition: { location: string; top: number } | null = null;
+    let pendingPosition: { entryKey: string; top: number } | null = null;
     const history = window.history;
     const previousRestoration = history.scrollRestoration;
     history.scrollRestoration = 'manual';
 
+    const captureRenderedPosition = () => {
+      const location = useNavStateStore.getState().renderedLocation;
+      if (!location || location !== currentLocation() || popTarget.current) return null;
+      const entryKey = currentHistoryEntryKey();
+      activeEntryKey.current = entryKey;
+      return { entryKey, top: window.scrollY };
+    };
     const saveRendered = () => {
-      const nav = useNavStateStore.getState();
-      if (nav.renderedLocation && nav.renderedLocation === currentLocation() && !popTarget.current) {
+      const position = captureRenderedPosition();
+      if (position) {
         pendingPosition = null;
-        nav.saveScrollPosition(nav.renderedLocation, window.scrollY);
+        useNavStateStore.getState().saveScrollPosition(position.entryKey, position.top);
       }
     };
     const onScroll = () => {
-      const location = useNavStateStore.getState().renderedLocation;
-      if (!location || location !== currentLocation() || popTarget.current) return;
-      pendingPosition = { location, top: window.scrollY };
+      const position = captureRenderedPosition();
+      if (!position) return;
+      pendingPosition = position;
       if (scrollFrame !== null) return;
       scrollFrame = window.requestAnimationFrame(() => {
         scrollFrame = null;
         if (pendingPosition) {
-          useNavStateStore.getState().saveScrollPosition(pendingPosition.location, pendingPosition.top);
+          useNavStateStore.getState().saveScrollPosition(pendingPosition.entryKey, pendingPosition.top);
           pendingPosition = null;
         }
       });
     };
     const onPopState = () => {
       const nav = useNavStateStore.getState();
-      if (nav.renderedLocation && !popTarget.current) {
+      // The address and history.state already belong to the destination.
+      const leavingEntryKey = activeEntryKey.current;
+      if (nav.renderedLocation && leavingEntryKey && !popTarget.current) {
         pendingPosition = null;
-        nav.saveScrollPosition(nav.renderedLocation, window.scrollY);
+        nav.saveScrollPosition(leavingEntryKey, window.scrollY);
       }
       const target = currentLocation();
-      if (target === nav.renderedLocation) nav.setPreparingPath(null);
-      popTarget.current = target === nav.renderedLocation || window.location.hash ? null : target;
+      if (target === nav.renderedLocation) {
+        nav.setPreparingPath(null);
+        popTarget.current = null;
+        const entryKey = currentHistoryEntryKey();
+        activeEntryKey.current = entryKey;
+        if (entryKey !== leavingEntryKey && !window.location.hash) restoreScroll(target, entryKey);
+      } else {
+        popTarget.current = window.location.hash ? null : target;
+      }
     };
     const cancelRestoration = () => {
       popTarget.current = null;
@@ -85,30 +125,23 @@ export function NavigationRuntime() {
       if (scrollFrame !== null) window.cancelAnimationFrame(scrollFrame);
       cancelRestoration();
     };
-  }, []);
+  }, [restoreScroll]);
 
   useLayoutEffect(() => {
-    if (!renderedLocation || !popTarget.current) return;
-    if (renderedLocation !== currentLocation()) return;
+    if (!renderedLocation || renderedLocation !== currentLocation()) return;
 
+    const entryKey = currentHistoryEntryKey();
+    activeEntryKey.current = entryKey;
     const target = popTarget.current;
     popTarget.current = null;
     if (target !== renderedLocation) return;
 
-    const top = useNavStateStore.getState().getScrollPosition(target) ?? 0;
-    window.scrollTo({ top, behavior: 'instant' });
-    // App Router can apply its own scroll after layout effects on a history commit.
-    restoreFrame.current = window.requestAnimationFrame(() => {
-      restoreFrame.current = null;
-      if (currentLocation() === target && window.scrollY !== top) {
-        window.scrollTo({ top, behavior: 'instant' });
-      }
-    });
+    restoreScroll(target, entryKey);
     return () => {
       if (restoreFrame.current !== null) window.cancelAnimationFrame(restoreFrame.current);
       restoreFrame.current = null;
     };
-  }, [renderedLocation]);
+  }, [renderedLocation, restoreScroll]);
 
   useEffect(() => {
     if (!preparingPath) return;
