@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 10
+- **Claimed IDs** BH-A3-010
+- **Stage** Live and fixture verified, preparing Git commit
+- **Scope** Short-landscape player menus clear both docks
+- **Reserved files** packages/obsidian-web/src/components/player/video-player.tsx, packages/obsidian-web/src/components/player/player-menus.tsx, packages/obsidian-web/e2e/reel-captions.spec.ts
+- **Last updated** 2026-12-04 23:00:14 +01:00
+- **Next** Publish the player menu fix and move to live music library interactions.
 
 ## Executive summary
 
@@ -438,3 +438,14 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/e2e/reel-live.spec.ts` selects Playback before inspecting the quality control. The test takes its connection information from environment variables and disables browser recordings to avoid retaining login data.
 - **Live verification** A fresh Chromium context on a local standalone build passed the corrected read-only test against real Jellyfin. It verified sign-in, Movies and genre keyboard focus, opening the Playback quality list, and mobile overflow. No preference selection or media progress was written. Targeted ESLint, TypeScript, and whitespace checks passed.
 - **Coordination** This was a false negative in the test. The actual Playback menu also passed in the separate production probe in BH-A2-014. Agent #1 and Agent #3 source edits were excluded.
+
+### Agent #3 Cycle 10 — BH-A3-010
+
+- **Severity and surface** P2, video-player menus in short landscape. Confirmed December 4, 2026 at 22:56 CET.
+- **Live reproduction** Open a movie with audio and caption tracks, start playback, pause, resize to 568 × 320 or 844 × 390, and open Audio and subtitle tracks or Playback speed and stream quality. Both panels started at y=12 and covered the player header. Header text showed through the glass menu.
+- **Cause and fix** Collision placement reserved a generic viewport inset and ignored the top dock. Measure the rendered top dock and reserve its footprint when placing the two bottom-dock menus. Add a small gap above the control dock.
+- **Files** `packages/obsidian-web/src/components/player/video-player.tsx`, `packages/obsidian-web/src/components/player/player-menus.tsx`, and `packages/obsidian-web/e2e/reel-captions.spec.ts`.
+- **Live verified** Chromium decoded and paused a 1920 × 1080 Jellyfin transcode. The last run reached advancing video in 6.50 s from Play. Two HLS manifest requests returned 200 and seven media responses returned 206. Both menu tops landed at y=79 with the Back control ending at y=63 at 568 × 320, and at y=81 with the Back control ending at y=65 at 844 × 390. Both menus scrolled at 568 × 320 and restored keyboard focus on Escape at both landscape sizes and 1440 × 900. Playback reporting was intercepted to protect the shared account. Durable progress and actual subtitle synchronization were outside this check.
+- **Fixture verified** The new browser regression reproduced the overlap before the fix. All nine caption and player-preview Chromium tests passed after it. Targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Evidence** Local Agent #3 captures `live-cycle10-568-tracks.png`, `live-cycle10-after-568-tracks.png`, and corresponding settings and 844 px captures in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-010`.

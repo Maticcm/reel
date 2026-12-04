@@ -94,6 +94,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
   const queryClient = useContext(QueryClientContext);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const topDockContentRef = useRef<HTMLDivElement | null>(null);
   const bottomDockRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const assOverlayRef = useRef<HTMLDivElement | null>(null);
@@ -225,6 +226,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
 
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
   const [hudVisible, setHudVisible] = useState(true);
+  const [hudTopClearancePx, setHudTopClearancePx] = useState(80);
   const [hudBottomClearancePx, setHudBottomClearancePx] = useState(168);
   const [openMenu, setOpenMenu] = useState<PlayerMenuId>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -394,13 +396,16 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
     };
   }, []);
 
-  // Measure actual bottom glass dock clearance so captions always float cleanly above it when HUD is visible
+  // Leave room for the visible docks when placing captions and playback menus.
   useEffect(() => {
     const stage = stageRef.current;
+    const topDockContent = topDockContentRef.current;
     const dock = bottomDockRef.current;
-    if (!stage || !dock) return;
+    if (!stage || !topDockContent || !dock) return;
 
     const measureDock = () => {
+      // Include the top dock's outer padding and a gap below its glass surface.
+      setHudTopClearancePx(Math.ceil(topDockContent.getBoundingClientRect().bottom + 16));
       const stageRect = stage.getBoundingClientRect();
       const dockRect = dock.getBoundingClientRect();
       if (stageRect.height <= 0 || dockRect.height <= 0) return;
@@ -413,6 +418,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
 
     if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(measureDock);
+      observer.observe(topDockContent);
       observer.observe(dock);
       observer.observe(stage);
       window.addEventListener('resize', measureDock);
@@ -1559,7 +1565,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
                 onPointerLeave={() => setHudHovered(false)}
                 className="pointer-events-auto mx-auto w-full max-w-6xl rounded-full px-3 py-1.5 sm:px-4 sm:py-2 ring-1 ring-white/10"
               >
-                <div className="flex w-full items-center justify-between gap-3">
+                <div ref={topDockContentRef} className="flex w-full items-center justify-between gap-3">
                   <div className="flex min-w-0 items-center gap-2.5 sm:gap-3">
                     <Button
                       variant="ghost"
@@ -1835,6 +1841,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
                       open={openMenu === 'tracks'}
                       onOpenChange={(open) => setOpenMenu(open ? 'tracks' : null)}
                       portalContainer={portalHost}
+                      topClearance={hudTopClearancePx}
                       audioStreams={audioStreams}
                       activeAudioIndex={activeAudioIndex}
                       onSelectAudio={(idx) => void switchAudioTrack(idx)}
@@ -1847,6 +1854,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
                       open={openMenu === 'settings'}
                       onOpenChange={(open) => setOpenMenu(open ? 'settings' : null)}
                       portalContainer={portalHost}
+                      topClearance={hudTopClearancePx}
                       aspectMode={aspectMode}
                       onSelectAspectMode={(mode) => {
                         setAspectMode(mode);
