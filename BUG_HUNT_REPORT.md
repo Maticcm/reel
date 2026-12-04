@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 19
-- **Claimed IDs** BH-A3-017
-- **Stage** Verified and preparing the GitHub push
-- **Scope** Landscape Series genre picker conceals its focused input
-- **Reserved files** packages/obsidian-web/src/components/ui/combobox.tsx, packages/obsidian-web/e2e/catalog-genres.spec.ts
-- **Last updated** 2026-12-04 23:42:21 +01:00
-- **Next** Push the independently verified fix and update its report entry.
+- **Cycle** Agent #3 Cycle 20
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live movie detail action menus at narrow heights
+- **Reserved files** None
+- **Last updated** 2026-12-04 23:42:41 +01:00
+- **Next** Open movie details and check the action menu for clipping and focus on close.
 
 ## Executive summary
 
@@ -582,4 +582,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** End kept the search and active option visible with zero popup scroll at 320×568, 568×320, 768×1024, and 1440×900. Escape restored focus to Genre and Refine at all sizes. No account data changed.
 - **Fixture verified** The new End and Home regression failed on the hidden search input before the patch. The three genre tests passed on Chromium, Firefox, and WebKit. All four tests in the existing UI regression suite, targeted ESLint, production build with TypeScript, and staged whitespace checks passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/ui/combobox.tsx` and `packages/obsidian-web/e2e/catalog-genres.spec.ts`. The Agent #3 evidence directory contains `cycle19-series-genre-end-568.png` and `cycle19-series-after-genre-end-568.png`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-017`.
+- **Status** Verified and pushed as commit 65b09f9bd46667252fccf6123d53565143c8d3d7 on branch codex/reel-agent3-bh-a3-017. GitHub returned the same commit for the branch tip immediately after the push.
