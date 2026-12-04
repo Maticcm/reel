@@ -28,6 +28,7 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
   const reducedMotion = useReducedMotion();
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
   const sectionRef = useRef<HTMLElement | null>(null);
   const backdropWrapRef = useRef<HTMLDivElement | null>(null);
@@ -139,6 +140,8 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
     maxWidth: 1000,
     quality: 95
   });
+  const showLogo = Boolean(logo.url && failedLogoUrl !== logo.url);
+  const encodedItemId = activeItem.Id ? encodeURIComponent(activeItem.Id) : null;
 
   const badges = extractMediaBadges(activeItem);
   const runtime = formatRuntime(activeItem.RunTimeTicks);
@@ -208,11 +211,12 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
               transition={{ duration: reducedMotion ? 0.1 : 0.2, ease: [0.22, 1, 0.36, 1] }}
             >
               <div className="hero-reveal">
-                {logo.url ? (
+                {showLogo ? (
                   <div className="mb-4 flex h-24 max-w-[360px] items-end">
                     <img
-                      src={logo.url}
-                      alt={activeItem.Name ?? 'Featured title'}
+                      src={logo.url!}
+                      alt=""
+                      onError={() => setFailedLogoUrl(logo.url ?? null)}
                       className="max-h-24 w-auto object-contain object-left drop-shadow-[0_12px_28px_rgba(0,0,0,0.8)]"
                     />
                     <h1 className="sr-only">{activeItem.Name}</h1>
@@ -252,23 +256,28 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
           </AnimatePresence>
 
           <div className="hero-reveal mt-6 flex flex-wrap items-center gap-3">
-            <Button asChild size="lg" variant="primary">
-              <Link href={`/watch/${activeItem.Id}`}>
-                <Play className="size-4 translate-x-[1px]" fill="currentColor" aria-hidden="true" />
-                <span>{resumable ? 'Resume' : 'Play'}</span>
-              </Link>
-            </Button>
+            {encodedItemId ? (
+              <Button asChild size="lg" variant="primary">
+                <Link href={`/watch/${encodedItemId}`}>
+                  <Play className="size-4 translate-x-[1px]" fill="currentColor" aria-hidden="true" />
+                  <span>{resumable ? 'Resume' : 'Play'}</span>
+                </Link>
+              </Button>
+            ) : null}
 
-            <Button asChild size="lg" variant="glass">
-              <Link href={`/item/${activeItem.Id}`}>
-                <Info className="size-4" aria-hidden="true" />
-                <span>More info</span>
-              </Link>
-            </Button>
+            {encodedItemId ? (
+              <Button asChild size="lg" variant="glass">
+                <Link href={`/item/${encodedItemId}`}>
+                  <Info className="size-4" aria-hidden="true" />
+                  <span>More info</span>
+                </Link>
+              </Button>
+            ) : null}
 
             <Button
               variant="glass"
               size="lg"
+              disabled={!activeItem.Id}
               aria-label={
                 saved
                   ? `Remove ${activeItem.Name} from My List`
