@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useState } from 'react';
+import { use, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
@@ -47,7 +47,8 @@ function PlaylistDetailContent({ playlistId }: { playlistId: string }) {
   const glassQuality = usePreferencesStore((s) => s.glassQuality);
   const playQueue = useMusicPlayerStore((s) => s.playQueue);
   const setShuffle = useMusicPlayerStore((s) => s.setShuffle);
-  const [mutatingId, setMutatingId] = useState<string | null>(null);
+  const [editing, setEditing] = useState(false);
+  const editInFlight = useRef(false);
 
   const userId = session?.user.Id;
 
@@ -108,8 +109,9 @@ function PlaylistDetailContent({ playlistId }: { playlistId: string }) {
   const runtime = formatRuntime(totalTicks);
 
   const handleRemove = async (entryId: string, name?: string | null) => {
-    if (!api) return;
-    setMutatingId(entryId);
+    if (!api || editInFlight.current) return;
+    editInFlight.current = true;
+    setEditing(true);
     try {
       await removeTracksFromPlaylist(api, playlistId, [entryId]);
       await queryClient.invalidateQueries({ queryKey: musicQueryKeys.all });
@@ -117,20 +119,23 @@ function PlaylistDetailContent({ playlistId }: { playlistId: string }) {
     } catch {
       notify('Unable to remove track — check Jellyfin playlist permissions.', { tone: 'error' });
     } finally {
-      setMutatingId(null);
+      editInFlight.current = false;
+      setEditing(false);
     }
   };
 
   const handleMove = async (entryId: string, newIndex: number) => {
-    if (!api) return;
-    setMutatingId(entryId);
+    if (!api || editInFlight.current) return;
+    editInFlight.current = true;
+    setEditing(true);
     try {
       await movePlaylistTrack(api, playlistId, entryId, newIndex);
       await queryClient.invalidateQueries({ queryKey: musicQueryKeys.playlistDetail(server?.url, userId, playlistId) });
     } catch {
       notify('Unable to reorder track — check Jellyfin playlist permissions.', { tone: 'error' });
     } finally {
-      setMutatingId(null);
+      editInFlight.current = false;
+      setEditing(false);
     }
   };
 
@@ -222,14 +227,14 @@ function PlaylistDetailContent({ playlistId }: { playlistId: string }) {
                     track={track}
                     index={idx}
                     queueContext={tracks}
-                    onRemoveFromPlaylist={() => void handleRemove(entryId, track.Name)}
+                    onRemoveFromPlaylist={editing ? undefined : () => void handleRemove(entryId, track.Name)}
                   />
                 </div>
                 <div className="hidden sm:flex items-center gap-0.5 pr-1">
                   <Button variant="ghost" size="icon"
                     type="button"
                     aria-label={`Move ${track.Name} earlier in playlist`}
-                    disabled={idx === 0 || mutatingId === entryId}
+                    disabled={idx === 0 || editing}
                     onClick={() => void handleMove(entryId, idx - 1)}
                     className="rounded text-text-muted hover:text-text-primary disabled:opacity-30"
                   >
@@ -238,7 +243,7 @@ function PlaylistDetailContent({ playlistId }: { playlistId: string }) {
                   <Button variant="ghost" size="icon"
                     type="button"
                     aria-label={`Move ${track.Name} later in playlist`}
-                    disabled={idx === tracks.length - 1 || mutatingId === entryId}
+                    disabled={idx === tracks.length - 1 || editing}
                     onClick={() => void handleMove(entryId, idx + 1)}
                     className="rounded text-text-muted hover:text-text-primary disabled:opacity-30"
                   >

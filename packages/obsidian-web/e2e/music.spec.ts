@@ -544,6 +544,49 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
     }
   });
 
+  test('waits for one playlist move before accepting another', async ({ page }) => {
+    const mock = await startMockJellyfinMusicServer();
+    const moveStarted = Promise.withResolvers<void>();
+    const releaseMove = Promise.withResolvers<void>();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.route(`${mock.url}/Playlists/pl-initial/Items/*/Move/*`, async (route) => {
+        if (route.request().method() === 'POST') {
+          moveStarted.resolve();
+          await releaseMove.promise;
+        }
+        await route.continue();
+      });
+
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music/playlists/pl-initial');
+
+      await page.getByRole('button', { name: 'Move Telemetry One later in playlist' }).click();
+      await moveStarted.promise;
+      await expect(page.getByRole('button', { name: 'Move Harbor Fog earlier in playlist' }))
+        .toBeDisabled({ timeout: 1_500 });
+      const harborActions = page.getByRole('button', { name: 'More actions for Harbor Fog' });
+      const remove = page.getByRole('menuitem', { name: 'Remove from Playlist' });
+      await harborActions.click();
+      await expect(remove).toHaveCount(0);
+      await page.keyboard.press('Escape');
+
+      releaseMove.resolve();
+      await expect(page.getByRole('button', { name: 'Move Harbor Fog later in playlist' })).toBeEnabled();
+      await harborActions.click();
+      await expect(remove).toBeVisible();
+    } finally {
+      releaseMove.resolve();
+      await mock.close();
+    }
+  });
+
   test('supports ORBIT music discovery, multi-disc albums, uninterrupted cross-route playback, now playing, queue & playlists', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     try {
