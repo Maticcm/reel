@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 21
+- **Cycle** Agent #3 Cycle 22
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live movie synopsis and detail layout under zoom
+- **Scope** Live season detail and episode list at compact widths
 - **Reserved files** None
-- **Last updated** 2026-12-04 23:43:38 +01:00
-- **Next** Check long detail text and the focus and layout of any synopsis controls in narrow viewports.
+- **Last updated** 2026-12-04 23:44:53 +01:00
+- **Next** Check compact episode selection, title and metadata wrapping, and navigation to a real episode.
 
 ## Executive summary
 
@@ -588,3 +588,9 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live verified** Keyboard Enter opened More actions and focused the first item. End focused a fully visible last item at 320×568, 568×320, 768×1024, and 1440×900. The menu fit every viewport, scrolling internally by 123 px at 568×320. Escape closed it and returned focus to More actions at all four sizes.
 - **Evidence** Agent #3 evidence directory contains `cycle20-movie-menu-568.png`. The probe activated no menu actions and made no account changes.
+
+### Agent #3 Cycle 21 | Live movie synopsis at narrow widths
+
+- **Live verified** A movie with a title logo and long synopsis showed the complete synopsis in About at 320×568, 568×320, 640×450, and 1440×900. The logo fit horizontally, the title was exposed as a heading, and the document had no horizontal overflow.
+- **Scope** The 640×450 case emulates the CSS layout dimensions of a 1280×900 viewport at 200% zoom. This probe exercised viewport sizing. It made no account changes.
+- **Evidence** Agent #3 evidence directory contains `cycle21-movie-synopsis-320.png` and the other viewport captures.
