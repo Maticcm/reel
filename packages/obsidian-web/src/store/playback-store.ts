@@ -437,29 +437,70 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
       const effectiveBitrate = options.maxStreamingBitrate ?? prefs.maxStreamingBitrate;
       const disableDirectPlay = Boolean(options.disableDirectPlay);
       const deviceProfile = getDeviceProfile(effectiveBitrate);
-      const playbackInfoRes = await getMediaInfoApi(api).getPostedPlaybackInfo(
-        {
-          itemId,
-          playbackInfoDto: {
-            UserId: userId,
-            MediaSourceId: options.mediaSourceId,
-            DeviceProfile: deviceProfile,
-            StartTimeTicks: startTicks,
-            AudioStreamIndex: options.audioStreamIndex,
-            SubtitleStreamIndex: options.subtitleStreamIndex ?? undefined,
-            MaxStreamingBitrate: effectiveBitrate,
-            EnableDirectPlay: !options.forceTranscode && !disableDirectPlay,
-            EnableDirectStream: !options.forceTranscode,
-            EnableTranscoding: true,
-            AutoOpenLiveStream: true
-          }
-        },
-        { signal }
-      );
 
-      const mediaSource = options.mediaSourceId
-        ? playbackInfoRes.data.MediaSources?.find((source) => source.Id === options.mediaSourceId)
-        : playbackInfoRes.data.MediaSources?.[0];
+      const resolveDefaultAudioIndex = (
+        source: MediaSourceInfo | undefined,
+        streams: MediaStream[]
+      ): number | null =>
+        source?.DefaultAudioStreamIndex ??
+        streams.find((s) => s.IsDefault)?.Index ??
+        streams[0]?.Index ??
+        null;
+
+      const preSource = options.mediaSourceId
+        ? playableItem.MediaSources?.find((source) => source.Id === options.mediaSourceId)
+        : playableItem.MediaSources?.[0];
+      const preAudioStreams = (preSource?.MediaStreams ?? []).filter(
+        (s) => s.Type === MediaStreamType.Audio
+      );
+      const preDefaultAudioIndex = resolveDefaultAudioIndex(preSource, preAudioStreams);
+      const requestedAudioIndex =
+        typeof options.audioStreamIndex === 'number'
+          ? options.audioStreamIndex
+          : preAudioStreams.length > 0
+            ? resolvePreferredAudioIndex(
+                preAudioStreams,
+                prefs.preferredAudioLang,
+                undefined,
+                preDefaultAudioIndex
+              )
+            : null;
+      const initialNonDefaultAudioRemux =
+        requestedAudioIndex !== null &&
+        preDefaultAudioIndex !== null &&
+        requestedAudioIndex !== preDefaultAudioIndex;
+
+      const requestPlaybackInfo = (disableDp: boolean, audioIndex?: number) =>
+        getMediaInfoApi(api).getPostedPlaybackInfo(
+          {
+            itemId,
+            playbackInfoDto: {
+              UserId: userId,
+              MediaSourceId: options.mediaSourceId,
+              DeviceProfile: deviceProfile,
+              StartTimeTicks: startTicks,
+              AudioStreamIndex: audioIndex,
+              SubtitleStreamIndex: options.subtitleStreamIndex ?? undefined,
+              MaxStreamingBitrate: effectiveBitrate,
+              EnableDirectPlay: !options.forceTranscode && !disableDp,
+              EnableDirectStream: !options.forceTranscode,
+              EnableTranscoding: true,
+              AutoOpenLiveStream: true
+            }
+          },
+          { signal }
+        );
+
+      const findMediaSource = (res: Awaited<ReturnType<typeof requestPlaybackInfo>>) =>
+        options.mediaSourceId
+          ? res.data.MediaSources?.find((source) => source.Id === options.mediaSourceId)
+          : res.data.MediaSources?.[0];
+
+      let playbackInfoRes = await requestPlaybackInfo(
+        disableDirectPlay || initialNonDefaultAudioRemux,
+        requestedAudioIndex ?? options.audioStreamIndex
+      );
+      let mediaSource = findMediaSource(playbackInfoRes);
 
       if (!mediaSource) {
         throw new Error(
@@ -469,44 +510,103 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
         );
       }
 
-      const allStreams = mediaSource.MediaStreams ?? [];
-      const audioStreams = allStreams.filter((s) => s.Type === MediaStreamType.Audio);
-      const subtitleStreams = allStreams.filter((s) => s.Type === MediaStreamType.Subtitle);
-
-      const activeAudioIndex = resolvePreferredAudioIndex(
+      let allStreams = mediaSource.MediaStreams ?? [];
+      let audioStreams = allStreams.filter((s) => s.Type === MediaStreamType.Audio);
+      let resolvedDefaultAudioIndex = resolveDefaultAudioIndex(mediaSource, audioStreams);
+      let activeAudioIndex = resolvePreferredAudioIndex(
         audioStreams,
         prefs.preferredAudioLang,
         options.audioStreamIndex,
-        mediaSource.DefaultAudioStreamIndex ?? null
+        resolvedDefaultAudioIndex
       );
 
-      const activeSubtitleIndex = resolvePreferredSubtitleIndex(
-        subtitleStreams,
-        prefs.preferredSubtitleLang,
-        options.subtitleStreamIndex,
-        mediaSource.DefaultSubtitleStreamIndex ?? null
-      );
-
-      const { url, method } = buildStreamUrl(
-        server.url,
-        session.accessToken,
-        getObsidianDeviceId(),
-        itemId,
-        mediaSource,
-        Boolean(options.forceTranscode),
-        disableDirectPlay
-      );
-
-      if (!url) {
-        throw new Error('Unable to construct a compatible stream URL for this browser.');
+      // Re-negotiate without DirectPlay once when getItem omitted MediaSources and resolved audio differs from default.
+      if (
+        !options.forceTranscode &&
+        !disableDirectPlay &&
+        !initialNonDefaultAudioRemux &&
+        activeAudioIndex !== null &&
+        resolvedDefaultAudioIndex !== null &&
+        activeAudioIndex !== resolvedDefaultAudioIndex
+      ) {
+        const remuxRes = await requestPlaybackInfo(true, activeAudioIndex);
+        const remuxSource = findMediaSource(remuxRes);
+        if (remuxSource) {
+          playbackInfoRes = remuxRes;
+          mediaSource = remuxSource;
+          allStreams = mediaSource.MediaStreams ?? [];
+          audioStreams = allStreams.filter((s) => s.Type === MediaStreamType.Audio);
+          resolvedDefaultAudioIndex = resolveDefaultAudioIndex(mediaSource, audioStreams);
+          activeAudioIndex = resolvePreferredAudioIndex(
+            audioStreams,
+            prefs.preferredAudioLang,
+            options.audioStreamIndex,
+            resolvedDefaultAudioIndex
+          );
+        }
       }
 
+      const subtitleStreams = allStreams.filter((s) => s.Type === MediaStreamType.Subtitle);
       const externalSubtitles = extractExternalSubtitles(
         server.url,
         session.accessToken,
         itemId,
         mediaSource
       );
+      const selectableIndices = new Set(externalSubtitles.map((ext) => ext.index));
+      const selectableSubtitleStreams = subtitleStreams.filter(
+        (s) => typeof s.Index === 'number' && selectableIndices.has(s.Index)
+      );
+      const defaultSelectableSubIndex =
+        typeof mediaSource.DefaultSubtitleStreamIndex === 'number' &&
+        selectableIndices.has(mediaSource.DefaultSubtitleStreamIndex)
+          ? mediaSource.DefaultSubtitleStreamIndex
+          : null;
+      const explicitSelectableSub =
+        options.subtitleStreamIndex === null ||
+        (typeof options.subtitleStreamIndex === 'number' &&
+          selectableIndices.has(options.subtitleStreamIndex))
+          ? options.subtitleStreamIndex
+          : undefined;
+
+      const activeSubtitleIndex = resolvePreferredSubtitleIndex(
+        selectableSubtitleStreams,
+        prefs.preferredSubtitleLang,
+        explicitSelectableSub,
+        defaultSelectableSubIndex
+      );
+
+      const nonDefaultAudioSelected =
+        activeAudioIndex !== null &&
+        resolvedDefaultAudioIndex !== null &&
+        activeAudioIndex !== resolvedDefaultAudioIndex;
+
+      const primaryStream = buildStreamUrl(
+        server.url,
+        session.accessToken,
+        getObsidianDeviceId(),
+        itemId,
+        mediaSource,
+        Boolean(options.forceTranscode),
+        disableDirectPlay || nonDefaultAudioSelected
+      );
+      // Fall back to DirectPlay if server did not return a TranscodingUrl/DirectStream URL for non-default audio.
+      const { url, method } =
+        primaryStream.url || options.forceTranscode || disableDirectPlay || !nonDefaultAudioSelected
+          ? primaryStream
+          : buildStreamUrl(
+              server.url,
+              session.accessToken,
+              getObsidianDeviceId(),
+              itemId,
+              mediaSource,
+              false,
+              false
+            );
+
+      if (!url) {
+        throw new Error('Unable to construct a compatible stream URL for this browser.');
+      }
 
       let segments: MediaSegmentDto[] = [];
 
