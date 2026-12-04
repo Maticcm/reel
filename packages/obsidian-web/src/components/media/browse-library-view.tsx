@@ -148,11 +148,11 @@ export function BrowseLibraryView({ title, includeItemTypes, parentId }: BrowseL
   const isUpdatingFilter = catalogQuery.isFetching && catalogQuery.isPlaceholderData;
   const showUpdatingFilter = useDelayedLoading(isUpdatingFilter, 180);
   const hasMore = Boolean(catalogQuery.hasNextPage);
-  const { isFetchingNextPage, fetchNextPage } = catalogQuery;
+  const { isFetchingNextPage, isFetchNextPageError, fetchNextPage } = catalogQuery;
 
   useEffect(() => {
     const el = sentinelRef.current;
-    if (!el || !hasMore || isFetchingNextPage || initialLoading) return;
+    if (!el || !hasMore || isFetchingNextPage || isFetchNextPageError || initialLoading) return;
 
     const observer = new IntersectionObserver(
       (entries) => {
@@ -165,7 +165,7 @@ export function BrowseLibraryView({ title, includeItemTypes, parentId }: BrowseL
 
     observer.observe(el);
     return () => observer.disconnect();
-  }, [hasMore, isFetchingNextPage, initialLoading, fetchNextPage]);
+  }, [hasMore, isFetchingNextPage, isFetchNextPageError, initialLoading, fetchNextPage]);
 
   if (!initialized || !authenticated) {
     return <PageLoadingShell />;
@@ -382,7 +382,7 @@ export function BrowseLibraryView({ title, includeItemTypes, parentId }: BrowseL
             <Skeleton key={idx} className="aspect-[2/3] w-full" />
           ))}
         </div>
-      ) : catalogQuery.isError ? (
+      ) : catalogQuery.isError && items.length === 0 ? (
         <div
           role="alert"
           className="mt-14 flex flex-col items-center justify-center rounded-[var(--radius-panel)] border border-error/35 bg-error/10 px-6 py-12 text-center"
@@ -426,8 +426,18 @@ export function BrowseLibraryView({ title, includeItemTypes, parentId }: BrowseL
             ))}
           </div>
 
-          <div ref={sentinelRef} className="mt-10 flex justify-center">
-            {hasMore ? (
+          <div ref={sentinelRef} className="mt-10 flex flex-col items-center gap-3">
+            {isFetchNextPageError ? (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-center gap-3 rounded-[var(--radius-panel)] border border-error/35 bg-error/10 px-4 py-2.5 text-sm text-text-primary"
+              >
+                <span>Unable to load more titles.</span>
+                <Button variant="secondary" size="sm" onClick={() => void fetchNextPage()}>
+                  Retry loading more
+                </Button>
+              </div>
+            ) : hasMore ? (
               <Button
                 variant="secondary"
                 loading={isFetchingNextPage}

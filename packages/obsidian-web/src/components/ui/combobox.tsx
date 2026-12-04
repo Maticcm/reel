@@ -55,13 +55,14 @@ export function Combobox({
   const handleKey = (event: KeyboardEvent<HTMLInputElement>) => {
     if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) {
       event.preventDefault();
+      if (enabled.length === 0) return;
       const next =
         event.key === 'Home'
           ? 0
           : event.key === 'End'
             ? enabled.length - 1
             : (active + (event.key === 'ArrowDown' ? 1 : -1) + enabled.length) %
-              Math.max(1, enabled.length);
+              enabled.length;
       setActive(next);
       if (enabled[next])
         document

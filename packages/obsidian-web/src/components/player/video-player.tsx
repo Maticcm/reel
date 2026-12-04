@@ -1264,7 +1264,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
             const store = usePlaybackStore.getState();
             const currentSource = store.mediaSource;
             const resolvedSourceId = currentSource?.Id ?? mediaSourceId;
-            const resumeTicks = secondsToTicks(v.currentTime || currentTimeSec);
+            const resumeTicks = secondsToTicks(v.currentTime || store.currentTimeSec);
 
             if (
               fallbackStageRef.current === 0 &&
@@ -1278,7 +1278,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
                 disableDirectPlay: true,
                 forceTranscode: false,
                 audioStreamIndex: store.activeAudioIndex ?? undefined,
-                subtitleStreamIndex: store.activeSubtitleIndex ?? undefined,
+                subtitleStreamIndex: store.activeSubtitleIndex,
                 startTicks: resumeTicks,
                 queue: store.queue
               });
@@ -1292,7 +1292,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
                 mediaSourceId: resolvedSourceId,
                 forceTranscode: true,
                 audioStreamIndex: store.activeAudioIndex ?? undefined,
-                subtitleStreamIndex: store.activeSubtitleIndex ?? undefined,
+                subtitleStreamIndex: store.activeSubtitleIndex,
                 startTicks: resumeTicks,
                 queue: store.queue
               });
@@ -1434,12 +1434,17 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
             <p className="mt-2 text-sm text-text-secondary text-pretty">{error}</p>
             <div className="mt-5 flex flex-wrap justify-center gap-3">
               <Button
-                onClick={() =>
+                onClick={() => {
+                  const store = usePlaybackStore.getState();
                   void startPlayback(itemId, {
                     forceTranscode: true,
-                    mediaSourceId: usePlaybackStore.getState().mediaSource?.Id ?? mediaSourceId
-                  })
-                }
+                    mediaSourceId: store.mediaSource?.Id ?? mediaSourceId,
+                    startTicks: secondsToTicks(videoRef.current?.currentTime || store.currentTimeSec),
+                    audioStreamIndex: store.activeAudioIndex ?? undefined,
+                    subtitleStreamIndex: store.activeSubtitleIndex,
+                    queue: store.queue
+                  });
+                }}
               >
                 Switch to compatibility mode
               </Button>

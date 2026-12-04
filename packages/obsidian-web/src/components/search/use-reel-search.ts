@@ -66,7 +66,7 @@ export function useSearchHistory(server?: string, user?: string) {
           )
         );
     },
-    remove: (term: string) => save(values.filter((v) => v !== term)),
+    remove: (term: string) => save(readRecent(key).filter((v) => v !== term)),
     clear: () => save([])
   };
 }

@@ -147,9 +147,15 @@ export default function HomePage() {
               delete next[id];
               return next;
             });
-            void submitOrbitFeedback(id, 'clear').then(() =>
-              queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root })
-            );
+            void submitOrbitFeedback(id, 'clear')
+              .then(() => queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root }))
+              .catch(() => {
+                setDismissedIds((prev) => ({ ...prev, [id]: true }));
+                notify('Unable to restore hidden title right now.', {
+                  tone: 'error',
+                  persistent: false
+                });
+              });
           }
         });
       } catch {
@@ -158,10 +164,16 @@ export default function HomePage() {
           delete next[id];
           return next;
         });
+        notify('Unable to update recommendation feedback. Try again.', {
+          tone: 'error',
+          persistent: false
+        });
       }
       return;
     }
 
+    const hadPrev = Object.prototype.hasOwnProperty.call(feedbackOverrides, id);
+    const prevValue = feedbackOverrides[id];
     setFeedbackOverrides((prev) => ({
       ...prev,
       [id]: feedbackType === 'clear' ? null : feedbackType
@@ -176,7 +188,19 @@ export default function HomePage() {
         });
       }
     } catch {
-      // Ignore transient network errors cleanly.
+      setFeedbackOverrides((prev) => {
+        const next = { ...prev };
+        if (hadPrev) {
+          next[id] = prevValue ?? null;
+        } else {
+          delete next[id];
+        }
+        return next;
+      });
+      notify('Unable to update recommendation feedback. Try again.', {
+        tone: 'error',
+        persistent: false
+      });
     }
   };
 
@@ -458,7 +482,9 @@ export default function HomePage() {
                     <ExternalMediaCard
                       key={extItem.externalId}
                       item={extItem}
-                      canRequest={seerrStatusQuery.data?.canRequest ?? true}
+                      canRequest={Boolean(
+                        seerrStatusQuery.data?.enabled && seerrStatusQuery.data?.canRequest
+                      )}
                       cardDensity={cardDensity}
                       onDismiss={(dismissed) => {
                         setDismissedIds((prev) => ({ ...prev, [dismissed.externalId]: true }));

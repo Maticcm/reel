@@ -6,6 +6,43 @@
 
 **Environment** Windows, Node 24.13.0, pnpm 12.15.0, Playwright, Next.js development server and standalone production server. The integration suites used isolated local fixtures and temporary SQLite databases.
 
+## Active Work Lock (Live Agent Coordination)
+
+> Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
+
+- **Active agent**: `Antigravity (Main Loop)`
+- **Current cycle**: `Cycle 12 complete → preparing Cycle 13`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`
+- **Next free Bug ID for any agent**: `BH-50`
+- **Status**: `Cycle 12 verified & ready to push — transitioning to Cycle 13 exploration` (Updated `2026-12-04 22:16 CET`)
+- **Claimed files**: `None active (Cycle 12 files released)`
+- **Safe untouched surfaces for parallel agents** (respecting Agent #2's active reservation on `subtitle-appearance-section.tsx` & `e2e/reel-captions.spec.ts`):
+  - `packages/obsidian-web/src/components/player/player-menus.tsx` & `player-timeline.tsx`
+  - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
+  - `packages/obsidian-web/src/app/login/**`
+  - `packages/obsidian-web/src/components/settings/{account,general,playback,personalization,administration}-section.tsx`
+  - `packages/obsidian-web/src/lib/jellyfin/{images,items,media-detail,search,music-queries}.ts`
+
+### Agent #2 coordination
+
+- **Cycle** Agent #2 Cycle 1
+- **Claimed IDs** BH-A2-001
+- **Stage** Fixing
+- **Scope** Caption preset radio-group keyboard operation in Playback settings
+- **Reserved files** `packages/obsidian-web/src/components/settings/subtitle-appearance-section.tsx`, `packages/obsidian-web/e2e/reel-captions.spec.ts`
+- **Last updated** 2026-12-04 22:13:48 +01:00
+- **Next** Restore Arrow and Tab behavior, then verify preview and reload persistence.
+
+### Agent #3 coordination
+
+- **Cycle** Agent #3 Cycle 1
+- **Claimed IDs** None. Investigating before assigning a bug ID.
+- **Stage** Browser setup and visual inspection
+- **Scope** Sign-in server selection and authentication at narrow and short viewports
+- **Reserved files** None
+- **Last updated** 2026-12-04 22:15:31 +01:00
+- **Next** Capture setup and form states across mobile portrait and landscape, then check saved server interactions.
+
 ## Executive summary
 
 Reel started and streamed fixture media locally, but its clean-checkout CI failed because the PWA service worker was accidentally ignored. Instance-wide update authorization was also broader than the configured Jellyfin trust boundary. The review restored the tracked worker, narrowed update authorization, fixed stale browser tests, and addressed dependency advisories. It also corrected the Seerr title cache scope, bounded the ORBIT identity cache, and made authenticated upstream requests require direct responses.
@@ -43,9 +80,9 @@ Nine issue groups were confirmed and resolved. The breakdown is three P1, five P
 | BH-08 | P2 | The identity cache exceeded its intended 512-entry size when entries were still fresh. A fixture verifies the oldest unneeded entry is evicted while a recently touched entry remains cached. | Replaced the expired-only sweep with a bounded least-recently-used map. Repeated and concurrent lookups still share the cache or in-flight verification. | `orbit/ingestion/jellyfin-auth.ts`, ORBIT performance tests |
 | BH-09 | P2 | Credential-handling review found that ORBIT fetches did not require a direct upstream response. Verified the auth request policy with a stub and retested the Jellyfin and Seerr fixture flows. | Credential-bearing verification, catalog sync, and Seerr requests require direct responses. Operators should configure canonical URLs, including any base paths. | ORBIT Jellyfin authentication, catalog sync, Seerr client, ORBIT and update docs |
 
-### Cycle 1–11 Addendum (2026-12-04 Ongoing Autonomous Bug Hunt)
+### Cycle 1–12 Addendum (2026-12-04 Ongoing Autonomous Bug Hunt)
 
-Following the initial checkpoint (`BH-01`–`BH-09`), continuous investigation Cycles 1–11 uncovered and resolved thirty-six additional bugs (`BH-10`–`BH-45`), bringing confirmed and resolved issues to **45 total** (`0` unresolved, `0` blocked across active unit/integration paths; live-server and Docker engine checks remain environment-gated as noted below). Breakdown by severity: **5 P1**, **38 P2**, **2 P3** (`0` P0).
+Following the initial checkpoint (`BH-01`–`BH-09`), continuous investigation Cycles 1–12 uncovered and resolved forty additional bugs (`BH-10`–`BH-49`), bringing confirmed and resolved issues to **49 total** (`0` unresolved, `0` blocked across active unit/integration paths; live-server and Docker engine checks remain environment-gated as noted below). Breakdown by severity: **5 P1**, **41 P2**, **3 P3** (`0` P0).
 
 | ID | Severity | Symptoms and verification | Cause and resolution | Changed files |
 | --- | --- | --- | --- | --- |
@@ -85,6 +122,10 @@ Following the initial checkpoint (`BH-01`–`BH-09`), continuous investigation C
 | BH-43 | P2 | `MyListPage` swallowed all upstream Jellyfin failures via `Promise.allSettled()`, making error/Retry UI unreachable and falsely displaying empty collection states on network failures. Verified in `cycle11-ui-regressions.test.tsx`. | Surfaced total-failure rejection to React Query `isError`, tracked per-tab `failedTabs` flags, and gated error/Retry rendering on `listQuery.isError \|\| activeTabFailed`. | `packages/obsidian-web/src/app/my-list/page.tsx`, `packages/obsidian-web/src/components/__tests__/cycle11-ui-regressions.test.tsx` |
 | BH-44 | P2 | `MusicFavoritesPage` masked upstream fetch failures as empty favorites and rendered blank panels on empty sub-tabs (`Songs`/`Albums`/`Artists`). Verified in `cycle11-ui-regressions.test.tsx`. | Added `role="alert"` + Retry handling for `favQuery.isError`, `aria-pressed` attributes on filter buttons, and tab-specific empty state headings (`visibleCount === 0`). | `packages/obsidian-web/src/app/music/favorites/page.tsx`, `packages/obsidian-web/src/components/__tests__/cycle11-ui-regressions.test.tsx` |
 | BH-45 | P2 | `MediaActions` ORBIT `Not interested` Undo toast mutated against the current prop `item.Id` if the user navigated before clicking Undo (and `perform()` lacked a synchronous guard), while `FloatingNav` left broken `<img>` tags on failed avatar URLs. Verified in `cycle11-ui-regressions.test.tsx`. | Bound `itemId`/`itemName` inside mutation variables so Undo always clears feedback on the hidden item, added `busyRef` synchronous guarding, and added `onError` avatar fallback to initials in `FloatingNav`. | `packages/obsidian-web/src/components/media/detail/media-actions.tsx`, `packages/obsidian-web/src/components/layout/floating-nav.tsx`, `packages/obsidian-web/src/components/__tests__/cycle11-ui-regressions.test.tsx` |
+| BH-46 | P2 | `BrowseLibraryView` and `MediaDetailPage` (`children`) replaced already-loaded grid items with a full-page error state whenever pagination `fetchNextPage()` failed (`catalogQuery.isError` / `children.isError`), and `BrowseLibraryView`'s `IntersectionObserver` lacked a `isFetchNextPageError` guard. Verified in `cycle12-ui-regressions.test.tsx`. | Preserved loaded pages when `items.length > 0` / `childItems.length > 0`, added inline `role="alert"` Retry loading more controls for `isFetchNextPageError`, and gated auto-fetch on `!isFetchNextPageError`. | `packages/obsidian-web/src/components/media/browse-library-view.tsx`, `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx`, `packages/obsidian-web/src/components/__tests__/cycle12-ui-regressions.test.tsx` |
+| BH-47 | P2 | `HomePage` left optimistic ORBIT `'like'`/`'clear'` feedback overrides stuck highlighted on API errors without feedback, lacked `.catch()` recovery on `'not_interested'` Undo, and failed open (`canRequest: true`) on `ExternalMediaCard` before `seerrStatusQuery` resolved or on error. Verified in `cycle12-ui-regressions.test.tsx`. | Rolled back `feedbackOverrides` to prior state + notified on failure, added Undo failure restoration + error toast, and gated `canRequest` strictly on `Boolean(seerrStatusQuery.data?.enabled && seerrStatusQuery.data?.canRequest)`. | `packages/obsidian-web/src/app/page.tsx`, `packages/obsidian-web/src/components/__tests__/cycle12-ui-regressions.test.tsx` |
+| BH-48 | P2 | `VideoPlayer` converted explicit `activeSubtitleIndex === null` (subtitles off) to `undefined` during DirectStream/Transcode `onError` fallback (re-enabling default subtitles), read stale closure `currentTimeSec` in `onError`, and omitted `startTicks`, `audioStreamIndex`, `subtitleStreamIndex`, and `queue` when clicking `"Switch to compatibility mode"`. Verified in `cycle12-ui-regressions.test.tsx` & `e2e/player-preview.spec.ts` (4 passed). | Passed `store.activeSubtitleIndex` (`number \| null`), live `store.currentTimeSec`, `store.activeAudioIndex`, and `store.queue` across both `onError` fallback stages and Compatibility Mode recovery. | `packages/obsidian-web/src/components/player/video-player.tsx`, `packages/obsidian-web/src/components/__tests__/cycle12-ui-regressions.test.tsx` |
+| BH-49 | P3 | `Combobox` keyboard `End`/`ArrowUp` handling computed an out-of-range `-1` active index when `enabled.length === 0`, and `useSearchHistory.remove()` filtered a stale render snapshot instead of fresh `localStorage` state. Verified in `cycle12-ui-regressions.test.tsx`. | Guarded `handleKey` on `if (enabled.length === 0) return;` and updated `useSearchHistory.remove()` to filter fresh `readRecent(key)`. | `packages/obsidian-web/src/components/ui/combobox.tsx`, `packages/obsidian-web/src/components/search/use-reel-search.ts`, `packages/obsidian-web/src/components/__tests__/cycle12-ui-regressions.test.tsx` |
 
 ## Performance and resource results
 
@@ -105,9 +146,9 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 | Check | Result |
 | --- | --- |
-| `pnpm lint`, `pnpm check:types`, `pnpm test`, `pnpm build:worker` | Cycle 11 latest post-fix run passed: `tsc --noEmit` (0 errors), `eslint .` (0 errors), Vitest **43/43 files, 169/169 tests passed**, and `build:worker` (**37 JS modules**) succeeded cleanly. |
+| `pnpm lint`, `pnpm check:types`, `pnpm test`, `pnpm build:worker` | Cycle 12 latest post-fix run passed: `tsc --noEmit` (0 errors), `eslint .` (0 errors), Vitest **44/44 files, 173/173 tests passed**, and `build:worker` (**37 JS modules**) succeeded cleanly. |
 | Development Playwright & HTTP sweep (Cycle 2, `http://127.0.0.1:3100`) | Passed **35 passed, 3 opt-in live-server skipped, 0 failed** across 13 suites (`carousel-interaction`, `loading-animation`, `login`, `music`, `navigation-ready`, `navigation-seamless`, `orbit`, `player-preview`, `reel-captions`, `reel-search`, `seerr`, `settings`, `ui-polish-qa`). Live HTTP probes confirmed `/api/runtime-config -> 200`, `/api/system/update` (GET/POST) `-> 401`, `/api/recommendations -> 401`, `/api/orbit/seerr/config -> 401`, nonexistent route `-> 404`. |
-| Standalone Production Build & Verification (Cycles 3, 5, 8, 9, 10 & 11, `http://127.0.0.1:3101`) | `REEL_DIST_DIR=.next-verify-prod` `next build` and `build:worker` (37 JS modules) succeeded (`0` errors; default `.next/standalone` remained locked by external PID on port `3000`). Cycle 11 standalone Chromium Playwright run (`carousel-interaction`, `music`, `navigation-seamless`, `orbit`) passed **7 passed, 1 opt-in live-server skipped, 0 failed** after prior full 13-spec sweeps (`0 failed`; `firefox` project not configured in `playwright.config.ts`). |
+| Standalone Production Build & Verification (Cycles 3, 5, 8, 9, 10, 11 & 12, `http://127.0.0.1:3101`) | `REEL_DIST_DIR=.next-verify-prod` `next build` and `build:worker` (37 JS modules) succeeded (`0` errors; default `.next/standalone` remained locked by external PID on port `3000`). Cycle 12 standalone Chromium Playwright run (`orbit`, `player-preview`, `reel-search`, `seerr`) passed **11 passed, 0 skipped, 0 failed** after prior full 13-spec sweeps (`0 failed`; `firefox` project not configured in `playwright.config.ts`). |
 | `pnpm build`, `pnpm build:worker` | Passed. The standalone app served HTTP requests and the worker completed a one-shot pass on an isolated SQLite database with zero reported errors. |
 | Chromium development regression | 57 passed, seven live-only tests skipped. |
 | Chromium standalone regression | 46 passed, seven live-only tests skipped. The 11 development-showcase tests ran in development, and the standalone build returned the expected HTTP 404 for that route. |
@@ -139,8 +180,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 ### Current Investigation State & Next Planned Checks
 
-- **Completed Cycles (Cycles 1–11)**: `BH-10`–`BH-45` resolved with regression unit suites (`43/43` files, `169/169` tests), clean `tsc`/`eslint`/`next build`/`build:worker` (37 JS modules), and verified standalone Chromium HTTP + Playwright coverage (`carousel-interaction`, `music`, `navigation-seamless`, `orbit` in Cycle 11 + full 13-spec sweeps in Cycles 5/8/9 on `http://127.0.0.1:3101`, `0 failed`).
-- **Next Planned Investigation (Cycle 12)**: Deep audit of media browse/detail subcomponents (`media-detail-page.tsx`, `hero-billboard.tsx`, `browse-library-view.tsx`, `media-card.tsx`), settings sections (`playback-section.tsx`, `personalization-section.tsx`, `administration-section.tsx`), and ORBIT API routes (`src/app/api/recommendations/**` & `src/app/api/orbit/**`).
+- **Completed Cycles (Cycles 1–12)**: `BH-10`–`BH-49` resolved with regression unit suites (`44/44` files, `173/173` tests), clean `tsc`/`eslint`/`next build`/`build:worker` (37 JS modules), and verified standalone Chromium HTTP + Playwright coverage (`orbit`, `player-preview`, `reel-search`, `seerr` in Cycle 12 + Cycles 5/8/9/11 sweeps on `http://127.0.0.1:3101`, `0 failed`).
+- **Next Planned Investigation (Cycle 13)**: Deep audit of player subcomponents (`player-menus.tsx`, `player-timeline.tsx`), ORBIT ranking/profile/candidate modules (`src/orbit/candidates/**`, `src/orbit/profiles/**`), and Jellyfin helper libraries (`src/lib/jellyfin/{images,items,media-detail,search,music-queries}.ts`) while leaving Agent #2's reserved files untouched.
 - **Unverified / Environment-Gated**: Real Docker Desktop daemon execution, live external Jellyfin/Seerr server integration suites, non-Chromium Playwright projects (only `chromium` is defined in `playwright.config.ts` in this cycle), and real-device TV/mobile Safari/Chrome hardware playback.
 
 **Verdict.** The verified standalone build is suitable for a controlled self-hosted rollout. Production sign-off remains conditional on live Jellyfin and Seerr checks and the operator's Docker, proxy, and update configuration.

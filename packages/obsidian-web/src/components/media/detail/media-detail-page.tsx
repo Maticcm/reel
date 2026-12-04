@@ -666,7 +666,7 @@ export function MediaDetailPage({ id }: { id: string }) {
             <p role="status" className="py-6 text-text-secondary">
               Loading titles…
             </p>
-          ) : children.isError ? (
+          ) : children.isError && childItems.length === 0 ? (
             <div className="py-6">
               <p className="text-text-secondary">Titles could not be loaded.</p>
               <Button variant="secondary" onClick={() => void children.refetch()}>
@@ -685,7 +685,18 @@ export function MediaDetailPage({ id }: { id: string }) {
                   No titles are available to your profile in this collection.
                 </p>
               )}
-              {children.hasNextPage && (
+              {children.isFetchNextPageError ? (
+                <div role="alert" className="mt-6 flex flex-wrap items-center gap-3">
+                  <p className="text-sm text-text-secondary">Could not load more titles.</p>
+                  <Button
+                    variant="secondary"
+                    disabled={children.isFetchingNextPage}
+                    onClick={() => void children.fetchNextPage()}
+                  >
+                    Retry loading more
+                  </Button>
+                </div>
+              ) : children.hasNextPage ? (
                 <Button
                   variant="secondary"
                   className="mt-6"
@@ -694,7 +705,7 @@ export function MediaDetailPage({ id }: { id: string }) {
                 >
                   Show more titles
                 </Button>
-              )}
+              ) : null}
             </>
           )}
         </section>
