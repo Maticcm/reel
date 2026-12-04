@@ -182,6 +182,17 @@ export function SpringTabs({
 
         event.preventDefault();
         next.focus({ preventScroll: true });
+        const group = event.currentTarget;
+        if (group.scrollWidth > group.clientWidth) {
+          const viewportLeft = group.getBoundingClientRect().left + group.clientLeft;
+          const viewportRight = viewportLeft + group.clientWidth;
+          const option = next.getBoundingClientRect();
+          if (option.left < viewportLeft) {
+            group.scrollBy({ left: option.left - viewportLeft, behavior: 'instant' });
+          } else if (option.right > viewportRight) {
+            group.scrollBy({ left: option.right - viewportRight, behavior: 'instant' });
+          }
+        }
         next.click();
       }}
       className={rootClass}
