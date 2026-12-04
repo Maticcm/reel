@@ -57,16 +57,19 @@ self.addEventListener('fetch', (event) => {
 
   if (!isCacheableStatic) return;
 
+  const cache = caches.open(STATIC_CACHE).catch(() => undefined);
+  const network = fetch(request, { cache: 'no-cache' }).then((response) => {
+    if (!response.ok || response.type !== 'basic') return { response };
+
+    const copy = response.clone();
+    const update = cache.then((storage) => storage?.put(request, copy));
+    return { response, update };
+  });
+
+  // Refresh original filenames after asset-only deploys without delaying cache hits.
+  event.waitUntil(network.then(({ update }) => update).catch(() => undefined));
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request).then((response) => {
-        if (response.ok && response.type === 'basic') {
-          const clone = response.clone();
-          void caches.open(STATIC_CACHE).then((cache) => cache.put(request, clone));
-        }
-        return response;
-      });
-    })
+    cache.then((storage) => storage?.match(request)).catch(() => undefined)
+      .then((cached) => cached ?? network.then(({ response }) => response))
   );
 });
