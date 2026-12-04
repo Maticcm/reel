@@ -291,6 +291,26 @@ test('keyboard suggestions, committed history, external independence and accessi
   }
 });
 
+test('returns keyboard focus to the launcher when quick search closes', async ({ page }) => {
+  await fixture(page);
+  await page.goto('/search');
+
+  for (const viewport of [{ width: 568, height: 320 }, { width: 1440, height: 900 }]) {
+    await page.setViewportSize(viewport);
+    const navigation = viewport.width < 768
+      ? page.getByRole('navigation', { name: 'Mobile navigation', exact: true })
+      : page.getByRole('banner');
+    const launcher = navigation.getByRole('button', { name: 'Search library', exact: true });
+    await launcher.press('Enter');
+
+    const dialog = page.getByRole('dialog', { name: 'Search your library' });
+    await expect(dialog.getByRole('combobox', { name: 'Search library' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(launcher).toBeFocused();
+  }
+});
+
 test('search controls stay aligned across devices and quick search fits a short keyboard viewport', async ({ page }) => {
   await fixture(page);
   await page.goto('/search');

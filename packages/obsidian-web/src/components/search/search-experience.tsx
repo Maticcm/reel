@@ -322,7 +322,6 @@ export function SearchExperience({
               id={`${id}-input`}
               type="search"
               role="combobox"
-              autoFocus={compact}
               autoComplete="off"
               autoCorrect="off"
               spellCheck={false}

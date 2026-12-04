@@ -363,3 +363,23 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/src/lib/jellyfin/music-queries.ts` returns the missing result for a 404 and propagates other failures. `packages/obsidian-web/src/components/music/now-playing-overlay.tsx` shows a retryable load error while keeping the message for tracks with no lyrics.
 - **Regression and verification** The updated browser test in `packages/obsidian-web/e2e/music.spec.ts` failed against the original drawer, then recovered lyrics through Retry after a 503. A second track with a 404 kept the unavailable state. The three Chromium music tests passed, with a separate successful rerun of the expanded lyrics scenario. Targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** Agent #1 and Agent #3 source edits were excluded.
+
+### Agent #3 Cycle 7 — BH-A3-008
+
+- **Severity and surface** P2, external search result rendering. Confirmed December 4, 2026 at 22:36 CET.
+- **Reproduction** With the fixture Seerr service enabled, search for Moana and choose **Include external results**. A result without a poster crashes the page into its error state. This also reproduces with BH-A3-007 reverted.
+- **Cause and fix** When both the artwork source and recorded responsive failure were absent, an optional-chain comparison could evaluate true and dereference the null failure record. Check for the failure record before comparing either source value. The existing poster fallback now renders for absent artwork.
+- **File** `packages/obsidian-web/src/components/obsidian/jellyfin-image.tsx`.
+- **Verification** The existing external-search scenario reproduced the error boundary before the fix and passed afterward. The combined Chromium search and media detail suite passed all 23 tests, including the responsive rendition retry. Targeted ESLint and TypeScript passed. Edge displayed the fallback card at 320 × 568, 568 × 320, and 1440 × 900.
+- **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The baseline failure screenshot is in `BH-A3-007-baseline-external/` and after captures use `external-artwork-after-{width}.png`.
+- **Status** Verified and pushed as commit 320ad2b211e10efaf8a29b17fd7dd4b6fdc47299 on branch codex/reel-agent3-bh-a3-008. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 7 — BH-A3-007
+
+- **Severity and surface** P2, keyboard focus in global search. Confirmed December 4, 2026 at 22:34 CET.
+- **Reproduction** At 320 × 568, 568 × 320, or 1440 × 900, open global search with the keyboard from the mobile dock or desktop header and press Escape. Focus returns to the page body and the next Tab restarts the page focus sequence.
+- **Cause and fix** The compact search input used React autofocus before the dialog could record the opening control. Let the existing dialog autofocus the first control and restore the launcher's focus on close.
+- **Files** `packages/obsidian-web/src/components/search/search-experience.tsx` and `packages/obsidian-web/e2e/reel-search.spec.ts`.
+- **Verification** The Chromium regression failed on the missing launcher focus before the fix and passed afterward on the mobile dock and desktop header. Edge confirmed the empty dialog fit at all three viewports and that the launcher regained visible keyboard focus after Escape. The combined Chromium search and media detail suite passed 23 tests after the separately published BH-A3-008 artwork guard. Targeted ESLint and TypeScript passed.
+- **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The initial focus failure is captured in `BH-A3-007-before/`. The post-close focus ring is shown in `global-search-return-focus-after-568.png`.
+- **Status** Verified and pushed as commit 5ea849bbf0a48c9b24ad3f65d0cc83ecb120c03b on branch codex/reel-agent3-bh-a3-007. GitHub returned the same commit for the branch tip immediately after the push.
