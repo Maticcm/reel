@@ -320,18 +320,29 @@ export async function fetchBrowseGenres(
     signal?: AbortSignal;
   }
 ): Promise<string[]> {
-  try {
-    const res = await getFilterApi(api).getQueryFiltersLegacy(
-      {
-        userId,
-        parentId: options.parentId,
-        includeItemTypes: options.includeItemTypes
-      },
-      options.signal ? { signal: options.signal } : undefined
-    );
+  const filters = getFilterApi(api);
+  const scope = {
+    userId,
+    parentId: options.parentId,
+    includeItemTypes: options.includeItemTypes
+  };
+  const request = options.signal ? { signal: options.signal } : undefined;
 
-    return (res.data.Genres ?? []).filter(Boolean);
+  try {
+    const { data } = await filters.getQueryFilters({ ...scope, recursive: true }, request);
+    const genres = (data.Genres ?? []).flatMap(({ Name }) => Name ? [Name] : []);
+    if (genres.length > 0) return genres;
+  } catch (error) {
+    options.signal?.throwIfAborted();
+    const status = (error as { response?: { status?: number } } | null)?.response?.status;
+    if (status === 401 || status === 403) return [];
+  }
+
+  try {
+    const { data } = await filters.getQueryFiltersLegacy(scope, request);
+    return (data.Genres ?? []).filter(Boolean);
   } catch {
+    options.signal?.throwIfAborted();
     return [];
   }
 }
