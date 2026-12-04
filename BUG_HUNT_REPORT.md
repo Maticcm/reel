@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 14
-- **Claimed IDs** BH-A3-011 (diagnosis), BH-A3-014
-- **Stage** Live and fixture verified, preparing Git commit
-- **Scope** My List, Favorites, and Continue Watching empty states
-- **Reserved files** packages/obsidian-web/src/app/my-list/page.tsx, packages/obsidian-web/e2e/my-list.spec.ts
-- **Last updated** 2026-12-04 23:17:08 +01:00
-- **Next** Publish the empty-state fix and continue with responsive account and server details.
+- **Cycle** Agent #3 Cycle 15
+- **Claimed IDs** BH-A3-011 (diagnosis)
+- **Stage** Starting live account and server details inspection
+- **Scope** Read-only Account and Integrations views on mobile and tablet
+- **Reserved files** None
+- **Last updated** 2026-12-04 23:17:30 +01:00
+- **Next** Inspect visible account and server details at 320 × 568, 568 × 320 and 768 × 1024, plus back-navigation focus.
 
 ## Executive summary
 
@@ -516,4 +516,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** The empty cards on all three tabs contained both buttons at 320 × 568, 390 × 844, 568 × 320, and 1440 × 900. The actions stacked when space was tight and remained side by side at the landscape and desktop sizes. The live test account collections were empty and no account data changed.
 - **Fixture verified** The browser regression measured 7.875 CSS px of card overflow before the change. All three My List Playwright tests, targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Evidence** Compare `live-cycle14-320-my-list.png` and `live-cycle14-after-320-my-list.png` in the local Agent #3 evidence folder.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-014`.
+- **Status** Verified and pushed as commit b3b1cb28e0b0b29af8c94048596ee9f3a40686a0 on branch codex/reel-agent3-bh-a3-014. GitHub returned the same commit for the branch tip immediately after the push.
