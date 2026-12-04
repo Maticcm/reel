@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 27
-- **Claimed IDs** BH-A2-027 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 28
+- **Claimed IDs** BH-A2-028 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live catalog history and scroll restoration after a detail visit
+- **Scope** Live poster fallback and recovery after image transport failure
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:19:34 +01:00
-- **Next** Open a title from a scrolled and sorted live movie catalog, then verify Back restores its place and selected ordering.
+- **Last updated** 2026-12-04 23:23:57 +01:00
+- **Next** Interrupt one movie poster request in the isolated browser and check fallback, layout stability, and recovery on return.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -522,3 +522,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Result** One library returned zero titles and showed the expected empty state on both open and reload. The Movies library returned 36 titles on each visit. Reel sent the correct parent ID and rendered the first page in the server's order. Back restored Home and Your Libraries for both shortcuts.
 - **Verification** Two Playwright Chromium probes against live Jellyfin passed in 7.5s and 7.8s. No library or playback data was changed.
 - **GitHub** Report-only cycle. No source fix or regression was confirmed.
+
+### Agent #2 Cycle 27 — BH-A2-027
+
+- **Severity** P2. Reproduced 2026-12-04 23:21 CET.
+- **Reproduction** Open a movie from the second page of the sorted Movies catalog, use the dock to open Movies again, then open a title from a different scroll position. Back through both details and catalogs lands at the second Movies position when returning to the first Movies entry. In the live 390 × 844 Chromium touch viewport, the original 7,406 px position became 1,928 px.
+- **Cause and fix** Scroll positions used a URL as their key. Distinct visits to the same URL replaced the saved value. The navigation runtime now adds a unique key to each entry's existing browser history state, then saves and restores scroll by that key. The route location still gates restoration on destination readiness.
+- **Modified files** `packages/obsidian-web/src/components/navigation/navigation-runtime.tsx` and `packages/obsidian-web/e2e/navigation-ready.spec.ts`. The browser regression checks Back and Forward through two separate Movies entries.
+- **Verification** The fixture and live self-hosted run failed before the patch. Afterward the live run restored 7,406 px on the original visit and retained 1,928 px on the second. Chromium navigation-ready 9/9, the seamless-navigation fixture 1 passed with its optional integration case skipped, the focused Firefox and WebKit history checks 4/4, navigation unit tests 4/4, TypeScript, targeted ESLint, and diff checks passed. The first Chromium suite had a trace-file cleanup failure while other Playwright processes shared the results parent; the isolated rerun passed all cases.
+- **GitHub** Fix `541d3d66603ebb4e76a80206890f9fc18d025053` pushed to `origin/main` and verified by fetching the remote branch.
