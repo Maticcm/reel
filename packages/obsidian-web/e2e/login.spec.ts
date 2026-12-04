@@ -112,6 +112,21 @@ test.describe('mobile sign-in', () => {
   });
 });
 
+test('scrolls the focused server address into view in short landscape', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await installLoginFixture(page, true);
+
+  const servers = page.getByRole('button', { name: 'Servers', exact: true });
+  await servers.press('Enter');
+  const address = page.getByRole('textbox', { name: 'Jellyfin server URL' });
+  await expect(address).toBeFocused();
+  await expect(address).toBeInViewport({ ratio: 1 });
+
+  await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+  await expect(servers).toBeFocused();
+  await expect(servers).toBeInViewport({ ratio: 1 });
+});
+
 test('keeps the glass and form aligned during mobile server discovery', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });

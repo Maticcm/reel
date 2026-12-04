@@ -36,13 +36,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 1
-- **Claimed IDs** None
-- **Stage** Starting next visual investigation
-- **Scope** Sign-in interactions in short landscape
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:20:23 +01:00
-- **Next** Open saved server management and Quick Connect at 568 × 320 and 667 × 375, then check keyboard focus and scrolling.
+- **Cycle** Agent #3 Cycle 2
+- **Claimed IDs** BH-A3-002
+- **Stage** Verified, preparing isolated Git commit
+- **Scope** Server management address focus in short landscape
+- **Reserved files** packages/obsidian-web/src/app/login/page.tsx, packages/obsidian-web/e2e/login.spec.ts
+- **Last updated** 2026-12-04 22:22:20 +01:00
+- **Next** Publish the keyboard focus fix and resume checking offscreen focus in sign-in.
 
 ## Executive summary
 
@@ -213,3 +213,13 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Verification** The new Chromium regression failed on a 52 px overlap before the fix. All five sign-in Playwright tests, targeted ESLint, and TypeScript checks passed after it. Edge sampled 45 frames at each of 320 × 568, 390 × 844, 568 × 320, and 1440 × 900. The row gap stayed at least 12 CSS px and the password input stayed at least 68 CSS px within the glass. The browser checks used fixture Jellyfin responses.
 - **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The matched before and after frames are `sign-in-long-title-before-320x568.png` and `sign-in-long-title-after-320x568.png`. The responsive captures use `sign-in-discovery-after-{width}x{height}.png`.
 - **Status** Verified and pushed as commit 3088267dbe2753428fdbe3fc8b5caf644358803c on branch codex/reel-agent3-bh-a3-001. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 2 — BH-A3-002
+
+- **Severity and surface** P2, server management on the sign-in page. Confirmed December 4, 2026 at 22:21 CET.
+- **Reproduction** With a configured fixture server and a 568 × 320 viewport, open `/login` and activate **Servers** with Enter from the top of the page. Keyboard focus reaches the Jellyfin server URL input, but about 91% of that field is below the viewport.
+- **Cause and fix** The focus call suppressed native scrolling. Use native scrolling when transferring focus to the server address field.
+- **Files** `packages/obsidian-web/src/app/login/page.tsx` and `packages/obsidian-web/e2e/login.spec.ts`.
+- **Verification** The new Chromium regression reproduced a viewport intersection ratio of 0.087 before the fix and verified full field visibility plus focus restoration after Back. All six sign-in Playwright tests, targeted ESLint, and TypeScript checks passed. Edge confirmed the whole focused field at 568 × 320 and 667 × 375, with Quick Connect and keyboard method switching still usable.
+- **Evidence** Local Agent #3 captures `strict-landscape-servers-568.png` and `strict-landscape-servers-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-002`.

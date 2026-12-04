@@ -139,7 +139,7 @@ export default function LoginPage() {
   }, [stage, quickConnect, pollQuickConnect]);
 
   useEffect(() => {
-    if (showServers && managingServers) serverInputRef.current?.focus({ preventScroll: true });
+    if (showServers && managingServers) serverInputRef.current?.focus();
     if (stage === 'password' && focusPasswordOnMount.current) {
       focusPasswordOnMount.current = false;
       passwordInputRef.current?.focus({ preventScroll: true });
