@@ -8,7 +8,7 @@ import { OrbitRepository } from '../storage/repositories';
 import { OrbitService } from '../learning/pipeline';
 import { OrbitMemoryCache } from '../cache/memory-cache';
 import { DEFAULT_RANKING_CONFIG } from '../core/config';
-import { mapSeerrAvailability, SeerrClient } from '../seerr/client';
+import { extractDownloadProgress, mapSeerrAvailability, SeerrClient } from '../seerr/client';
 import { decryptSecret, encryptSecret } from '../seerr/crypto';
 import type { VerifiedJellyfinUser } from '../core/types';
 
@@ -560,5 +560,59 @@ describe('ORBIT x Seerr Integration (Opt-In, Encrypted Secrets, Deduplication, R
         requestJson: (p: string, opts?: { method?: 'POST'; timeoutMs?: number }) => Promise<unknown>;
       }).requestJson('/api/v1/request', { method: 'POST', timeoutMs: 25 })
     ).rejects.toMatchObject({ statusCode: 503 });
+  });
+
+  it('guards Seerr download progress math, filters trending person entries, and normalizes hyphenated Jellyfin user IDs (BH-55)', async () => {
+    expect(extractDownloadProgress([{ size: 1000 }])).toBe(0);
+    expect(extractDownloadProgress([{ size: 1000, sizeLeft: Number.NaN }])).toBe(0);
+    expect(extractDownloadProgress([{ size: Number.POSITIVE_INFINITY, sizeLeft: 100 }])).toBe(0);
+    expect(
+      extractDownloadProgress([
+        { size: 1000, sizeLeft: 5000 },
+        { size: 1000, sizeLeft: 0 }
+      ])
+    ).toBe(50);
+    expect(
+      extractDownloadProgress([
+        { size: 1000, sizeLeft: 250 },
+        { size: 1000, sizeLeft: 750 }
+      ])
+    ).toBe(50);
+
+    const mockFetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/discover/trending')) {
+        return new Response(
+          JSON.stringify({
+            results: [
+              { id: 1, mediaType: 'person', name: 'Famous Director' },
+              { id: 2, mediaType: 'movie', title: 'Orbital Drift' },
+              { id: 3, mediaType: 'tv', name: 'Signal Watch' },
+              { id: 4, title: 'Typeless Movie' }
+            ]
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/v1/user/jellyfin/')) {
+        return new Response('Not found', { status: 404 });
+      }
+      if (url.includes('/api/v1/user?')) {
+        return new Response(
+          JSON.stringify({
+            results: [{ id: 77, jellyfinUserId: 'a1b2c3d4e5f67890abcdef1234567890', username: 'alice' }]
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    }) as typeof fetch;
+
+    const client = new SeerrClient('https://seerr.local', 'valid-key', mockFetch);
+    const trending = await client.getTrending(1);
+    expect(trending.map((item) => item.id)).toEqual([2, 3, 4]);
+
+    const mapped = await client.findUserByJellyfin('A1B2C3D4-E5F6-7890-ABCD-EF1234567890');
+    expect(mapped?.id).toBe(77);
   });
 });
