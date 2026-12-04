@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 20
+- **Cycle** Agent #3 Cycle 21
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live movie detail action menus at narrow heights
+- **Scope** Live movie synopsis and detail layout under zoom
 - **Reserved files** None
-- **Last updated** 2026-12-04 23:42:41 +01:00
-- **Next** Open movie details and check the action menu for clipping and focus on close.
+- **Last updated** 2026-12-04 23:43:38 +01:00
+- **Next** Check long detail text and the focus and layout of any synopsis controls in narrow viewports.
 
 ## Executive summary
 
@@ -583,3 +583,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The new End and Home regression failed on the hidden search input before the patch. The three genre tests passed on Chromium, Firefox, and WebKit. All four tests in the existing UI regression suite, targeted ESLint, production build with TypeScript, and staged whitespace checks passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/ui/combobox.tsx` and `packages/obsidian-web/e2e/catalog-genres.spec.ts`. The Agent #3 evidence directory contains `cycle19-series-genre-end-568.png` and `cycle19-series-after-genre-end-568.png`.
 - **Status** Verified and pushed as commit 65b09f9bd46667252fccf6123d53565143c8d3d7 on branch codex/reel-agent3-bh-a3-017. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 20 | Live movie detail More actions menu
+
+- **Live verified** Keyboard Enter opened More actions and focused the first item. End focused a fully visible last item at 320×568, 568×320, 768×1024, and 1440×900. The menu fit every viewport, scrolling internally by 123 px at 568×320. Escape closed it and returned focus to More actions at all four sizes.
+- **Evidence** Agent #3 evidence directory contains `cycle20-movie-menu-568.png`. The probe activated no menu actions and made no account changes.
