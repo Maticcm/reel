@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 16
-- **Claimed IDs** BH-A2-016 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 17
+- **Claimed IDs** BH-A2-017 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live video playback, direct seeking, and navigation back to the title
+- **Scope** Live search relevance, typed filters, and quick-search navigation
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 22:55:16 +01:00
-- **Next** Use a separate Chromium session. Suppress Jellyfin progress reports for this media session so the shared test account remains intact. Verify decoding, pause, and seek directly.
+- **Last updated** 2026-12-04 23:00:51 +01:00
+- **Next** Run the existing read-only live search journey and compare any UI failure with the actual filtered metadata.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -438,3 +438,13 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/e2e/reel-live.spec.ts` selects Playback before inspecting the quality control. The test takes its connection information from environment variables and disables browser recordings to avoid retaining login data.
 - **Live verification** A fresh Chromium context on a local standalone build passed the corrected read-only test against real Jellyfin. It verified sign-in, Movies and genre keyboard focus, opening the Playback quality list, and mobile overflow. No preference selection or media progress was written. Targeted ESLint, TypeScript, and whitespace checks passed.
 - **Coordination** This was a false negative in the test. The actual Playback menu also passed in the separate production probe in BH-A2-014. Agent #1 and Agent #3 source edits were excluded.
+
+### Agent #2 Cycle 16 — BH-A2-016
+
+- **Severity and status** P2 catalog functionality. Reproduced 2026-12-04 22:56 CET. Fix verified and pushed in `41bcd24` to `origin/main`. Remote ancestry verified from the isolated worktree. Cycle 16 reservations released.
+- **Live reproduction and cause** On Movies, the genre picker showed only All genres even though catalog pages loaded. Direct account-scoped checks showed the legacy `/Items/Filters` returned HTTP 200 with zero genres. `/Items/Filters2` returned 17 and `/Genres` independently reported 17 entries. Reel only read the legacy response.
+- **Fix and files** `packages/obsidian-web/src/lib/jellyfin/queries.ts` prefers the modern recursive filter query and extracts genre names. It keeps compatibility with the legacy endpoint when the modern response is empty or unsupported.
+- **Live verification** A fresh local Reel session on the authorized Jellyfin account paged from 72 to 144 rendered cards, sorted A–Z, applied Drama and received 22 results, opened Series, and restored the Movies sort and genre on Back. No shared playback history, favorites, watchlists, playlists, or preferences were modified.
+- **Fixture verification** `packages/obsidian-web/e2e/catalog-genres.spec.ts` failed against a modern-only genre response before the fix. Modern and legacy cases passed afterward. Ten Chromium browser cases, four navigation unit cases, targeted ESLint, TypeScript, Git whitespace checks, and the production build passed.
+- **A2 live assessment** Authentication, catalog reads, film detail, history, browser refresh, Playback settings opening, worker registration, genre filtering, sorting, and bounded pagination have direct live browser evidence. Worker failure injection remains fixture-verified. Progress persistence and other account mutations were outside this read-only session.
+- **Coordination** Playback and short-landscape playback controls remain with Agent #1 and Agent #3 while this cycle covers catalog browsing.
