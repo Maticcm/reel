@@ -8,7 +8,7 @@ When an update is available on the configured GitHub repository (`REEL_UPDATE_RE
 
 ## Security Model
 
-1. **Jellyfin Administrator Verification:** Both `GET /api/system/update` and `POST /api/system/update` verify the caller's Jellyfin access token via `verifyJellyfinRequestAuth` and reject non-administrators with HTTP `403`.
+1. **Jellyfin administrator verification.** The caller must be an administrator on a Jellyfin server listed in `REEL_DEFAULT_SERVER_URLS` or `REEL_DEV_SERVER_URL`. Configure the server's final URL, including any base path. Identity verification requires a direct response from that URL.
 2. **Server-Side Targets Only:** Webhook URLs, tokens, repository slugs, and branches come exclusively from server environment variables (`process.env`). The browser never supplies shell arguments or destination URLs.
 3. **Concurrency Locking:** Simultaneous update triggers are blocked with HTTP `409` while another update or restart is in progress.
 

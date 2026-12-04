@@ -1,5 +1,6 @@
 import { NextRequest } from 'next/server';
-import { verifyJellyfinRequestAuth } from '@/orbit/ingestion/jellyfin-auth';
+import { getConfiguredJellyfinUrls } from '@/lib/jellyfin/server-config';
+import { extractAuthCredentials, OrbitAuthError, verifyJellyfinRequestAuth } from '@/orbit/ingestion/jellyfin-auth';
 import {
   enforceRateLimit,
   handleOrbitApiError,
@@ -15,12 +16,20 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+async function requireUpdateAdmin(request: NextRequest) {
+  const { serverUrl } = extractAuthCredentials(request);
+  if (!getConfiguredJellyfinUrls().includes(serverUrl)) {
+    throw new OrbitAuthError('Software updates require an administrator on a server configured by Reel.', 403);
+  }
+
+  const { user } = await verifyJellyfinRequestAuth(request);
+  if (!user.isAdmin) throw new OrbitAuthError('Administrator privileges required.', 403);
+  return user;
+}
+
 export async function GET(request: NextRequest) {
   try {
-    const { user } = await verifyJellyfinRequestAuth(request);
-    if (!user.isAdmin) {
-      return jsonNoStore({ error: 'Administrator privileges required.' }, 403);
-    }
+    const user = await requireUpdateAdmin(request);
 
     const limited = enforceRateLimit(user.serverKey, user.userId, 'read');
     if (limited) return limited;
@@ -35,10 +44,7 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const { user } = await verifyJellyfinRequestAuth(request);
-    if (!user.isAdmin) {
-      return jsonNoStore({ error: 'Administrator privileges required.' }, 403);
-    }
+    const user = await requireUpdateAdmin(request);
 
     const limited = enforceRateLimit(user.serverKey, user.userId, 'write');
     if (limited) return limited;

@@ -1,3 +1,4 @@
+import { allowsCustomJellyfinServers, getConfiguredJellyfinUrls } from '@/lib/jellyfin/server-config';
 import { CACHE_TTL_MS } from '../core/config';
 import { buildServerKey, normalizeServerUrl, sha256Hex } from '../core/utilities';
 import type { VerifiedJellyfinUser } from '../core/types';
@@ -37,19 +38,8 @@ export function extractAuthCredentials(request: Request): {
     throw new OrbitAuthError('Missing or invalid Jellyfin server header.', 401);
   }
 
-  const allowSelection =
-    (process.env.REEL_ALLOW_SERVER_SELECTION ?? process.env.OBSIDIAN_ALLOW_SERVER_SELECTION) !== 'false';
-  if (!allowSelection) {
-    const allowedConfigured = [
-      process.env.REEL_DEV_SERVER_URL ?? process.env.OBSIDIAN_DEV_SERVER_URL ?? '',
-      ...(process.env.REEL_DEFAULT_SERVER_URLS ?? process.env.OBSIDIAN_DEFAULT_SERVER_URLS ?? '').split(',')
-    ]
-      .map((entry) => normalizeServerUrl(entry))
-      .filter((entry): entry is string => entry !== null);
-
-    if (allowedConfigured.length > 0 && !allowedConfigured.includes(serverUrl)) {
-      throw new OrbitAuthError('Server selection is restricted on this Reel instance.', 403);
-    }
+  if (!allowsCustomJellyfinServers() && !getConfiguredJellyfinUrls().includes(serverUrl)) {
+    throw new OrbitAuthError('Server selection is restricted on this Reel instance.', 403);
   }
 
   let token = headers.get('x-obsidian-token')?.trim() ?? '';
@@ -119,6 +109,7 @@ export async function verifyJellyfinRequestAuth(
       const mediaBrowserAuth = `MediaBrowser Client="Reel", Device="Reel ORBIT", DeviceId="obsidian-orbit-server", Version="1.0.0", Token="${accessToken}"`;
       const [userRes, infoRes] = await Promise.all([
         fetchImpl(`${serverUrl}/Users/Me`, {
+          redirect: 'error',
           headers: {
             Accept: 'application/json',
             Authorization: mediaBrowserAuth,
@@ -127,6 +118,7 @@ export async function verifyJellyfinRequestAuth(
           signal: controller.signal
         }),
         fetchImpl(`${serverUrl}/System/Info/Public`, {
+          redirect: 'error',
           headers: { Accept: 'application/json' },
           signal: controller.signal
         }).catch(() => null)
