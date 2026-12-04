@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 14 — BH-54 released, investigating BH-55`
+- **Current cycle**: `Cycle 15 — BH-55 released, claiming BH-56`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`
-- **Next free Bug ID for any agent**: `BH-55`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`
+- **Next free Bug ID for any agent**: `BH-56`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-54 fixed, verified, and pushed (a3ca717) to origin/main — investigating BH-55+` (Updated `2026-12-04 22:38 CET`)
-- **Claimed files**: `None active (BH-54 files released)`
+- **Status**: `BH-55 fixed, verified, and pushed (8b6ac20) to origin/main` (Updated `2026-12-04 22:45 CET`)
+- **Claimed files**: `None active (BH-55 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -27,23 +27,23 @@
 ### Agent #2 coordination
 
 - **Cycle** Agent #2 Cycle 12
-- **Claimed IDs** BH-A2-012 reserved pending reproduction
-- **Stage** Investigating
-- **Scope** Direct episodes attached to the series folder when SeasonId is absent
+- **Claimed IDs** BH-A2-012
+- **Stage** Fixing
+- **Scope** Direct episode routes confuse a series parent with a season
 - **Reserved files** `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
-- **Last updated** 2026-12-04 22:42:53 +01:00
-- **Next** Verify episode context and season selection with Jellyfin returning only a series parent and a season number.
+- **Last updated** 2026-12-04 22:43:55 +01:00
+- **Next** Resolve the series and season separately, using the season number only when there is no explicit season link.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 7
-- **Claimed IDs** BH-A3-007, BH-A3-008
-- **Stage** Search focus regression passed, verifying missing-artwork crash separately
-- **Scope** Search dialog focus restoration and external result without artwork
-- **Reserved files** packages/obsidian-web/src/components/search/search-experience.tsx, packages/obsidian-web/e2e/reel-search.spec.ts, packages/obsidian-web/src/components/obsidian/jellyfin-image.tsx
-- **Last updated** 2026-12-04 22:36:41 +01:00
-- **Next** Verify the missing-artwork guard with the failing external-search test and the existing artwork rendition regression, then publish the two fixes independently.
+- **Cycle** Agent #3 Cycle 8
+- **Claimed IDs** None
+- **Stage** Starting search overlay sizing and empty-state inspection
+- **Scope** Global search overlay at small visual viewport heights
+- **Reserved files** None
+- **Last updated** 2026-12-04 22:39:06 +01:00
+- **Next** Open the empty search overlay and resize through 568 × 320 down to a keyboard-sized viewport. Verify that close, input, and results remain usable.
 
 ## Executive summary
 
@@ -356,6 +356,16 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** Updated `packages/obsidian-web/src/components/media/hero-billboard.tsx` to track `failedLogoUrl`, fall back cleanly to the visible `<h1 className="obsidian-type-hero">` on `onError`, mark decorative clear-logos `alt=""` (avoiding duplicate title speech), URL-encode `activeItem.Id` in `/watch/` and `/item/` links, and disable My List when `activeItem.Id` is missing.
 - **Regression and verification** Added `BH-54` regression in `packages/obsidian-web/src/components/__tests__/cycle14-ui-regressions.test.tsx`. Ran `pnpm --filter @obsidian/web check:types` (`tsc --noEmit`: 0 errors), `pnpm --filter @obsidian/web lint` (`eslint .`: 0 errors), `pnpm --filter @obsidian/web exec vitest run` (**46/46 files, 181/181 tests passed**), `pnpm --filter @obsidian/web build:worker` (37 JS modules), and standalone production `REEL_DIST_DIR=.next-verify-prod next build` + Chromium Playwright `e2e/orbit.spec.ts` on `http://127.0.0.1:3101` (**1 passed, 0 failed**).
 
+### Agent #3 Cycle 7 — BH-A3-008
+
+- **Severity and surface** P2, external search result rendering. Confirmed December 4, 2026 at 22:36 CET.
+- **Reproduction** With the fixture Seerr service enabled, search for Moana and choose **Include external results**. A result without a poster crashes the page into its error state. This also reproduces with BH-A3-007 reverted.
+- **Cause and fix** When both the artwork source and recorded responsive failure were absent, an optional-chain comparison could evaluate true and dereference the null failure record. Check for the failure record before comparing either source value. The existing poster fallback now renders for absent artwork.
+- **File** `packages/obsidian-web/src/components/obsidian/jellyfin-image.tsx`.
+- **Verification** The existing external-search scenario reproduced the error boundary before the fix and passed afterward. The combined Chromium search and media detail suite passed all 23 tests, including the responsive rendition retry. Targeted ESLint and TypeScript passed. Edge displayed the fallback card at 320 × 568, 568 × 320, and 1440 × 900.
+- **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The baseline failure screenshot is in `BH-A3-007-baseline-external/` and after captures use `external-artwork-after-{width}.png`.
+- **Status** Verified and pushed as commit 320ad2b211e10efaf8a29b17fd7dd4b6fdc47299 on branch codex/reel-agent3-bh-a3-008. GitHub returned the same commit for the branch tip immediately after the push.
+
 ### Agent #2 Cycle 10 — BH-A2-010
 
 - **Severity and status** P2 music reliability. Reproduced 2026-12-04 22:37 CET. Fix verified and pushed in `91cb1d3` to `origin/main`. Remote ancestry verified after fetching. Cycle 10 reservations released.
@@ -364,6 +374,16 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Regression and verification** The updated browser test in `packages/obsidian-web/e2e/music.spec.ts` failed against the original drawer, then recovered lyrics through Retry after a 503. A second track with a 404 kept the unavailable state. The three Chromium music tests passed, with a separate successful rerun of the expanded lyrics scenario. Targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** Agent #1 and Agent #3 source edits were excluded.
 
+### Agent #3 Cycle 7 — BH-A3-007
+
+- **Severity and surface** P2, keyboard focus in global search. Confirmed December 4, 2026 at 22:34 CET.
+- **Reproduction** At 320 × 568, 568 × 320, or 1440 × 900, open global search with the keyboard from the mobile dock or desktop header and press Escape. Focus returns to the page body and the next Tab restarts the page focus sequence.
+- **Cause and fix** The compact search input used React autofocus before the dialog could record the opening control. Let the existing dialog autofocus the first control and restore the launcher's focus on close.
+- **Files** `packages/obsidian-web/src/components/search/search-experience.tsx` and `packages/obsidian-web/e2e/reel-search.spec.ts`.
+- **Verification** The Chromium regression failed on the missing launcher focus before the fix and passed afterward on the mobile dock and desktop header. Edge confirmed the empty dialog fit at all three viewports and that the launcher regained visible keyboard focus after Escape. The combined Chromium search and media detail suite passed 23 tests after the separately published BH-A3-008 artwork guard. Targeted ESLint and TypeScript passed.
+- **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The initial focus failure is captured in `BH-A3-007-before/`. The post-close focus ring is shown in `global-search-return-focus-after-568.png`.
+- **Status** Verified and pushed as commit 5ea849bbf0a48c9b24ad3f65d0cc83ecb120c03b on branch codex/reel-agent3-bh-a3-007. GitHub returned the same commit for the branch tip immediately after the push.
+
 ### Agent #2 Cycle 11 — BH-A2-011
 
 - **Severity and status** P2 catalog reliability. Reproduced 2026-12-04 22:41 CET. Fix verified and pushed in `39a70ee` to `origin/main`. Remote ancestry verified after fetching. Cycle 11 reservations released.
@@ -371,3 +391,10 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/src/lib/jellyfin/media-detail.ts` uses the reported total to continue capped pages and preserves the no-progress stop. The short-page heuristic still applies when the server omits the total.
 - **Regression and verification** The new browser case in `packages/obsidian-web/e2e/reel-media-pages.spec.ts` failed against the original loader. It now verifies offsets 0 and 1 and both episode rows in Chromium, Firefox, and WebKit. All 18 Chromium media-detail cases, targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** BH-46 covered errors during catalog pagination. This fix covers an episode-list fetch terminating before the reported count. Agent #1 and Agent #3 source edits were excluded.
+
+### Agent #1 Cycle 15 — BH-55
+
+- **Severity and status** P2 Seerr integration reliability. Reproduced and fixed 2026-12-04 22:41 CET. Fixed in `8b6ac20` on `main` and pushed to `origin/main` (verified `HEAD === origin/main`). Reservations released.
+- **Reproduction and cause** In `src/orbit/seerr/client.ts`, `extractDownloadProgress()` added `size` to `total` while substituting `0` for missing `sizeLeft` (reporting a false `100%` completion or `NaN` on non-finite inputs) and allowed oversized `sizeLeft > size` to drag multi-item totals below zero; `getTrending()` let explicit `mediaType: 'person'` entries pass because `Boolean(item.title || item.name)` short-circuited; and `findUserByJellyfin()` compared `jellyfinUserId` strictly without hyphen/case normalization.
+- **Fix and files** Updated `packages/obsidian-web/src/orbit/seerr/client.ts` so `extractDownloadProgress` requires finite positive `size` and finite `sizeLeft` clamped to `[0, size]`, `getTrending` rejects explicit non-`movie`/non-`tv` `mediaType` items, and `findUserByJellyfin` normalizes hyphen/case differences when matching `jellyfinUserId`.
+- **Regression and verification** Added regression tests in `packages/obsidian-web/src/orbit/tests/orbit-seerr.test.ts`. Ran `pnpm --filter @obsidian/web check:types` (`tsc --noEmit`: 0 errors), `pnpm --filter @obsidian/web lint` (`eslint .`: 0 errors), `pnpm --filter @obsidian/web exec vitest run` (**46/46 files, 182/182 tests passed**; `orbit-seerr.test.ts` 6/6 passed), `pnpm --filter @obsidian/web build:worker` (37 JS modules), and standalone production `REEL_DIST_DIR=.next-verify-prod next build` + Chromium Playwright `e2e/seerr.spec.ts` on `http://127.0.0.1:3101` (**1 passed, 0 failed**).
