@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 31
-- **Claimed IDs** BH-A2-031 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 32
+- **Claimed IDs** BH-A2-032 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live Home recovery after a single shelf request fails
+- **Scope** Live integration test configuration and credential handling
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:33:59 +01:00
-- **Next** Interrupt one Home shelf request locally in the browser, then check availability of the other live shelves and recovery on return.
+- **Last updated** 2026-12-04 23:38:13 +01:00
+- **Next** Review how opt-in live browser suites receive configuration while keeping credential values out of logs and source changes.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -574,3 +574,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx` and `packages/obsidian-web/src/components/__tests__/cycle16-live-regressions.test.tsx` (+2 tests).
 - **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 189/189 tests**, `pnpm build:worker` 37 JS modules). Live standalone audit against the configured test server (`live-player-orbit-audit-a1.mjs`, exit 0) verified zero HTTP 404s, zero console errors, and zero page errors across Movie/Episode detail navigation, SUBRIP off & restore + live Reel Captions preset switching, ASS (`assjs`) & PGSSUB (`libpgs` worker + canvas) track loading, quality switching (`720p` mid-stream recovery + compatibility transcode), ORBIT `explain`/`similar` (`200`), and Settings reload persistence, restoring all `UserData` and local preferences afterward.
 - **GitHub** Fix commit `d00d5aaae833fd20d91c61496efc581334e31c6f` (`d00d5aa`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #2 Cycle 31 — BH-A2-031
+
+- **Severity** P2. Reproduced 2026-12-04 23:35 CET.
+- **Reproduction** Load Home and make Jellyfin's Recently Added Movies request fail. Series and Libraries remain usable, but the missing Movies shelf is silently treated as empty and Home offers no retry. Reproduced by aborting only that request in a browser connected to live Jellyfin.
+- **Cause and fix** The aggregated Home query discarded which requests had failed unless every request rejected. It now carries a partial-availability flag. Home displays a retry message for partial failures alongside successful shelves and disables repeat submissions while recovery is running. Total failures retain the existing error and retry.
+- **Modified files** `packages/obsidian-web/src/lib/jellyfin/queries.ts`, `packages/obsidian-web/src/app/page.tsx`, and `packages/obsidian-web/e2e/home-recovery.spec.ts`. The browser fixtures cover partial and total failure recovery.
+- **Verification** The fixture and live Chromium probes reproduced the missing retry before the patch. Afterward the live probe kept Series and Libraries visible and restored all 18 Movies cards with one retry. Chromium Home recovery, carousel, and navigation passed 16/16, Firefox and WebKit Home recovery passed 4/4, supporting unit tests passed 4/4, and TypeScript, targeted ESLint, and diff checks passed. After synchronizing the other agent's detail-page fix, the live probe, all 16 Chromium cases, and TypeScript passed again. Network failures were local to the browser. No account data was changed.
+- **GitHub** Fix `aa76bc90cf9814c7ff45d973f683c2bdac59005b` pushed to `origin/main` and verified by fetching the remote branch.
