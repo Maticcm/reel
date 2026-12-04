@@ -67,6 +67,8 @@ Every recommendation endpoint validates the user's Jellyfin token and server URL
 
 ## Seerr Integration (`src/orbit/seerr/`)
 
+Use the final Jellyfin and Seerr base URLs, including any base paths. ORBIT requires direct responses to requests carrying credentials.
+
 Administrators can connect a self-hosted **Seerr** (Overseerr / Jellyseerr) instance under **Settings → Administration**:
 
 - **Credential Encryption (`seerr/crypto.ts`):** Seerr API keys are encrypted at rest with **AES-256-GCM** using a key derived from `ORBIT_SECRET_KEY` (or an auto-generated `0600` `.orbit-secret.key` beside the SQLite DB). Credentials are never returned to the browser.

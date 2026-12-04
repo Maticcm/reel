@@ -226,6 +226,7 @@ export class SeerrClient {
       try {
         const res = await this.fetchImpl(url, {
           method,
+          redirect: 'error',
           headers: {
             Accept: 'application/json',
             'X-Api-Key': this.apiKey,

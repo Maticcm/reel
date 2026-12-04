@@ -18,6 +18,7 @@ interface CachedIdentity {
   expiresAt: number;
 }
 
+const maxCachedIdentities = 512;
 const verifiedCache = new Map<string, CachedIdentity>();
 const inFlightVerifications = new Map<string, Promise<VerifiedJellyfinUser>>();
 
@@ -91,8 +92,12 @@ export async function verifyJellyfinRequestAuth(
   const now = Date.now();
 
   const cached = verifiedCache.get(cacheKey);
-  if (cached && cached.expiresAt > now) {
-    return { user: cached.user, accessToken };
+  if (cached) {
+    verifiedCache.delete(cacheKey);
+    if (cached.expiresAt > now) {
+      verifiedCache.set(cacheKey, cached);
+      return { user: cached.user, accessToken };
+    }
   }
 
   const existingFlight = inFlightVerifications.get(cacheKey);
@@ -182,12 +187,9 @@ export async function verifyJellyfinRequestAuth(
         expiresAt: doneAt + CACHE_TTL_MS.authIdentityMs
       });
 
-      if (verifiedCache.size > 512) {
-        for (const [k, v] of verifiedCache.entries()) {
-          if (v.expiresAt <= doneAt) {
-            verifiedCache.delete(k);
-          }
-        }
+      if (verifiedCache.size > maxCachedIdentities) {
+        const oldestKey = verifiedCache.keys().next().value;
+        if (oldestKey !== undefined) verifiedCache.delete(oldestKey);
       }
 
       return verified;

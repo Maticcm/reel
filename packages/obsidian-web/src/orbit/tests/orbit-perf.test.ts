@@ -89,6 +89,35 @@ describe('ORBIT auth deduplication & SWR cache fast path', () => {
     expect(usersMeCalls).toBe(2);
   });
 
+  it('keeps the identity cache bounded while retaining recently accessed entries', async () => {
+    let identityRequests = 0;
+    const fetchIdentity: typeof fetch = async (input) => {
+      if (String(input).endsWith('/Users/Me')) {
+        identityRequests += 1;
+        return Response.json({ Id: 'fixture-user' });
+      }
+      return Response.json({ Id: 'fixture-server' });
+    };
+    const verify = (session: number) => verifyJellyfinRequestAuth(
+      new Request('http://localhost/api/recommendations', {
+        headers: {
+          'X-Obsidian-Server': 'https://vault.example.test',
+          Authorization: `Bearer fixture-session-${session}`
+        }
+      }),
+      fetchIdentity
+    );
+
+    for (let session = 0; session < 512; session += 1) await verify(session);
+    await verify(0);
+    await verify(512);
+    await verify(0);
+    expect(identityRequests).toBe(513);
+
+    await verify(1);
+    expect(identityRequests).toBe(514);
+  });
+
   it('returns cached home shelves immediately on stale sync (SWR) without leaking across users', async () => {
     const aliceCatalog: BaseItemDto[] = [
       {

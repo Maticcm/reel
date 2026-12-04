@@ -52,6 +52,7 @@ async function fetchJsonWithRetry<T>(
     try {
       const mediaBrowserAuth = `MediaBrowser Client="Obsidian", Device="Obsidian ORBIT", DeviceId="obsidian-orbit-server", Version="1.0.0", Token="${accessToken}"`;
       const res = await fetchImpl(url, {
+        redirect: 'error',
         headers: {
           Accept: 'application/json',
           Authorization: mediaBrowserAuth,
