@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -40,6 +40,7 @@ function MusicSearchContent({ initialParam }: { initialParam: string }) {
   const initial = initialParam || storedQuery;
   const [rawQuery, setRawQuery] = useState(initial);
   const [debounced, setDebounced] = useState(initial.trim());
+  const searchInputRef = useRef<HTMLInputElement>(null);
 
   const api = useAuthStore((s) => s.getApi());
   const server = useAuthStore(selectActiveServer);
@@ -91,6 +92,7 @@ function MusicSearchContent({ initialParam }: { initialParam: string }) {
             aria-hidden="true"
           />
           <Input
+            ref={searchInputRef}
             value={rawQuery}
             onChange={(e) => {
               const nextVal = e.target.value;
@@ -111,6 +113,7 @@ function MusicSearchContent({ initialParam }: { initialParam: string }) {
                 setRawQuery('');
                 setDebounced('');
                 setMusicSearchQuery('');
+                searchInputRef.current?.focus({ preventScroll: true });
               }}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-text-muted hover:text-text-primary cursor-pointer"
             >

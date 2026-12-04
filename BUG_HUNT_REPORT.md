@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 24
+- **Claimed IDs** BH-A3-019
+- **Stage** Verified and preparing the GitHub push
+- **Scope** Music search loses keyboard focus on Clear
+- **Reserved files** packages/obsidian-web/src/app/music/search/page.tsx, packages/obsidian-web/e2e/music.spec.ts
+- **Last updated** 2026-12-04 23:53:18 +01:00
+- **Next** Push the independently verified fix and update its report entry.
 
 ## Executive summary
 
@@ -583,3 +583,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/lib/jellyfin/queries.ts`, `packages/obsidian-web/src/app/page.tsx`, and `packages/obsidian-web/e2e/home-recovery.spec.ts`. The browser fixtures cover partial and total failure recovery.
 - **Verification** The fixture and live Chromium probes reproduced the missing retry before the patch. Afterward the live probe kept Series and Libraries visible and restored all 18 Movies cards with one retry. Chromium Home recovery, carousel, and navigation passed 16/16, Firefox and WebKit Home recovery passed 4/4, supporting unit tests passed 4/4, and TypeScript, targeted ESLint, and diff checks passed. After synchronizing the other agent's detail-page fix, the live probe, all 16 Chromium cases, and TypeScript passed again. Network failures were local to the browser. No account data was changed.
 - **GitHub** Fix `aa76bc90cf9814c7ff45d973f683c2bdac59005b` pushed to `origin/main` and verified by fetching the remote branch.
+
+### BH-A3-019 | Keep typing after clearing Music Search
+
+- **Severity** Medium. Activating Clear music search by keyboard removed the focused button and sent focus to the page body. The query cleared successfully, but keyboard users had to find the search field again.
+- **Cause and fix** The clear button unmounts when the raw query becomes empty. The handler now returns focus to the search input with scrolling suppressed.
+- **Live verified** At 320×568, 568×320, and 1440×900, Music Search showed real tracks for the first query and the proper no-match state for a second. Keyboard Clear returned focus to the input. Typing a fresh live query immediately brought back the track results. No account data changed.
+- **Fixture verified** The new test failed on the lost focus before the fix and passed afterward on Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/app/music/search/page.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Agent #3 evidence includes `BH-A3-019-before` and the visible input focus ring in `cycle24-after-music-clear-320.png`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-019`.

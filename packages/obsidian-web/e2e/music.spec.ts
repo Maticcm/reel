@@ -3,6 +3,26 @@ import crypto from 'node:crypto';
 import type { Socket } from 'node:net';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
+import { installMediaFixture } from './fixtures/media-detail';
+
+test('returns keyboard focus to Music Search after clearing the query', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await installMediaFixture(page);
+  await page.goto('/music/search');
+
+  const search = page.getByRole('textbox', { name: 'Search music library' });
+  await search.fill('first query');
+  await page.keyboard.press('Tab');
+  const clear = page.getByRole('button', { name: 'Clear music search' });
+  await expect(clear).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await expect(clear).toHaveCount(0);
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await page.keyboard.type('next query');
+  await expect(search).toHaveValue('next query');
+});
 
 const VISUAL_DIR = path.resolve(import.meta.dirname, '../test-results/visual');
 
