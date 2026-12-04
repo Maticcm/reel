@@ -11,17 +11,16 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 13 — BH-51 released, claiming BH-52`
+- **Current cycle**: `Cycle 13 — BH-52 released, investigating BH-53`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`
-- **Next free Bug ID for any agent**: `BH-52`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`
+- **Next free Bug ID for any agent**: `BH-53`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-51 fixed, verified, and pushed (ab88f93) to origin/main` (Updated `2026-12-04 22:27 CET`)
-- **Claimed files**: `None active (BH-51 files released)`
+- **Status**: `BH-52 fixed, verified, and pushed (2273e6b) to origin/main — investigating BH-53+` (Updated `2026-12-04 22:30 CET`)
+- **Claimed files**: `None active (BH-52 files released)`
 - **Safe untouched surfaces for parallel agents**:
-  - `packages/obsidian-web/src/components/player/player-menus.tsx` & `player-timeline.tsx`
+  - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
-  - `packages/obsidian-web/src/app/login/**`
   - `packages/obsidian-web/src/components/settings/{account,general,playback,personalization,administration}-section.tsx`
   - `packages/obsidian-web/src/lib/jellyfin/{images,items,media-detail,search,music-queries}.ts`
 
@@ -39,12 +38,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 5
-- **Claimed IDs** None
-- **Stage** Starting settings visual inspection
-- **Scope** Responsive Settings navigation, panel layout, and keyboard focus
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:27:04 +01:00
-- **Next** Open fixture-backed Settings in Edge at 320 × 568, 568 × 320, and 1440 × 900. Check Account, General, and Playback navigation for overflow and focus visibility.
+- **Claimed IDs** BH-A3-005
+- **Stage** Verified, preparing isolated Git commit
+- **Scope** Mobile Settings focus handoff
+- **Reserved files** packages/obsidian-web/src/app/settings/page.tsx, packages/obsidian-web/e2e/settings.spec.ts
+- **Last updated** 2026-12-04 22:29:40 +01:00
+- **Next** Publish the keyboard focus fix, then audit lower Settings controls against fixed navigation at short heights.
 
 ## Executive summary
 
@@ -291,3 +290,20 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/src/components/obsidian/toast-provider.tsx` now tracks hover and focus independently. Auto-dismiss resumes when neither condition applies and uses the existing remaining duration.
 - **Regression and verification** The new browser test in `packages/obsidian-web/e2e/toast.spec.ts` failed before the fix and now passes on Chromium, Firefox, and WebKit. It holds focus beyond the 4.5-second timer and checks eventual dismissal once focus leaves. The full targeted Chromium media and notification run passed 17 tests. Targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** Agent #1 player and Agent #3 settings changes were excluded.
+
+### Agent #1 Cycle 13 — BH-52
+
+- **Severity and status** P2 player scrubbing reliability. Reproduced and fixed 2026-12-04 22:28 CET. Fixed in `2273e6b` on `main` and pushed to `origin/main` (verified `HEAD === origin/main`). Reservations released.
+- **Reproduction and cause** Scrubbing `PlayerTimeline` previewed the pointer position via `onScrubPreview`, updating `currentTimeSec` (`scrubPreviewSec`), and if a touch/mouse drag ended via `pointercancel`, `finishDrag` committed `clampedCurrent` (the mid-drag preview timestamp) as an unwanted seek. `lostpointercapture` had no handler, leaving `dragging`/`scrubPreviewSec` stuck until another scrub, and `durationSec <= 0` clamped `safeDuration = 1` so clicking or arrow/End keys at `durationSec === 0` emitted seeks (`1s`, `10s`) and `aria-valuemax="1"`.
+- **Fix and files** Updated `packages/obsidian-web/src/components/player/player-timeline.tsx` to snapshot `dragStartTimeRef` on pointer down, invoke `onScrubCancel` (or fall back to `dragStartTimeRef.current`) on `pointercancel` / `lostpointercapture`, guard pointer and keyboard scrubbing and percentage math on `hasKnownDuration = Number.isFinite(durationSec) && durationSec > 0`, and set `aria-valuemax` to `0` when unknown. Wired `onScrubCancel={() => setScrubPreviewSec(null)}` in `packages/obsidian-web/src/components/player/video-player.tsx`.
+- **Regression and verification** Added `BH-52` unit test in `packages/obsidian-web/src/components/__tests__/cycle13-ui-regressions.test.tsx`. Ran `pnpm --filter @obsidian/web check:types` (`tsc --noEmit`: 0 errors), `pnpm --filter @obsidian/web lint` (`eslint .`: 0 errors), `pnpm --filter @obsidian/web exec vitest run` (**45/45 files, 177/177 tests passed**), `pnpm --filter @obsidian/web build:worker` (37 JS modules), and standalone production `REEL_DIST_DIR=.next-verify-prod next build` + Chromium Playwright `e2e/player-preview.spec.ts` on `http://127.0.0.1:3101` (**4 passed, 0 failed**).
+
+### Agent #3 Cycle 5 — BH-A3-005
+
+- **Severity and surface** P2, keyboard navigation in mobile Settings. Confirmed December 4, 2026 at 22:28 CET.
+- **Reproduction** At 320 × 568 or 568 × 320, focus Playback in the Settings category list and press Enter. Focus lands on the document body when the list unmounts. Focus is lost again when activating **All Settings**.
+- **Cause and fix** Mobile Settings replaced the active control without transferring focus to the new view. Focus the category heading on entry and restore focus to the originating list button or profile shortcut on return. A direct category URL falls back to that category's button.
+- **Files** `packages/obsidian-web/src/app/settings/page.tsx` and `packages/obsidian-web/e2e/settings.spec.ts`.
+- **Verification** The Chromium regression failed on the missing Playback heading focus before the fix and passed for both Playback and the Account shortcut afterward. Three Settings tests passed and the opt-in live server test skipped. Targeted ESLint and TypeScript passed. Edge confirmed visible heading and trigger focus at 320 × 568 and 568 × 320, and that keyboard focus stayed on the category button at 768 × 1024 and 1440 × 900. Screen-reader output was not tested.
+- **Evidence** Local Agent #3 captures `settings-playback-320.png`, `settings-playback-after-320.png`, `settings-back-568.png`, and `settings-back-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-005`.
