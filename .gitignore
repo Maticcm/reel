@@ -37,9 +37,6 @@ packages/obsidian-web/.orbit-data/
 *.sqlite-wal
 *.sqlite-shm
 
-# Generated service worker
-sw.js
-
 # Playwright & temporary visual verification outputs
 .playwright-cli/
 playwright-report/
