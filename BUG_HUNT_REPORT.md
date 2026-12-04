@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 18
-- **Claimed IDs** BH-A2-018 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 19
+- **Claimed IDs** BH-A2-019 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live series season selection, episode context, and recovery after refresh
+- **Scope** Live sign-out, session revocation, and reconnect on an isolated device
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:05:39 +01:00
-- **Next** Open a real series with multiple seasons, compare its episode rows with scope responses, and verify links after navigation and reload.
+- **Last updated** 2026-12-04 23:07:02 +01:00
+- **Next** Verify normal sign-out and reconnect in a fresh browser whose device session is separate from other agents.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -457,3 +457,10 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verification** A fresh Chromium session against the authorized Jellyfin account passed exact, partial, and typo search, metadata filtering, the Episodes interaction, and mobile keyboard navigation. The live test account had no search matches for Playlists; other selected media types returned results. No shared account state was changed.
 - **Fixture verification** The click-through regression in `packages/obsidian-web/e2e/reel-search.spec.ts` failed before the fix. All seven Chromium search cases passed. Firefox and WebKit both passed the two focused pointer and layout checks. The production build, TypeScript, targeted ESLint, and whitespace checks passed.
 - **Coordination** Agent #3's quick-search focus work was kept separate. The fix and validation ran against integrated main from Agent #2's isolated worktree.
+
+### Agent #2 Cycle 18 — BH-A2-018
+
+- **Status** Live verified. No product defect identified in this sample.
+- **Live evidence** In Chromium, the authorized account opened the Series catalog and switched seasons on a real series. Reload restored the selected season and showed 23 episode rows. An episode's season breadcrumb returned to the selected season, and the episode list marked the current episode.
+- **Test correction** The initial probe selected a Home card while the previous page was still visible during the client transition. Waiting for the Series heading fixed the probe and allowed a valid comparison.
+- **Scope** Read-only navigation. No media playback, preferences, or shared account history changed.
