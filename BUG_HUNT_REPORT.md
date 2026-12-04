@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 29
-- **Claimed IDs** BH-A2-029 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 30
+- **Claimed IDs** BH-A2-030 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live cast strip keyboard navigation and focus visibility
+- **Scope** Live Home shelf navigation and keyboard focus
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:25:07 +01:00
-- **Next** Tab through the real cast list on a narrow viewport and check that each focused link stays visible and usable.
+- **Last updated** 2026-12-04 23:30:37 +01:00
+- **Next** Exercise keyboard focus and horizontal shelf navigation against the live Home catalog without writing account state.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -547,3 +547,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/store/playback-store.ts` and `packages/obsidian-web/src/store/__tests__/playback-store.test.ts` (+4 unit tests).
 - **Verification** Fixture checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **47/47 files, 187/187 tests**, `pnpm build:worker` 37 JS modules). Live standalone Playwright verification against the configured test server passed (`e2e/reel-items-live.spec.ts` 40.2s + `e2e/reel-live.spec.ts` 6.0s; 2/2 passed). Read-only inspection + restored state; no credentials stored.
 - **GitHub** Fix commit `a20d14b4fcd4875a0f07044f00fb26b11c00ed02` (`a20d14b`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #2 Cycle 29 — BH-A2-029
+
+- **Severity** P3. Reproduced 2026-12-04 23:26 CET.
+- **Reproduction** On a narrow browser viewport, open a movie with several cast entries and use Tab through the cast links. Links near the right edge can receive focus while the last 5–10 CSS pixels and the right edge of their focus outline are clipped. Observed at 390 × 844 against the live Jellyfin catalog.
+- **Cause and fix** The scrollport had no room for an outside focus outline, and native sequential focus left partially visible cards in place. The cast strip now reserves outline space and reveals the focused card and its margin with an immediate nearest-edge scroll on visible focus.
+- **Modified files** `packages/obsidian-web/src/components/media/detail/media-sections.tsx` and `packages/obsidian-web/e2e/reel-media-pages.spec.ts`. The regression checks focus geometry across a ten-person strip and on reverse traversal.
+- **Verification** The fixture and live Chromium probes reproduced clipping before the patch. Afterward the live run kept 12 sequentially focused links and outlines visible and Enter opened the selected cast results. The Chromium media-page suite passed all 21 cases and the final focused retest passed. Firefox passed Tab and Shift+Tab. WebKit passed geometry with programmatic focus because the installed runner skipped links during Tab traversal. TypeScript, targeted ESLint, and diff checks passed. After fast-forwarding over the other agent's playback fix, the Chromium suite passed 21/21 again, the live 12-link probe passed in 6.3s, and TypeScript passed.
+- **GitHub** Fix `8a182e2cd6bd0371a5642cd491992955d616e9b2` pushed to `origin/main` and verified by fetching the remote branch.
