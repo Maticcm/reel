@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 14
+- **Claimed IDs** BH-A3-011 (diagnosis), BH-A3-014
+- **Stage** Live and fixture verified, preparing Git commit
+- **Scope** My List, Favorites, and Continue Watching empty states
+- **Reserved files** packages/obsidian-web/src/app/my-list/page.tsx, packages/obsidian-web/e2e/my-list.spec.ts
+- **Last updated** 2026-12-04 23:17:08 +01:00
+- **Next** Publish the empty-state fix and continue with responsive account and server details.
 
 ## Executive summary
 
@@ -506,3 +506,14 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Result** The movie detail sheet exposed Container and Video tracks, focused its visible Close panel button, and returned focus to More actions on Escape. In landscape the panel reached content below its fold through scrolling and closed on a tap without navigating away.
 - **Verification** Two Playwright Chromium probes against live Jellyfin passed in 5.1s each. The check covered the read-only information sheet without starting playback.
 - **GitHub** Report-only cycle. No source fix or regression was confirmed.
+
+### Agent #3 Cycle 14 — BH-A3-014
+
+- **Severity and surface** P3, empty collection cards at 320 px. Confirmed December 4, 2026 at 23:15 CET.
+- **Live reproduction** Open My List at 320 × 568. With a collection empty, scroll the Browse Movies and Browse Series actions into view. Both buttons extend outside the card. Favorites and Continue Watching showed the same behavior when empty.
+- **Cause and fix** The shared empty-state row forced both buttons onto one line inside the padded panel. Allow the row to wrap when there is insufficient width.
+- **Files** `packages/obsidian-web/src/app/my-list/page.tsx` and `packages/obsidian-web/e2e/my-list.spec.ts`.
+- **Live verified** The empty cards on all three tabs contained both buttons at 320 × 568, 390 × 844, 568 × 320, and 1440 × 900. The actions stacked when space was tight and remained side by side at the landscape and desktop sizes. The live test account collections were empty and no account data changed.
+- **Fixture verified** The browser regression measured 7.875 CSS px of card overflow before the change. All three My List Playwright tests, targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Evidence** Compare `live-cycle14-320-my-list.png` and `live-cycle14-after-320-my-list.png` in the local Agent #3 evidence folder.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-014`.

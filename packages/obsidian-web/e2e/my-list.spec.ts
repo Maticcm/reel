@@ -32,6 +32,22 @@ test('keeps keyboard selection visible in narrow collection tabs', async ({ page
   expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
 });
 
+test('keeps empty collection actions within the card at 320 pixels', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await installMediaFixture(page);
+  await page.goto('/my-list');
+
+  const emptyCard = page.getByText('Your My List is empty', { exact: true }).locator('..');
+  await expect(emptyCard).toBeVisible();
+  for (const name of ['Browse Movies', 'Browse Series']) {
+    const action = emptyCard.getByRole('link', { name, exact: true });
+    await expect.poll(async () => {
+      const [card, link] = await Promise.all([emptyCard.boundingBox(), action.boundingBox()]);
+      return card && link ? Math.max(card.x - link.x, link.x + link.width - card.x - card.width) : Infinity;
+    }).toBeLessThanOrEqual(1);
+  }
+});
+
 test('preserves My List errors and recovery after navigation prefetch', async ({ page }) => {
   const { records } = await installMediaFixture(page);
   let favoritesUnavailable = true;
