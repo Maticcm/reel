@@ -27,13 +27,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 4
-- **Claimed IDs** BH-A2-004
-- **Stage** Verified, preparing Git checkpoint
-- **Scope** Keyboard tab selection in horizontally scrollable Reel navigation groups
-- **Reserved files** `packages/obsidian-web/src/components/obsidian/motion-primitives.tsx`, `packages/obsidian-web/e2e/my-list.spec.ts`
-- **Last updated** 2026-12-04 22:23:14 +01:00
-- **Next** Publish the verified fix and release the reservations.
+- **Cycle** Agent #2 Cycle 5
+- **Claimed IDs** BH-A2-005 reserved pending reproduction
+- **Stage** Investigating
+- **Scope** My List empty state and per-collection failure recovery
+- **Reserved files** `packages/obsidian-web/src/app/my-list/page.tsx`, `packages/obsidian-web/e2e/my-list.spec.ts`
+- **Last updated** 2026-12-04 22:23:34 +01:00
+- **Next** Isolate Favorites and Continue Watching outages and verify each collection reports its own state.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -243,7 +243,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 ### Agent #2 Cycle 4 — BH-A2-004
 
-- **Severity and status** P2 accessibility. Reproduced 2026-12-04 22:22 CET. Fix verified. GitHub checkpoint pending.
+- **Severity and status** P2 accessibility. Reproduced 2026-12-04 22:22 CET. Fix verified and pushed in `be3f6c1` to `origin/main`. Remote ancestry verified after fetching. Cycle 4 reservations released.
 - **Reproduction and cause** Open My List at 320 CSS pixels, focus My List, and press Arrow Left to wrap to Continue Watching. The keyboard handler focused and selected the new tab while suppressing all scrolling. Before the fix its right edge was approximately 131 CSS pixels beyond the group.
 - **Fix and files** `packages/obsidian-web/src/components/obsidian/motion-primitives.tsx` now scrolls a clipped focus target into view within the horizontal group. The page itself keeps its vertical scroll position.
 - **Regression and verification** The new browser test in `packages/obsidian-web/e2e/my-list.spec.ts` failed before the fix and passed afterward on Chromium, Firefox, and WebKit. It checks wraparound in both directions and unchanged page scroll. The 10-case Chromium carousel, My List, and search run passed. Targeted ESLint, TypeScript, and Git whitespace checks passed.
