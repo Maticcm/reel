@@ -98,7 +98,7 @@ export function MediaAbout({
       {cast.length > 0 && (
         <section className="reel-detail-container" aria-label="Cast and crew">
           <h2 className="reel-detail-heading">Cast &amp; Crew</h2>
-          <div className="reel-cast-strip mt-6">
+          <div className="reel-cast-strip -mx-1 mt-6 px-1 pt-1">
             {cast.slice(0, 24).map((person, index) => {
               const image = person.PrimaryImageTag
                 ? getPersonImageUrl(serverUrl, token, person.Id, person.PrimaryImageTag, 480)
@@ -125,7 +125,13 @@ export function MediaAbout({
                 <Link
                   key={`${person.Id}-${index}`}
                   href={`/search?personId=${encodeURIComponent(person.Id)}&personName=${encodeURIComponent(person.Name ?? '')}`}
-                  className="block min-w-0 hover:text-accent"
+                  className="block min-w-0 scroll-m-1 hover:text-accent"
+                  onFocus={(event) => {
+                    const link = event.currentTarget;
+                    if (link.matches(':focus-visible')) {
+                      link.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+                    }
+                  }}
                 >
                   {content}
                 </Link>

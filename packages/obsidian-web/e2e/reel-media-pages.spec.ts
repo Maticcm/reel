@@ -63,6 +63,45 @@ test('recovers detail artwork when an alternate image size fails', async ({ page
     .toBeVisible();
 });
 
+test('keeps the focused cast link and its outline inside the strip', async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const fixture = await installMediaFixture(page);
+  const film = fixture.records.get('film')!;
+  fixture.records.set('film', {
+    ...film,
+    People: Array.from({ length: 10 }, (_, index) => ({
+      Id: `cast-${index}`,
+      Name: `Cast member ${index + 1}`,
+      Type: 'Actor',
+      Role: 'Ensemble'
+    }))
+  });
+  await visitDetail(page, '/item/film');
+
+  const links = page.getByRole('region', { name: 'Cast and crew' }).getByRole('link');
+  await expect(links).toHaveCount(10);
+  const outlineClipped = (index: number) => links.nth(index).evaluate((link) => {
+    const strip = link.closest('.reel-cast-strip')!.getBoundingClientRect();
+    const card = link.getBoundingClientRect();
+    const style = getComputedStyle(link);
+    const outline = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+    return card.left - outline < strip.left - 1 || card.right + outline > strip.right + 1;
+  });
+
+  // Playwright's WebKit port skips links in its default Tab order.
+  for (let index = 0; index < 10; index++) {
+    const link = links.nth(index);
+    if (index === 0 || browserName === 'webkit') await link.focus();
+    else await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    await expect.poll(() => outlineClipped(index)).toBe(false);
+  }
+  if (browserName === 'webkit') await links.nth(8).focus();
+  else await page.keyboard.press('Shift+Tab');
+  await expect(links.nth(8)).toBeFocused();
+  await expect.poll(() => outlineClipped(8)).toBe(false);
+});
+
 test('movie resume, progress, version persistence, and player source handoff', async ({ page }) => {
   const fixture = await installMediaFixture(page);
   await visitDetail(page, '/item/film');
