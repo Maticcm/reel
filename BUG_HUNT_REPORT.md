@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 23
-- **Claimed IDs** BH-A2-023 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 24
+- **Claimed IDs** BH-A2-024 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live media details, cast navigation, and Back
+- **Scope** Live media details, media information, and overlay dismissal
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:13:14 +01:00
-- **Next** Open a live media detail, follow a cast link, and verify return to the same entry without playback or preference writes.
+- **Last updated** 2026-12-04 23:14:26 +01:00
+- **Next** Check live media metadata presentation and overlay controls at narrow sizes without starting playback.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -491,4 +491,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Scope** Live touch quick search in Chromium at 390 × 844 and 568 × 320 CSS pixels.
 - **Result** The dock opened search and focused the input. The close button dismissed the dialog. With live suggestions displayed, hit testing confirmed that Open full search received the tap. Reel dismissed the dialog and opened the full results with the query in the URL. In landscape, opening the top result and going Back restored the query and results. A further Back restored Movies.
 - **Verification** Two Playwright Chromium probes against live Jellyfin passed in 7.1s each. The viewport sizes emulated touch hardware. This did not test a physical device or its software keyboard.
+- **GitHub** Report-only cycle. No source fix or regression was confirmed.
+
+### Agent #2 Cycle 23 — BH-A2-023
+
+- **Scope** Live media cast links and search navigation from a 390 × 844 Chromium touch viewport.
+- **Result** A cast link sent the correct person filter to Jellyfin and returned two live catalog items. The person heading and result grid survived reload. Back restored the original detail URL and page. Opening the cast link again and clearing filters restored the unfiltered Search heading and URL.
+- **Verification** One Playwright Chromium case against live Jellyfin passed in 6.9s. The initial probe looked for the separate Top Match section on a queryless cast landing page. The rerun verified the appropriate Library results grid. No account data was changed.
 - **GitHub** Report-only cycle. No source fix or regression was confirmed.
