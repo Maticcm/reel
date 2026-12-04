@@ -1,5 +1,6 @@
 'use client';
 
+import { useLayoutEffect, useRef } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { motion, useReducedMotion } from 'motion/react';
@@ -53,9 +54,36 @@ function MusicSubnavLink({
 export function MusicSubnav() {
   const pathname = usePathname();
   const reducedMotion = useReducedMotion();
+  const navigationRef = useRef<HTMLElement>(null);
+
+  useLayoutEffect(() => {
+    const navigation = navigationRef.current;
+    const current = navigation?.querySelector('[aria-current="page"]');
+    if (!navigation || !current) return;
+
+    const revealCurrent = () => {
+      const strip = navigation.getBoundingClientRect();
+      const { paddingLeft, paddingRight } = getComputedStyle(navigation);
+      const contentLeft = strip.left + navigation.clientLeft;
+      const left = contentLeft + parseFloat(paddingLeft);
+      const right = contentLeft + navigation.clientWidth - parseFloat(paddingRight);
+      const link = current.getBoundingClientRect();
+      if (link.left < left) {
+        navigation.scrollLeft += link.left - left;
+      } else if (link.right > right) {
+        navigation.scrollLeft += link.right - right;
+      }
+    };
+
+    revealCurrent();
+    const observer = new ResizeObserver(revealCurrent);
+    observer.observe(navigation);
+    return () => observer.disconnect();
+  }, [pathname]);
 
   return (
     <nav
+      ref={navigationRef}
       aria-label="Music sections"
       className="inline-flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto obsidian-scrollbar-hidden rounded-full border border-white/12 bg-surface/90 p-1"
     >

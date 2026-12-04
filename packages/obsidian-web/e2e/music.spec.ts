@@ -3,6 +3,32 @@ import crypto from 'node:crypto';
 import type { Socket } from 'node:net';
 import path from 'node:path';
 import { expect, test } from '@playwright/test';
+import { installMediaFixture } from './fixtures/media-detail';
+
+test('reveals the current Music section after a deep link and viewport resize', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await installMediaFixture(page);
+  await page.goto('/music/search');
+
+  const sections = page.getByRole('navigation', { name: 'Music sections' });
+  const selected = sections.getByRole('link', { name: 'Search Music', exact: true });
+  await expect(selected).toHaveAttribute('aria-current', 'page');
+  await expect(selected).toBeInViewport({ ratio: 0.98 });
+
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const search = page.getByRole('textbox', { name: 'Search music library' });
+  await search.focus();
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(selected).toBeInViewport({ ratio: 0.98 });
+  await expect(search).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+
+  await sections.getByRole('link', { name: 'Favorites', exact: true }).press('Enter');
+  await expect(page).toHaveURL('/music/favorites');
+  await page.goBack();
+  await expect(selected).toHaveAttribute('aria-current', 'page');
+  await expect(selected).toBeInViewport({ ratio: 0.98 });
+});
 
 const VISUAL_DIR = path.resolve(import.meta.dirname, '../test-results/visual');
 

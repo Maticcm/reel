@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 23
+- **Claimed IDs** BH-A3-018
+- **Stage** Verified and preparing the GitHub push
+- **Scope** Compact Music sections strip clips the current page
+- **Reserved files** packages/obsidian-web/src/components/music/music-subnav.tsx, packages/obsidian-web/e2e/music.spec.ts
+- **Last updated** 2026-12-04 23:50:39 +01:00
+- **Next** Push the independently verified fix and update its report entry.
 
 ## Executive summary
 
@@ -583,3 +583,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/lib/jellyfin/queries.ts`, `packages/obsidian-web/src/app/page.tsx`, and `packages/obsidian-web/e2e/home-recovery.spec.ts`. The browser fixtures cover partial and total failure recovery.
 - **Verification** The fixture and live Chromium probes reproduced the missing retry before the patch. Afterward the live probe kept Series and Libraries visible and restored all 18 Movies cards with one retry. Chromium Home recovery, carousel, and navigation passed 16/16, Firefox and WebKit Home recovery passed 4/4, supporting unit tests passed 4/4, and TypeScript, targeted ESLint, and diff checks passed. After synchronizing the other agent's detail-page fix, the live probe, all 16 Chromium cases, and TypeScript passed again. Network failures were local to the browser. No account data was changed.
 - **GitHub** Fix `aa76bc90cf9814c7ff45d973f683c2bdac59005b` pushed to `origin/main` and verified by fetching the remote branch.
+
+### BH-A3-018 | Reveal the current Music section on narrow screens
+
+- **Severity** Medium. Opening Music Search directly at 320×568 or 390×844 clipped the active tab label. The 320 px fixture exposed only 10% of the selected link.
+- **Cause and fix** The horizontal Music sections strip mounted at its leading edge regardless of the current route. It now reveals the current link within the strip's padding when the route or strip size changes. The adjustment scrolls only the strip and leaves keyboard focus in place.
+- **Live verified** Search Music was fully visible at 320×568, 390×844, 568×320, and 1440×900. Resizing from desktop to 320 px kept the search field focused and the page at 0 px. Favorites navigation and the local playlist draft form also passed. No playlist changes were submitted.
+- **Fixture verified** The regression failed before the change and passed on Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/music/music-subnav.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle23-music-search-320.png` with `cycle23-after-music-search-320.png` in the Agent #3 evidence directory.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-018`.
