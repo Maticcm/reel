@@ -4,11 +4,20 @@ import { useWatchlistStore } from '../watchlist-store';
 import { useAuthStore } from '../auth-store';
 import { useToastStore } from '@/components/obsidian/toast-provider';
 
-const { getDisplayPreferencesMock, updateDisplayPreferencesMock, markFavoriteItemMock, unmarkFavoriteItemMock } = vi.hoisted(() => ({
+const {
+  getDisplayPreferencesMock,
+  updateDisplayPreferencesMock,
+  markFavoriteItemMock,
+  unmarkFavoriteItemMock,
+  markPlayedItemMock,
+  markUnplayedItemMock
+} = vi.hoisted(() => ({
   getDisplayPreferencesMock: vi.fn(),
   updateDisplayPreferencesMock: vi.fn().mockResolvedValue({}),
   markFavoriteItemMock: vi.fn().mockResolvedValue({}),
-  unmarkFavoriteItemMock: vi.fn().mockResolvedValue({})
+  unmarkFavoriteItemMock: vi.fn().mockResolvedValue({}),
+  markPlayedItemMock: vi.fn().mockResolvedValue({}),
+  markUnplayedItemMock: vi.fn().mockResolvedValue({})
 }));
 
 vi.mock('@jellyfin/sdk/lib/utils/api/display-preference-api', () => ({
@@ -22,8 +31,8 @@ vi.mock('@jellyfin/sdk/lib/utils/api/user-data-api', () => ({
   getUserDataApi: () => ({
     markFavoriteItem: markFavoriteItemMock,
     unmarkFavoriteItem: unmarkFavoriteItemMock,
-    markPlayedItem: vi.fn().mockResolvedValue({}),
-    markUnplayedItem: vi.fn().mockResolvedValue({})
+    markPlayedItem: markPlayedItemMock,
+    markUnplayedItem: markUnplayedItemMock
   })
 }));
 
@@ -133,5 +142,118 @@ describe('useWatchlistStore', () => {
 
     expect(useWatchlistStore.getState().userDataOverrides['shared-item-1']?.IsFavorite).toBe(true);
     expect(useToastStore.getState().toasts).toHaveLength(0);
+  });
+
+  it('BH-53: My List Undo preserves other items modified while toast is open', async () => {
+    activateTestSession('https://media.test', 'user-a');
+    await useWatchlistStore.getState().toggleMyList({ Id: 'm-1', Name: 'First Film' });
+    await useWatchlistStore.getState().toggleMyList({ Id: 'm-2', Name: 'Second Film' });
+
+    // Remove m-1, then add m-3 before clicking Undo on m-1
+    await useWatchlistStore.getState().toggleMyList({ Id: 'm-1', Name: 'First Film' });
+    const undoToast = useToastStore
+      .getState()
+      .toasts.find((t) => t.actionLabel === 'Undo' && t.message.includes('First Film'));
+    expect(undoToast).toBeDefined();
+
+    await useWatchlistStore.getState().toggleMyList({ Id: 'm-3', Name: 'Third Film' });
+    undoToast?.onAction?.();
+
+    const list = useWatchlistStore.getState().myListIds;
+    expect(list).toContain('m-1');
+    expect(list).toContain('m-2');
+    expect(list).toContain('m-3');
+  });
+
+  it('BH-53: ignores stale in-session toggleFavorite rejection after a newer toggle completes', async () => {
+    activateTestSession('https://media.test', 'user-a');
+    let rejectFirst!: (err: Error) => void;
+    markFavoriteItemMock.mockReturnValueOnce(
+      new Promise<void>((_, reject) => {
+        rejectFirst = reject;
+      })
+    );
+    unmarkFavoriteItemMock.mockResolvedValueOnce({});
+
+    const item: BaseItemDto = {
+      Id: 'fav-race',
+      Name: 'Race Film',
+      UserData: { Key: 'fav-race', IsFavorite: false }
+    };
+
+    const firstOp = useWatchlistStore.getState().toggleFavorite({
+      ...item,
+      UserData: { Key: 'fav-race', IsFavorite: false }
+    });
+    const secondOp = useWatchlistStore.getState().toggleFavorite({
+      ...item,
+      UserData: { Key: 'fav-race', IsFavorite: true }
+    });
+    await secondOp;
+    expect(useWatchlistStore.getState().userDataOverrides['fav-race']?.IsFavorite).toBe(false);
+
+    rejectFirst(new Error('delayed failure'));
+    await firstOp;
+
+    // Stale first rejection must NOT flip IsFavorite back or show an error toast
+    expect(useWatchlistStore.getState().userDataOverrides['fav-race']?.IsFavorite).toBe(false);
+    expect(useToastStore.getState().toasts.some((t) => t.tone === 'error')).toBe(false);
+  });
+
+  it('BH-53: rolls back optimistic state and notifies when Favorite or Played Undo fails', async () => {
+    activateTestSession('https://media.test', 'user-a');
+
+    // Favorite removal -> Undo fails
+    unmarkFavoriteItemMock.mockResolvedValueOnce({});
+    markFavoriteItemMock.mockRejectedValueOnce(new Error('server offline'));
+
+    await useWatchlistStore.getState().toggleFavorite({
+      Id: 'm-fav-undo',
+      Name: 'Fav Undo',
+      UserData: { Key: 'm-fav-undo', IsFavorite: true }
+    });
+    const favUndo = useToastStore.getState().toasts.find((t) => t.actionLabel === 'Undo');
+    expect(favUndo).toBeDefined();
+    favUndo?.onAction?.();
+    expect(useWatchlistStore.getState().userDataOverrides['m-fav-undo']?.IsFavorite).toBe(true);
+
+    await vi.waitFor(() => {
+      expect(useWatchlistStore.getState().userDataOverrides['m-fav-undo']?.IsFavorite).toBe(false);
+    });
+    expect(
+      useToastStore
+        .getState()
+        .toasts.some((t) => t.tone === 'error' && t.message.includes('Unable to restore Favorite'))
+    ).toBe(true);
+
+    // Played removal -> Undo fails
+    useToastStore.setState({ toasts: [], announcement: '', alertAnnouncement: '' });
+    markUnplayedItemMock.mockResolvedValueOnce({});
+    markPlayedItemMock.mockRejectedValueOnce(new Error('server offline'));
+
+    await useWatchlistStore.getState().togglePlayed({
+      Id: 'ep-played-undo',
+      Name: 'Episode Undo',
+      UserData: {
+        Key: 'ep-played-undo',
+        Played: true,
+        PlaybackPositionTicks: 120,
+        PlayedPercentage: 50
+      }
+    });
+    const playedUndo = useToastStore.getState().toasts.find((t) => t.actionLabel === 'Undo');
+    expect(playedUndo).toBeDefined();
+    playedUndo?.onAction?.();
+
+    await vi.waitFor(() => {
+      expect(useWatchlistStore.getState().userDataOverrides['ep-played-undo']?.Played).toBe(false);
+    });
+    expect(
+      useToastStore
+        .getState()
+        .toasts.some(
+          (t) => t.tone === 'error' && t.message.includes('Unable to restore watched status')
+        )
+    ).toBe(true);
   });
 });

@@ -70,8 +70,21 @@ interface WatchlistStoreState {
 }
 
 let watchlistSessionVersion = 0;
+let myListSyncSeq = 0;
 let cachedDto: DisplayPreferencesDto | null = null;
 let cachedDtoScope: string | null = null;
+const favoriteOpSeq = new Map<string, number>();
+const playedOpSeq = new Map<string, number>();
+
+function nextOpSeq(map: Map<string, number>, itemId: string): number {
+  const next = (map.get(itemId) ?? 0) + 1;
+  map.set(itemId, next);
+  return next;
+}
+
+function isLatestOp(map: Map<string, number>, itemId: string, seq: number): boolean {
+  return (map.get(itemId) ?? 0) === seq;
+}
 
 function getActiveWatchlistScope() {
   const auth = useAuthStore.getState();
@@ -99,7 +112,8 @@ function isCurrentWatchlistScope(expectedVersion: number, expectedScopeKey: stri
 async function syncWatchlistToServer(
   ids: string[],
   expectedVersion: number,
-  expectedScopeKey: string
+  expectedScopeKey: string,
+  expectedSyncSeq: number
 ): Promise<void> {
   if (!isCurrentWatchlistScope(expectedVersion, expectedScopeKey)) {
     return;
@@ -135,7 +149,10 @@ async function syncWatchlistToServer(
       displayPreferencesDto: dto
     });
 
-    if (isCurrentWatchlistScope(expectedVersion, expectedScopeKey)) {
+    if (
+      expectedSyncSeq === myListSyncSeq &&
+      isCurrentWatchlistScope(expectedVersion, expectedScopeKey)
+    ) {
       cachedDto = dto;
       cachedDtoScope = scope.scopeKey;
     }
@@ -189,6 +206,9 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
 
   resetForSessionChange: () => {
     watchlistSessionVersion += 1;
+    myListSyncSeq += 1;
+    favoriteOpSeq.clear();
+    playedOpSeq.clear();
     cachedDto = null;
     cachedDtoScope = null;
     set({ myListIds: [], loading: false, userDataOverrides: {} });
@@ -250,13 +270,15 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
     }
 
     const previous = get().myListIds;
-    const currentlyListed = previous.includes(id);
+    const removedIndex = previous.indexOf(id);
+    const currentlyListed = removedIndex >= 0;
     const next = currentlyListed
       ? previous.filter((entry) => entry !== id)
       : [id, ...previous];
 
     set({ myListIds: next });
-    await syncWatchlistToServer(next, sessionVersion, scope.scopeKey);
+    const syncSeq = ++myListSyncSeq;
+    await syncWatchlistToServer(next, sessionVersion, scope.scopeKey, syncSeq);
     if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
       return;
     }
@@ -274,8 +296,15 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
           if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
             return;
           }
-          set({ myListIds: previous });
-          void syncWatchlistToServer(previous, sessionVersion, scope.scopeKey);
+          const current = get().myListIds;
+          if (current.includes(id)) {
+            return;
+          }
+          const insertAt = Math.max(0, Math.min(removedIndex, current.length));
+          const restored = [...current];
+          restored.splice(insertAt, 0, id);
+          set({ myListIds: restored });
+          void syncWatchlistToServer(restored, sessionVersion, scope.scopeKey, ++myListSyncSeq);
         }
       });
     } else {
@@ -297,6 +326,7 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
     const activeApi = scope.api;
     const activeUserId = scope.userId;
 
+    const seq = nextOpSeq(favoriteOpSeq, id);
     const wasFavorite = get().isFavorite(item);
     get().patchUserData(id, { IsFavorite: !wasFavorite });
 
@@ -304,7 +334,7 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
       const userDataApi = getUserDataApi(activeApi);
       if (wasFavorite) {
         await userDataApi.unmarkFavoriteItem({ itemId: id, userId: activeUserId });
-        if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+        if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey) || !isLatestOp(favoriteOpSeq, id, seq)) {
           return;
         }
         trackOrbitEvent({ eventType: 'unfavorite', itemId: id, immediate: true });
@@ -315,13 +345,27 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
             if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
               return;
             }
+            const undoSeq = nextOpSeq(favoriteOpSeq, id);
             get().patchUserData(id, { IsFavorite: true });
-            void userDataApi.markFavoriteItem({ itemId: id, userId: activeUserId });
+            void userDataApi
+              .markFavoriteItem({ itemId: id, userId: activeUserId })
+              .catch(() => {
+                if (
+                  !isCurrentWatchlistScope(sessionVersion, scope.scopeKey) ||
+                  !isLatestOp(favoriteOpSeq, id, undoSeq)
+                ) {
+                  return;
+                }
+                get().patchUserData(id, { IsFavorite: false });
+                notify('Unable to restore Favorite on server. Check connection and try again.', {
+                  tone: 'error'
+                });
+              });
           }
         });
       } else {
         await userDataApi.markFavoriteItem({ itemId: id, userId: activeUserId });
-        if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+        if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey) || !isLatestOp(favoriteOpSeq, id, seq)) {
           return;
         }
         trackOrbitEvent({ eventType: 'favorite', itemId: id, immediate: true });
@@ -331,7 +375,7 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
         });
       }
     } catch {
-      if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+      if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey) || !isLatestOp(favoriteOpSeq, id, seq)) {
         return;
       }
       get().patchUserData(id, { IsFavorite: wasFavorite });
@@ -352,6 +396,7 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
     const activeApi = scope.api;
     const activeUserId = scope.userId;
 
+    const seq = nextOpSeq(playedOpSeq, id);
     const previousData = { ...item.UserData, ...get().userDataOverrides[id] };
     const wasPlayed = get().isPlayed(item);
     get().patchUserData(id, {
@@ -364,7 +409,7 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
       const userDataApi = getUserDataApi(activeApi);
       if (wasPlayed) {
         await userDataApi.markUnplayedItem({ itemId: id, userId: activeUserId });
-        if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+        if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey) || !isLatestOp(playedOpSeq, id, seq)) {
           return;
         }
         notify(`Marked "${item.Name ?? 'item'}" unwatched`, {
@@ -374,13 +419,31 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
             if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
               return;
             }
+            const undoSeq = nextOpSeq(playedOpSeq, id);
             get().patchUserData(id, { ...previousData, Played: true });
-            void userDataApi.markPlayedItem({ itemId: id, userId: activeUserId });
+            void userDataApi
+              .markPlayedItem({ itemId: id, userId: activeUserId })
+              .catch(() => {
+                if (
+                  !isCurrentWatchlistScope(sessionVersion, scope.scopeKey) ||
+                  !isLatestOp(playedOpSeq, id, undoSeq)
+                ) {
+                  return;
+                }
+                get().patchUserData(id, {
+                  Played: false,
+                  PlaybackPositionTicks: 0,
+                  PlayedPercentage: 0
+                });
+                notify('Unable to restore watched status. Check connection and try again.', {
+                  tone: 'error'
+                });
+              });
           }
         });
       } else {
         await userDataApi.markPlayedItem({ itemId: id, userId: activeUserId });
-        if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+        if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey) || !isLatestOp(playedOpSeq, id, seq)) {
           return;
         }
         notify(`Marked "${item.Name ?? 'item'}" watched`, {
@@ -389,7 +452,7 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
         });
       }
     } catch {
-      if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+      if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey) || !isLatestOp(playedOpSeq, id, seq)) {
         return;
       }
       get().patchUserData(id, { ...previousData, Played: wasPlayed });
