@@ -122,6 +122,19 @@ async function fixture(page: Page) {
     }
   };
 }
+test('keeps media type filters clickable while full-page suggestions are open', async ({ page }) => {
+  await fixture(page);
+  await page.goto('/search');
+
+  const input = page.getByRole('combobox', { name: 'Search library' });
+  await input.fill('Moana');
+  await expect(page.getByRole('listbox', { name: 'Search suggestions' })).toBeVisible();
+
+  const episodes = page.getByRole('button', { name: 'Episodes', exact: true });
+  await episodes.click({ timeout: 2_500 });
+  await expect(episodes).toHaveAttribute('aria-pressed', 'true');
+});
+
 test('ranking, unified types, real filters, typo fallback, empty and retry', async ({ page }) => {
   const data = await fixture(page);
   await page.goto('/search?q=Moana');

@@ -1475,6 +1475,8 @@ html[data-reel-reduce-motion="true"] .reel-media-image { scale: 1; }
     padding: 1rem;
   }
 }
+.reel-search-page .reel-search-workspace { position: relative; }
+.reel-search-page .reel-search-field-wrap { position: static; }
 .reel-search-page .reel-search-suggestions {
   z-index: 1;
   max-width: 900px;
