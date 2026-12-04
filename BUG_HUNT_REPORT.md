@@ -39,12 +39,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 6
-- **Claimed IDs** None
-- **Stage** Inspecting focused controls behind mobile navigation
-- **Scope** Playback settings controls at short mobile viewports
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:30:36 +01:00
-- **Next** Measure focused controls against floating navigation and determine where document scroll padding belongs.
+- **Claimed IDs** BH-A3-006
+- **Stage** Verified, preparing isolated Git commit
+- **Scope** Mobile navigation obscures focused controls
+- **Reserved files** packages/obsidian-web/src/app/globals.css, packages/obsidian-web/src/components/layout/floating-nav.tsx, packages/obsidian-web/e2e/settings.spec.ts
+- **Last updated** 2026-12-04 22:32:45 +01:00
+- **Next** Publish the scroll-padding fix and check the responsive search overlay.
 
 ## Executive summary
 
@@ -293,3 +293,13 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Verification** The Chromium regression failed on the missing Playback heading focus before the fix and passed for both Playback and the Account shortcut afterward. Three Settings tests passed and the opt-in live server test skipped. Targeted ESLint and TypeScript passed. Edge confirmed visible heading and trigger focus at 320 × 568 and 568 × 320, and that keyboard focus stayed on the category button at 768 × 1024 and 1440 × 900. Screen-reader output was not tested.
 - **Evidence** Local Agent #3 captures `settings-playback-320.png`, `settings-playback-after-320.png`, `settings-back-568.png`, and `settings-back-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
 - **Status** Verified and pushed as commit a065032fe95af40ca7babb7e7dd9a3a04ece600f on branch codex/reel-agent3-bh-a3-005. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 6 — BH-A3-006
+
+- **Severity and surface** P2, keyboard focus obscured by the floating mobile navigation. Confirmed December 4, 2026 at 22:30 CET.
+- **Reproduction** At 320 × 568, open `/settings?section=playback`, focus the Playback heading, and press Tab. The maximum streaming-quality selector receives focus entirely behind the bottom dock. Further Tab stops can hit the same problem in narrow portrait and short landscape.
+- **Cause and fix** The document scrollport accounted for the fixed header only. Add bottom scroll padding when the floating mobile dock is present, including its bottom safe-area allowance. This restores the focused control's visibility for the path covered by WCAG 2.4.11.
+- **Files** `packages/obsidian-web/src/app/globals.css`, `packages/obsidian-web/src/components/layout/floating-nav.tsx`, and `packages/obsidian-web/e2e/settings.spec.ts`.
+- **Verification** The Chromium regression measured the focused selector's bottom about 70 CSS px below the dock's top before the fix and verified clearance afterward. The combined login and Settings suite passed 13 tests and skipped the opt-in live server test. Targeted ESLint and TypeScript passed. Edge checked 18 Tab stops at each of 14 viewports from 320 × 568 through 3840 × 2160, including 568 × 320 and 667 × 375, with zero sampled controls behind the dock. Real-device safe areas and browser zoom were not verified.
+- **Evidence** Local Agent #3 captures `settings-focus-occlusion-320.png` and `settings-focus-dock-after-320.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-006`.

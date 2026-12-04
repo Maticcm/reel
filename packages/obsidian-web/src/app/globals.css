@@ -73,6 +73,12 @@ html {
   overflow-x: clip;
 }
 
+@media (width < 48rem) {
+  html:has([data-mobile-navigation]) {
+    scroll-padding-block-end: calc(4rem + max(0.75rem, env(safe-area-inset-bottom)));
+  }
+}
+
 body {
   min-height: 100dvh;
   background-color: var(--color-canvas);

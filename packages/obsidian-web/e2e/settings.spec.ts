@@ -29,6 +29,23 @@ test('moves and restores keyboard focus when opening mobile Settings details', a
   }
 });
 
+test('scrolls focused Playback controls above the mobile navigation dock', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await installMediaFixture(page);
+  await page.goto('/settings?section=playback');
+
+  await page.getByRole('heading', { name: 'Playback', exact: true }).focus();
+  await page.keyboard.press('Tab');
+
+  const quality = page.getByRole('combobox', { name: 'Maximum streaming quality' });
+  await expect(quality).toBeFocused();
+  const dock = page.getByRole('navigation', { name: 'Mobile navigation', exact: true });
+  await expect.poll(async () => {
+    const [control, navigation] = await Promise.all([quality.boundingBox(), dock.boundingBox()]);
+    return control && navigation ? navigation.y - (control.y + control.height) : -Infinity;
+  }).toBeGreaterThanOrEqual(0);
+});
+
 test('keeps the newest local setting when an older Jellyfin save finishes', async ({ page }) => {
   await installMediaFixture(page);
   const firstSave = Promise.withResolvers<void>();
