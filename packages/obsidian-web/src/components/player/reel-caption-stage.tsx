@@ -189,15 +189,19 @@ export function ReelCaptionStage({
     const cacheKey = `${activeTrack.codec}:${activeTrack.url}`;
     const cached = parsedCueCache.get(cacheKey);
     if (cached) {
+      let cancelled = false;
       parsedCuesRef.current = cached;
       queueMicrotask(() => {
+        if (cancelled) return;
         const video = videoRef.current;
         if (!video) return;
         const next = findActiveCues(cached, video.currentTime, offsetRef.current);
         lastSignatureRef.current = next.map((c) => `${c.id}|${c.plainText}`).join('\n');
         setCueSnapshot({ trackKey: cacheKey, cues: next });
       });
-      return;
+      return () => {
+        cancelled = true;
+      };
     }
 
     const controller = new AbortController();
@@ -283,11 +287,13 @@ export function ReelCaptionStage({
 
       if (typeof videoWithRvfc.requestVideoFrameCallback === 'function') {
         rVfcHandle = videoWithRvfc.requestVideoFrameCallback(() => {
+          rVfcHandle = null;
           evaluateCues();
           scheduleFrameLoop();
         });
       } else {
         rafHandle = window.requestAnimationFrame(() => {
+          rafHandle = null;
           evaluateCues();
           scheduleFrameLoop();
         });

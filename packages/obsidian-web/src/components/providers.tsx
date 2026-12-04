@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
 import { QueryClientProvider } from '@tanstack/react-query';
@@ -14,10 +14,12 @@ import { RouteReadyBoundary } from '@/components/navigation/route-ready';
 import { ReelAmbientBackdrop } from '@/components/brand/reel-ambient-backdrop';
 import { PwaRegister } from '@/components/brand/pwa-register';
 import { createObsidianQueryClient, obsidianQueryKeys } from '@/lib/jellyfin/queries';
+import { resetOrbitClientForSessionChange } from '@/orbit/client/orbit-client';
 import { obsidianSocket } from '@/lib/jellyfin/socket';
 import { useAuthStore } from '@/store/auth-store';
 import { useMusicPlayerStore } from '@/store/music-player-store';
 import { usePreferencesStore } from '@/store/preferences-store';
+import { usePlaybackStore } from '@/store/playback-store';
 import { useWatchlistStore } from '@/store/watchlist-store';
 import { useUiStore } from '@/store/ui-store';
 import { useNavStateStore } from '@/store/nav-state-store';
@@ -73,6 +75,7 @@ export function Providers({ children }: { children: ReactNode }) {
   const queueOpen = useMusicPlayerStore((s) => s.queueOpen);
   const commandSearchOpen = useUiStore((s) => s.commandSearchOpen);
   const hasQuickInfo = useUiStore((s) => Boolean(s.quickInfoItem));
+  const prevSessionScopeRef = useRef<string | null>(null);
 
   useEffect(() => {
     void initializeAuth();
@@ -91,18 +94,35 @@ export function Providers({ children }: { children: ReactNode }) {
   }, [initializeAuth]);
 
   useEffect(() => {
-    if (activeServerUrl && activeUserId) {
-      void loadPreferences();
-      void loadMyList();
-      hydrateMusic();
-    } else {
+    const nextScope = activeServerUrl && activeUserId ? `${activeServerUrl}::${activeUserId}` : null;
+    const prevScope = prevSessionScopeRef.current;
+
+    if (prevScope && prevScope !== nextScope) {
       resetPreferences();
       resetWatchlist();
       resetMusic();
+      resetOrbitClientForSessionChange();
+      useUiStore.setState({ commandSearchOpen: false, quickInfoItem: null });
+      void usePlaybackStore.getState().stopPlayback(false);
+      queryClient.clear();
+    }
+
+    prevSessionScopeRef.current = nextScope;
+
+    if (nextScope) {
+      void loadPreferences();
+      void loadMyList();
+      hydrateMusic();
+    } else if (!prevScope) {
+      resetPreferences();
+      resetWatchlist();
+      resetMusic();
+      resetOrbitClientForSessionChange();
     }
   }, [
     activeServerUrl,
     activeUserId,
+    queryClient,
     loadPreferences,
     loadMyList,
     resetPreferences,

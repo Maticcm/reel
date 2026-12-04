@@ -180,4 +180,38 @@ describe('Reel Captions config, typography, and video bounds', () => {
     expect(formatTimingOffset(0.5)).toBe('+0.5s');
     expect(formatTimingOffset(0)).toBe('0.0s');
   });
+
+  it('handles >3-digit subsecond fractions, rejects invalid clock bounds, and finds long overlapping cues via prefixMaxEnd (BH-22)', () => {
+    expect(parseTimestampToSeconds('00:01:02.5000')).toBeCloseTo(62.5, 3);
+    expect(parseTimestampToSeconds('00:01:60.000')).toBeNull();
+    expect(parseTimestampToSeconds('01:65:00.000')).toBeNull();
+
+    const cues = [
+      {
+        id: 'banner',
+        startSec: 0,
+        endSec: 300,
+        lines: [[{ text: 'ACT I SIGN' }]],
+        plainText: 'ACT I SIGN',
+        alignTop: true,
+        isSoundCue: false
+      },
+      ...Array.from({ length: 40 }, (_, i) => ({
+        id: `d-${i}`,
+        startSec: 10 + i * 5,
+        endSec: 12 + i * 5,
+        lines: [[{ text: `Line ${i}` }]],
+        plainText: `Line ${i}`,
+        alignTop: false,
+        isSoundCue: false
+      }))
+    ];
+
+    // At 206s: both the long-spanning banner and d-39 (205..207s) are active; at 208s only banner remains
+    expect(findActiveCues(cues, 206).map((c) => c.id)).toEqual(['banner', 'd-39']);
+    expect(findActiveCues(cues, 208).map((c) => c.id)).toEqual(['banner']);
+
+    // Silent gap after all cues returns empty cleanly
+    expect(findActiveCues(cues, 350)).toEqual([]);
+  });
 });

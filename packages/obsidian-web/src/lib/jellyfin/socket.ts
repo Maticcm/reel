@@ -38,7 +38,11 @@ export class ObsidianJellyfinSocket {
       .replace(/^https:/i, 'wss:')
       .replace(/^http:/i, 'ws:');
 
-    if (this.currentUrl === wsUrl && this.socket?.readyState === WebSocket.OPEN) {
+    if (
+      this.currentUrl === wsUrl &&
+      (this.socket?.readyState === WebSocket.OPEN ||
+        this.socket?.readyState === WebSocket.CONNECTING)
+    ) {
       return;
     }
 
@@ -58,11 +62,17 @@ export class ObsidianJellyfinSocket {
       this.socket = ws;
 
       ws.addEventListener('open', () => {
+        if (this.socket !== ws || this.stopped) {
+          return;
+        }
         this.attempts = 0;
         this.send('SessionsStart', '0,1500');
       });
 
       ws.addEventListener('message', (event) => {
+        if (this.socket !== ws || this.stopped) {
+          return;
+        }
         if (typeof event.data !== 'string') {
           return;
         }
@@ -91,6 +101,9 @@ export class ObsidianJellyfinSocket {
       });
 
       ws.addEventListener('close', () => {
+        if (this.socket !== ws) {
+          return;
+        }
         this.clearKeepAlive();
 
         if (!this.stopped && this.currentUrl) {

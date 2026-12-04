@@ -58,7 +58,7 @@ export function decodeHtmlEntities(input: string): string {
  */
 export function parseTimestampToSeconds(raw: string): number | null {
   const cleaned = raw.trim().replace(',', '.');
-  const match = cleaned.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})(?:\.(\d{1,3}))?$/);
+  const match = cleaned.match(/^(?:(\d+):)?(\d{1,2}):(\d{2})(?:\.(\d+))?$/);
   if (!match) return null;
 
   const hours = match[1] ? Number.parseInt(match[1], 10) : 0;
@@ -71,7 +71,9 @@ export function parseTimestampToSeconds(raw: string): number | null {
     !Number.isFinite(hours) ||
     !Number.isFinite(minutes) ||
     !Number.isFinite(seconds) ||
-    !Number.isFinite(millis)
+    !Number.isFinite(millis) ||
+    seconds >= 60 ||
+    (Boolean(match[1]) && minutes >= 60)
   ) {
     return null;
   }
@@ -338,6 +340,23 @@ export function deduplicateActiveCues(
   return deduped;
 }
 
+const prefixMaxEndCache = new WeakMap<readonly ParsedSubtitleCue[], Float64Array>();
+
+function getPrefixMaxEnd(cues: readonly ParsedSubtitleCue[]): Float64Array {
+  const cached = prefixMaxEndCache.get(cues);
+  if (cached && cached.length === cues.length) {
+    return cached;
+  }
+  const maxEnds = new Float64Array(cues.length);
+  let runningMax = -Infinity;
+  for (let i = 0; i < cues.length; i += 1) {
+    runningMax = Math.max(runningMax, cues[i]!.endSec);
+    maxEnds[i] = runningMax;
+  }
+  prefixMaxEndCache.set(cues, maxEnds);
+  return maxEnds;
+}
+
 /**
  * Find active cues at `mediaTimeSec`, accounting for user sync offset (`+offset` = delayed subtitles).
  */
@@ -368,17 +387,15 @@ export function findActiveCues(
 
   if (lastStartIdx === -1) return [];
 
-  // Walk backwards from `lastStartIdx` collecting cues whose endSec > targetSec.
-  // Also cap lookback cleanly so long-duration background cues still match without full scans.
+  const prefixMaxEnd = getPrefixMaxEnd(cues);
   const active: ParsedSubtitleCue[] = [];
   for (let i = lastStartIdx; i >= 0; i -= 1) {
+    if ((prefixMaxEnd[i] ?? -Infinity) <= targetSec) {
+      break;
+    }
     const cue = cues[i]!;
     if (cue.endSec > targetSec) {
       active.unshift(cue);
-    } else if (targetSec - cue.startSec > 30 && active.length > 0) {
-      // Sorted by startSec: older short cues further back cannot span long after a gap,
-      // though continue checking a modest window for multi-minute overlapping cues.
-      if (lastStartIdx - i > 24) break;
     }
   }
 

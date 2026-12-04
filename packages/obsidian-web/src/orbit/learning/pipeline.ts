@@ -17,7 +17,7 @@ import type {
   OrbitExplanation,
   ScoreBreakdown
 } from '../core/types';
-import { openOrbitDb } from '../storage/db';
+import { getOrbitDbGeneration, openOrbitDb } from '../storage/db';
 import { OrbitRepository } from '../storage/repositories';
 import { OrbitMemoryCache } from '../cache/memory-cache';
 import { syncUserJellyfinCatalog } from '../ingestion/jellyfin-sync';
@@ -49,6 +49,7 @@ export class OrbitAccessError extends Error {
 export class OrbitService {
   private readonly latencyRing: number[] = [];
   private readonly backgroundSyncs = new Map<string, Promise<void>>();
+  private readonly foregroundSyncs = new Map<string, Promise<{ policyHash: string; degraded: boolean }>>();
   public readonly seerr: OrbitSeerrService;
 
   constructor(
@@ -102,8 +103,27 @@ export class OrbitService {
       return { policyHash: syncState.policyHash || user.policyHash, degraded: syncState.status === 'degraded' };
     }
 
-    const res = await syncUserJellyfinCatalog(this.repo, user, accessToken, { fetchImpl });
-    return { policyHash: res.policyHash, degraded: res.degraded };
+    const syncKey = `${user.serverKey}::${user.userId}`;
+    if (!forceRefresh) {
+      const pending = this.foregroundSyncs.get(syncKey);
+      if (pending) {
+        return pending;
+      }
+    }
+
+    const job = (async () => {
+      const res = await syncUserJellyfinCatalog(this.repo, user, accessToken, { fetchImpl });
+      return { policyHash: res.policyHash, degraded: res.degraded };
+    })();
+
+    this.foregroundSyncs.set(syncKey, job);
+    try {
+      return await job;
+    } finally {
+      if (this.foregroundSyncs.get(syncKey) === job) {
+        this.foregroundSyncs.delete(syncKey);
+      }
+    }
   }
 
   private filterCachedHomeResponse(
@@ -204,14 +224,18 @@ export class OrbitService {
       return;
     }
 
-    const job = (async () => {
+    let job: Promise<void> | null = null;
+    job = (async () => {
+      await Promise.resolve();
       try {
         await syncUserJellyfinCatalog(this.repo, user, accessToken, { fetchImpl });
         this.memoryCache.invalidateUser(user.serverKey, user.userId);
       } catch {
         // Non-fatal background refresh failure preserves last known snapshot cleanly.
       } finally {
-        this.backgroundSyncs.delete(syncKey);
+        if (this.backgroundSyncs.get(syncKey) === job) {
+          this.backgroundSyncs.delete(syncKey);
+        }
       }
     })();
 
@@ -928,15 +952,18 @@ export class OrbitService {
   }
 }
 
-const serviceInstances = new Map<string, OrbitService>();
+const serviceInstances = new Map<string, { service: OrbitService; generation: number }>();
 
 export function getOrbitService(explicitDbPath?: string): OrbitService {
   const key = explicitDbPath ?? process.env.ORBIT_DB_PATH ?? '__default__';
+  const currentGeneration = getOrbitDbGeneration();
   const existing = serviceInstances.get(key);
-  if (existing) return existing;
+  if (existing && existing.generation === currentGeneration) {
+    return existing.service;
+  }
 
   const db = openOrbitDb(explicitDbPath);
   const service = new OrbitService(new OrbitRepository(db), new OrbitMemoryCache(), DEFAULT_RANKING_CONFIG, explicitDbPath);
-  serviceInstances.set(key, service);
+  serviceInstances.set(key, { service, generation: currentGeneration });
   return service;
 }

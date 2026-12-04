@@ -5,6 +5,11 @@ import { getOrbitDbPath } from '../core/config';
 import { runMigrations } from './migrations';
 
 const openHandles = new Map<string, DatabaseSync>();
+let dbGeneration = 0;
+
+export function getOrbitDbGeneration(): number {
+  return dbGeneration;
+}
 
 function configurePragmas(db: DatabaseSync, isMemory: boolean): void {
   if (!isMemory) {
@@ -40,6 +45,9 @@ export function openOrbitDb(explicitPath?: string): DatabaseSync {
 
 export function closeOrbitDb(explicitPath?: string): void {
   if (!explicitPath) {
+    if (openHandles.size > 0) {
+      dbGeneration += 1;
+    }
     for (const [k, db] of openHandles.entries()) {
       try {
         db.close();
@@ -54,6 +62,7 @@ export function closeOrbitDb(explicitPath?: string): void {
   const key = path.resolve(explicitPath);
   const existing = openHandles.get(key);
   if (existing) {
+    dbGeneration += 1;
     try {
       existing.close();
     } catch {

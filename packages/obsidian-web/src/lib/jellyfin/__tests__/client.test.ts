@@ -1,6 +1,11 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ImageType, type BaseItemDto, type UserDto } from '@jellyfin/sdk/lib/generated-client';
-import { clearJellyfinApiCache, createJellyfinApi } from '../client';
+import {
+  clearJellyfinApiCache,
+  createJellyfinApi,
+  getObsidianDeviceId,
+  normalizeServerUrl
+} from '../client';
 import { getItemImageUrl, getUserAvatarUrl } from '../images';
 
 describe('Obsidian Jellyfin client & image URLs', () => {
@@ -46,5 +51,30 @@ describe('Obsidian Jellyfin client & image URLs', () => {
     expect(avatar).toBe(
       'https://media.example.com/Users/user-7/Images/Primary?maxWidth=384&quality=92&tag=avatar-tag'
     );
+  });
+
+  it('rejects non-http schemes/credentials, strips query/hash, and survives localStorage failures (BH-28)', () => {
+    expect(() => normalizeServerUrl('ftp://files.example.com')).toThrow(/http:\/\/ or https:\/\//);
+    expect(() => normalizeServerUrl('javascript:alert(1)')).toThrow(/http:\/\/ or https:\/\//);
+    expect(() => normalizeServerUrl('https://user:pass@media.example.com')).toThrow(
+      /must not include embedded credentials/
+    );
+    expect(normalizeServerUrl('https://media.example.com:8096/jellyfin/?foo=1#frag')).toBe(
+      'https://media.example.com:8096/jellyfin'
+    );
+
+    const getSpy = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => {
+      throw new DOMException('Blocked', 'SecurityError');
+    });
+    const setSpy = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => {
+      throw new DOMException('Quota exceeded', 'QuotaExceededError');
+    });
+
+    const id = getObsidianDeviceId();
+    expect(id.length).toBeGreaterThan(8);
+    expect(getObsidianDeviceId()).toBe(id);
+
+    getSpy.mockRestore();
+    setSpy.mockRestore();
   });
 });

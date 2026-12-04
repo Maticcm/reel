@@ -37,6 +37,20 @@ const ITEM_FIELDS = [
   'MediaSources'
 ].join(',');
 
+function parseRetryAfterMs(raw: string | null): number {
+  const trimmed = raw?.trim();
+  if (!trimmed) return 1000;
+  if (/^\d+$/.test(trimmed)) {
+    const sec = Number.parseInt(trimmed, 10);
+    return Math.min(5000, Math.max(250, sec * 1000));
+  }
+  const dateMs = Date.parse(trimmed);
+  if (Number.isFinite(dateMs)) {
+    return Math.min(5000, Math.max(250, dateMs - Date.now()));
+  }
+  return 1000;
+}
+
 async function fetchJsonWithRetry<T>(
   url: string,
   accessToken: string,
@@ -60,14 +74,12 @@ async function fetchJsonWithRetry<T>(
         },
         signal: controller.signal
       });
-      clearTimeout(timer);
 
       if (res.status === 401 || res.status === 403) {
         throw new OrbitAuthError('Session expired while syncing catalog.', res.status);
       }
       if (res.status === 429 && attempt < retries) {
-        const retryAfterSec = Number.parseInt(res.headers.get('retry-after') ?? '1', 10);
-        await new Promise((r) => setTimeout(r, Math.min(5000, Math.max(250, retryAfterSec * 1000))));
+        await new Promise((r) => setTimeout(r, parseRetryAfterMs(res.headers.get('retry-after'))));
         attempt += 1;
         continue;
       }
@@ -76,7 +88,6 @@ async function fetchJsonWithRetry<T>(
       }
       return (await res.json()) as T;
     } catch (err) {
-      clearTimeout(timer);
       if (err instanceof OrbitAuthError) {
         throw err;
       }
@@ -86,6 +97,9 @@ async function fetchJsonWithRetry<T>(
         attempt += 1;
         continue;
       }
+      break;
+    } finally {
+      clearTimeout(timer);
     }
   }
   throw lastError instanceof Error ? lastError : new Error('Failed to sync Jellyfin items');

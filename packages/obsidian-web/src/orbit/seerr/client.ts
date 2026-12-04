@@ -235,8 +235,6 @@ export class SeerrClient {
           body: options?.body !== undefined ? JSON.stringify(options.body) : undefined,
           signal: controller.signal
         });
-        clearTimeout(timer);
-
         if (!res.ok) {
           const errJson = (await res.json().catch(() => null)) as { message?: string; error?: string } | null;
           const msg = errJson?.message || errJson?.error || `Seerr returned HTTP ${res.status}`;
@@ -249,7 +247,6 @@ export class SeerrClient {
 
         return (await res.json()) as T;
       } catch (err) {
-        clearTimeout(timer);
         if (err instanceof SeerrHttpError && err.statusCode < 500) {
           throw err;
         }
@@ -258,6 +255,8 @@ export class SeerrClient {
           await new Promise((r) => setTimeout(r, 200));
           continue;
         }
+      } finally {
+        clearTimeout(timer);
       }
     }
 

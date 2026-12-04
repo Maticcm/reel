@@ -167,10 +167,10 @@ export function ingestUserEvents(
     });
   }
 
-  const { inserted, deduplicated } = repo.insertEvents(toInsert);
+  const { inserted, deduplicated, insertedEvents } = repo.insertEvents(toInsert);
   let cacheInvalidated = false;
 
-  for (const ev of toInsert) {
+  for (const ev of insertedEvents) {
     if (ev.eventType === 'impression' && ev.recommendationId) {
       repo.upsertImpressionOutcome({
         serverKey: user.serverKey,

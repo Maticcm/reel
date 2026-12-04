@@ -9,6 +9,7 @@ import { OrbitService } from '../learning/pipeline';
 import { OrbitMemoryCache } from '../cache/memory-cache';
 import {
   clearAuthVerificationCache,
+  extractAuthCredentials,
   verifyJellyfinRequestAuth
 } from '../ingestion/jellyfin-auth';
 import { parseAndValidateEvents } from '../ingestion/events';
@@ -241,5 +242,55 @@ describe('ORBIT SQLite storage, authentication, privacy, multi-user isolation & 
     expect(repo.getUserFeedback(bobUser.serverKey, bobUser.userId)).toHaveLength(0);
     service.deleteUserHistory(bobUser);
     expect(repo.getUserEvents(bobUser.serverKey, bobUser.userId)).toHaveLength(0);
+  });
+
+  it('blocks extended cloud metadata SSRF vectors and header-injectable tokens while allowing LAN/local hosts (BH-12)', () => {
+    const blockedUrls = [
+      'http://169.254.169.254',
+      'http://169.254.169.254.',
+      'http://169.254.170.2',
+      'http://100.100.100.200',
+      'http://[::ffff:169.254.169.254]',
+      'http://[::ffff:a9fe:a9fe]',
+      'http://[fd00:ec2::254]',
+      'http://[fe80::1]',
+      'http://metadata.google.internal.',
+      'http://metadata.goog',
+      'http://0.0.0.0:8096'
+    ];
+    for (const url of blockedUrls) {
+      expect(normalizeServerUrl(url), `expected ${url} to be blocked`).toBeNull();
+    }
+
+    expect(normalizeServerUrl('http://127.0.0.1:8096/')).toBe('http://127.0.0.1:8096');
+    expect(normalizeServerUrl('https://192.168.1.50:8920')).toBe('https://192.168.1.50:8920');
+
+    const badTokenReq = new Request('http://localhost/api/recommendations', {
+      headers: {
+        'X-Obsidian-Server': 'https://192.168.1.50:8920',
+        'X-Obsidian-Token': 'abc"123'
+      }
+    });
+    expect(() => extractAuthCredentials(badTokenReq)).toThrow();
+
+    const spaceTokenReq = new Request('http://localhost/api/recommendations', {
+      headers: {
+        'X-Obsidian-Server': 'https://192.168.1.50:8920',
+        'X-Obsidian-Token': 'abc 123'
+      }
+    });
+    expect(() => extractAuthCredentials(spaceTokenReq)).toThrow();
+
+    const syntheticNewlineReq = {
+      headers: {
+        get: (name: string) =>
+          name.toLowerCase() === 'x-obsidian-server'
+            ? 'https://192.168.1.50:8920'
+            : name.toLowerCase() === 'x-obsidian-token'
+              ? 'abc\ndef'
+              : null
+      }
+    } as unknown as Request;
+    expect(() => extractAuthCredentials(syntheticNewlineReq)).toThrow();
   });
 });

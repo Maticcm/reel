@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { getOrbitDbPath } from '../core/config';
 import type { VerifiedJellyfinUser } from '../core/types';
-import { openOrbitDb } from '../storage/db';
+import { OrbitAuthError } from '../ingestion/jellyfin-auth';
+import { getOrbitDbGeneration, openOrbitDb } from '../storage/db';
 import { OrbitMusicRepository } from './repository';
 import { assembleMusicShelves, buildMusicTasteProfile } from './ranker';
 import { syncUserMusicCatalog } from './sync';
@@ -9,7 +11,37 @@ import type { OrbitMusicEventType, OrbitMusicFeedbackType, OrbitMusicHomeRespons
 const MUSIC_SYNC_TTL_MS = 10 * 60_000;
 
 export class OrbitMusicService {
+  private readonly inFlightSyncs = new Map<string, Promise<void>>();
+
   constructor(public readonly repo: OrbitMusicRepository) {}
+
+  private async ensureMusicSynced(
+    user: VerifiedJellyfinUser,
+    accessToken: string,
+    options?: { forceRefresh?: boolean; fetchImpl?: typeof fetch }
+  ): Promise<void> {
+    const syncKey = `${user.serverKey}::${user.userId}`;
+    if (!options?.forceRefresh) {
+      const pending = this.inFlightSyncs.get(syncKey);
+      if (pending) {
+        await pending;
+        return;
+      }
+    }
+
+    let job: Promise<void> | null = null;
+    job = (async () => {
+      await syncUserMusicCatalog(this.repo, user, accessToken, { fetchImpl: options?.fetchImpl });
+    })();
+    this.inFlightSyncs.set(syncKey, job);
+    try {
+      await job;
+    } finally {
+      if (this.inFlightSyncs.get(syncKey) === job) {
+        this.inFlightSyncs.delete(syncKey);
+      }
+    }
+  }
 
   async getMusicRecommendations(
     user: VerifiedJellyfinUser,
@@ -26,8 +58,11 @@ export class OrbitMusicService {
 
     if (stale) {
       try {
-        await syncUserMusicCatalog(this.repo, user, accessToken, { fetchImpl: options?.fetchImpl });
-      } catch {
+        await this.ensureMusicSynced(user, accessToken, options);
+      } catch (err) {
+        if (err instanceof OrbitAuthError) {
+          throw err;
+        }
         // Degrade gracefully to cached catalog snapshot if sync fails temporarily.
       }
     }
@@ -76,7 +111,7 @@ export class OrbitMusicService {
     this.repo.insertMusicEvent({
       serverKey: user.serverKey,
       userId: user.userId,
-      eventId: input.eventId || `${input.eventType}:${input.itemId}:${Date.now()}`,
+      eventId: input.eventId || randomUUID(),
       eventType: input.eventType,
       itemId: input.itemId,
       timestamp: input.timestamp ?? Date.now(),
@@ -93,15 +128,18 @@ export class OrbitMusicService {
   }
 }
 
-const musicServiceInstances = new Map<string, OrbitMusicService>();
+const musicServiceInstances = new Map<string, { service: OrbitMusicService; generation: number }>();
 
 export function getOrbitMusicService(explicitDbPath?: string): OrbitMusicService {
   const resolved = explicitDbPath ?? getOrbitDbPath();
+  const generation = getOrbitDbGeneration();
   const existing = musicServiceInstances.get(resolved);
-  if (existing) return existing;
+  if (existing && existing.generation === generation) {
+    return existing.service;
+  }
 
   const db = openOrbitDb(explicitDbPath);
   const service = new OrbitMusicService(new OrbitMusicRepository(db));
-  musicServiceInstances.set(resolved, service);
+  musicServiceInstances.set(resolved, { service, generation });
   return service;
 }

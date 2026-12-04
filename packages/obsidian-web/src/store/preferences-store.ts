@@ -387,6 +387,7 @@ export const usePreferencesStore = create<PreferencesStoreState>((set, get) => (
     const scopeChanged = get().activeScopeKey !== scopeKey;
     const sessionVersion = ++preferenceSessionVersion;
     if (scopeChanged) {
+      saveQueue = Promise.resolve();
       cachedServerDto = null;
       revisions.clear();
       notifiedLocalOnlyScope = null;
@@ -401,7 +402,8 @@ export const usePreferencesStore = create<PreferencesStoreState>((set, get) => (
       activeScopeKey: scopeKey,
       loadedFromServer: false,
       syncStatus: api ? 'loading' : 'local_only',
-      lastError: null
+      lastError: null,
+      ...(scopeChanged ? { pendingCount: 0, lastSavedAt: null } : {})
     });
 
     if (!api) {

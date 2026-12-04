@@ -67,33 +67,47 @@ export function rerankWithMmr(
     let bestIdx = -1;
     let bestMmr = Number.NEGATIVE_INFINITY;
 
-    for (let i = 0; i < remaining.length; i += 1) {
-      const cand = remaining[i]!;
-      const colId = cand.candidate.feature.collectionId;
-      if (colId && (collectionCounts.get(colId) ?? 0) >= maxPerCollection) {
-        continue;
-      }
+    const findBest = (enforceGenreCap: boolean) => {
+      for (let i = 0; i < remaining.length; i += 1) {
+        const cand = remaining[i]!;
+        const colId = cand.candidate.feature.collectionId;
+        if (colId && (collectionCounts.get(colId) ?? 0) >= maxPerCollection) {
+          continue;
+        }
 
-      const primaryGenre = cand.candidate.feature.genres[0]?.toLowerCase() ?? '';
-      if (primaryGenre && (primaryGenreCounts.get(primaryGenre) ?? 0) >= maxPerPrimaryGenre && remaining.length > limit - selected.length) {
-        continue;
-      }
+        const primaryGenre = cand.candidate.feature.genres[0]?.toLowerCase() ?? '';
+        if (
+          enforceGenreCap
+          && primaryGenre
+          && (primaryGenreCounts.get(primaryGenre) ?? 0) >= maxPerPrimaryGenre
+          && remaining.length > limit - selected.length
+        ) {
+          continue;
+        }
 
-      let maxSim = 0;
-      for (const picked of selected) {
-        const sim = itemPairSimilarity(cand, picked, options.featureVectors, options.embeddings);
-        if (sim > maxSim) maxSim = sim;
-      }
+        let maxSim = 0;
+        for (const picked of selected) {
+          const sim = itemPairSimilarity(cand, picked, options.featureVectors, options.embeddings);
+          if (sim > maxSim) maxSim = sim;
+        }
 
-      const mmrScore = lambda * cand.breakdown.rawScore - (1 - lambda) * maxSim;
-      if (mmrScore > bestMmr) {
-        bestMmr = mmrScore;
-        bestIdx = i;
+        const mmrScore = lambda * cand.breakdown.rawScore - (1 - lambda) * maxSim;
+        if (mmrScore > bestMmr) {
+          bestMmr = mmrScore;
+          bestIdx = i;
+        }
       }
+    };
+
+    findBest(true);
+
+    // Relax only dominant-genre cap if needed, while preserving maxPerCollection when items exist
+    if (bestIdx === -1) {
+      findBest(false);
     }
 
-    // Relax genre cap if needed to fill remaining slots cleanly
     if (bestIdx === -1) {
+      if (selected.length > 0) break;
       bestIdx = 0;
       bestMmr = remaining[0]!.breakdown.rawScore;
     }
@@ -101,8 +115,13 @@ export function rerankWithMmr(
     const [chosen] = remaining.splice(bestIdx, 1);
     if (!chosen) break;
 
-    chosen.breakdown.mmrScore = Math.round(bestMmr * 10000) / 10000;
-    selected.push(chosen);
+    selected.push({
+      ...chosen,
+      breakdown: {
+        ...chosen.breakdown,
+        mmrScore: Math.round(bestMmr * 10000) / 10000
+      }
+    });
 
     const colId = chosen.candidate.feature.collectionId;
     if (colId) {

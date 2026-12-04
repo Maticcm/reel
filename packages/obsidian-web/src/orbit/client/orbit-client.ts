@@ -122,6 +122,17 @@ export function getRecentAttribution(itemId: string): StoredAttribution | null {
   }
 }
 
+function getActiveAuthScope(): string | null {
+  const auth = useAuthStore.getState();
+  const server = auth.getActiveServer();
+  const session = auth.getActiveSession();
+  const userId = session?.user?.Id;
+  if (!server?.url || !session?.accessToken || !userId) {
+    return null;
+  }
+  return `${server.url.trim().replace(/\/+$/, '')}::${userId}`;
+}
+
 function getAuthHeaders(): Record<string, string> | null {
   const auth = useAuthStore.getState();
   const server = auth.getActiveServer();
@@ -388,10 +399,30 @@ export async function submitOrbitMusicFeedback(
 }
 
 // Debounced Event Batcher
+const MAX_SENT_IMPRESSIONS = 2000;
 const pendingEvents: OrbitEventInput[] = [];
+let pendingScope: string | null = null;
 let flushTimer: number | null = null;
 const sentImpressions = new Set<string>();
 let lifecycleHookInstalled = false;
+
+export function resetOrbitClientForSessionChange(): void {
+  if (flushTimer !== null && typeof window !== 'undefined') {
+    window.clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  pendingEvents.length = 0;
+  pendingScope = null;
+  sentImpressions.clear();
+  if (typeof window !== 'undefined') {
+    try {
+      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+      window.sessionStorage.removeItem(ATTRIBUTION_STORAGE_KEY);
+    } catch {
+      // Ignore storage errors cleanly.
+    }
+  }
+}
 
 export function flushOrbitEvents(useKeepalive = false): void {
   if (typeof window === 'undefined' || pendingEvents.length === 0) return;
@@ -401,16 +432,42 @@ export function flushOrbitEvents(useKeepalive = false): void {
   }
 
   const headers = getAuthHeaders();
-  if (!headers) {
+  const activeScope = getActiveAuthScope();
+  if (!headers || !activeScope || pendingScope !== activeScope) {
     pendingEvents.length = 0;
+    pendingScope = null;
+    return;
+  }
+
+  if (useKeepalive) {
+    while (pendingEvents.length > 0) {
+      const batch = pendingEvents.splice(0, 40);
+      void orbitFetch('/api/recommendations/events', {
+        method: 'POST',
+        body: { events: batch },
+        keepalive: true
+      }).catch(() => {
+        // Telemetry is strictly non-blocking and must never disrupt UI.
+      });
+    }
+    pendingScope = null;
     return;
   }
 
   const batch = pendingEvents.splice(0, 40);
+  if (pendingEvents.length === 0) {
+    pendingScope = null;
+  } else {
+    flushTimer = window.setTimeout(() => {
+      flushTimer = null;
+      flushOrbitEvents(false);
+    }, 50);
+  }
+
   void orbitFetch('/api/recommendations/events', {
     method: 'POST',
     body: { events: batch },
-    keepalive: useKeepalive
+    keepalive: false
   }).catch(() => {
     // Telemetry is strictly non-blocking and must never disrupt UI.
   });
@@ -432,8 +489,18 @@ export function trackOrbitEvent(input: {
   immediate?: boolean;
 }): void {
   if (typeof window === 'undefined') return;
-  if (!getAuthHeaders()) return;
+  const activeScope = getActiveAuthScope();
+  if (!getAuthHeaders() || !activeScope) return;
   ensureLifecycleFlushHook();
+
+  if (pendingScope && pendingScope !== activeScope) {
+    if (flushTimer !== null) {
+      window.clearTimeout(flushTimer);
+      flushTimer = null;
+    }
+    pendingEvents.length = 0;
+  }
+  pendingScope = activeScope;
 
   const sessionId = getOrbitSessionId();
   const recentAttr =
@@ -506,6 +573,10 @@ export function useOrbitImpression(params: {
             timer = null;
             if (sentImpressions.has(dedupKey)) return;
             sentImpressions.add(dedupKey);
+            if (sentImpressions.size > MAX_SENT_IMPRESSIONS) {
+              const oldest = sentImpressions.values().next().value;
+              if (oldest !== undefined) sentImpressions.delete(oldest);
+            }
             trackOrbitEvent({
               eventType: 'impression',
               itemId: params.itemId!,

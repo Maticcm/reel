@@ -327,4 +327,59 @@ describe('Obsidian Cinema Player', () => {
     expect(screen.getByRole('button', { name: /Reel Signature/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Classic Cinema/i })).toBeInTheDocument();
   });
+
+  it('skips failing HTTP ASS subtitle responses and aborts in-flight ASS fetches on track switch (BH-32)', async () => {
+    const signals: AbortSignal[] = [];
+    const textSpy = vi.fn().mockResolvedValue('should-not-parse');
+    const fetchSpy = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation((_input, init) => {
+        if (init?.signal) signals.push(init.signal);
+        if (signals.length === 1) {
+          return Promise.resolve({
+            ok: false,
+            status: 404,
+            text: textSpy
+          } as unknown as Response);
+        }
+        return new Promise(() => {}) as Promise<Response>;
+      });
+
+    usePlaybackStore.setState({
+      externalSubtitles: [
+        {
+          index: 2,
+          codec: 'ass',
+          label: 'ASS Missing',
+          language: 'eng',
+          url: '/subtitles/missing.ass',
+          isDefault: true
+        },
+        {
+          index: 3,
+          codec: 'ass',
+          label: 'ASS Hanging',
+          language: 'jpn',
+          url: '/subtitles/hanging.ass',
+          isDefault: false
+        }
+      ],
+      activeSubtitleIndex: 2
+    });
+
+    const { unmount } = render(<VideoPlayer itemId="movie-1" />);
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(1));
+    expect(textSpy).not.toHaveBeenCalled();
+
+    await act(async () => {
+      usePlaybackStore.setState({ activeSubtitleIndex: 3 });
+    });
+    await vi.waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
+    expect(signals[0]?.aborted).toBe(true);
+    expect(signals[1]?.aborted).toBe(false);
+
+    unmount();
+    expect(signals[1]?.aborted).toBe(true);
+    fetchSpy.mockRestore();
+  });
 });

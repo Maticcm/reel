@@ -33,15 +33,23 @@ export function getObsidianDeviceId(): string {
   }
 
   if (typeof window !== 'undefined') {
-    const existing = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY);
+    try {
+      const existing = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY);
 
-    if (existing) {
-      cachedDeviceId = existing;
-      return existing;
+      if (existing) {
+        cachedDeviceId = existing;
+        return existing;
+      }
+    } catch {
+      // Storage may be inaccessible (e.g., restricted private browsing).
     }
 
     const created = uuidv4();
-    window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, created);
+    try {
+      window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, created);
+    } catch {
+      // Ignore storage quota or security restrictions cleanly.
+    }
     cachedDeviceId = created;
     return created;
   }
@@ -110,6 +118,10 @@ export function normalizeServerUrl(rawUrl: string): string {
     throw new Error('Enter your Jellyfin server URL.');
   }
 
+  if (/^(javascript|data|file|vbscript|ftp):/i.test(trimmed) || (/^[a-zA-Z][a-zA-Z\d+\-.]*:\/\//.test(trimmed) && !/^https?:\/\//i.test(trimmed))) {
+    throw new Error('Server URL must start with http:// or https://.');
+  }
+
   const withScheme = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
   const parsed = new URL(withScheme);
 
@@ -117,6 +129,12 @@ export function normalizeServerUrl(rawUrl: string): string {
     throw new Error('Server URL must start with http:// or https://.');
   }
 
+  if (parsed.username || parsed.password) {
+    throw new Error('Server URL must not include embedded credentials.');
+  }
+
+  parsed.search = '';
+  parsed.hash = '';
   return parsed.toString().replace(/\/+$/, '');
 }
 

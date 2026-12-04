@@ -494,19 +494,49 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
     set((curr) => {
       if (index < 0 || index >= curr.queue.length) return curr;
       const nextQueue = curr.queue.filter((_, i) => i !== index);
+      const removedActive = index === curr.currentIndex;
       let nextIdx = curr.currentIndex;
       if (nextQueue.length === 0) {
         nextIdx = -1;
       } else if (index < curr.currentIndex) {
         nextIdx = curr.currentIndex - 1;
-      } else if (index === curr.currentIndex) {
+      } else if (removedActive) {
         nextIdx = Math.min(index, nextQueue.length - 1);
       }
+
+      if (nextQueue.length === 0) {
+        const next: MusicPlayerState = {
+          ...curr,
+          queue: [],
+          currentIndex: -1,
+          playing: false,
+          buffering: false,
+          error: null,
+          currentTimeSec: 0,
+          durationSec: 0,
+          pendingSeekSec: null,
+          nowPlayingOpen: false
+        };
+        persistMusicState(next);
+        return next;
+      }
+
+      const nextActive = nextIdx >= 0 ? nextQueue[nextIdx] : undefined;
       const next: MusicPlayerState = {
         ...curr,
         queue: nextQueue,
         currentIndex: nextIdx,
-        playing: nextQueue.length === 0 ? false : curr.playing
+        ...(removedActive
+          ? {
+              buffering: curr.playing,
+              error: null,
+              currentTimeSec: 0,
+              durationSec:
+                typeof nextActive?.RunTimeTicks === 'number' ? nextActive.RunTimeTicks / 10_000_000 : 0,
+              pendingSeekSec: null,
+              playNonce: curr.playNonce + 1
+            }
+          : {})
       };
       persistMusicState(next);
       return next;

@@ -33,6 +33,34 @@ const COMPOSE_FILE = path.join(
   'docker-compose.obsidian.yml'
 );
 
+function resolveComposeArgs() {
+  const customList = process.env.REEL_COMPOSE_FILES
+    ?.split(',')
+    .map((entry) => entry.trim())
+    .filter(Boolean);
+
+  const files =
+    customList && customList.length > 0
+      ? customList.map((entry) => path.resolve(REPO_DIR, entry))
+      : [
+          COMPOSE_FILE,
+          ...['docker-compose.override.yml', 'docker-compose.prod.yml']
+            .map((name) => path.join(REPO_DIR, name))
+            .filter((candidate) => fs.existsSync(candidate))
+        ];
+
+  const args = ['compose'];
+  const envFile = path.join(REPO_DIR, '.env');
+  if (fs.existsSync(envFile)) {
+    args.push('--env-file', envFile);
+  }
+  for (const file of files) {
+    args.push('-f', file);
+  }
+  args.push('up', '-d', '--build');
+  return args;
+}
+
 if (!TOKEN || TOKEN.length < 16) {
   console.error(
     'Refusing to start update-webhook.mjs: set REEL_UPDATE_WEBHOOK_TOKEN to a strong secret (>= 16 chars).'
@@ -73,19 +101,15 @@ async function runUpdate() {
     const nextSha = shaOut.trim();
 
     console.log(`[reel-updater] Rebuilding & restarting Docker stack for ${nextSha.slice(0, 7)}…`);
-    await execFileAsync(
-      'docker',
-      ['compose', '-f', COMPOSE_FILE, 'up', '-d', '--build'],
-      {
-        cwd: REPO_DIR,
-        env: {
-          ...process.env,
-          REEL_BUILD_SHA: nextSha,
-          REEL_BUILD_TIME: new Date().toISOString()
-        },
-        timeout: 15 * 60_000
-      }
-    );
+    await execFileAsync('docker', resolveComposeArgs(), {
+      cwd: REPO_DIR,
+      env: {
+        ...process.env,
+        REEL_BUILD_SHA: nextSha,
+        REEL_BUILD_TIME: new Date().toISOString()
+      },
+      timeout: 15 * 60_000
+    });
     console.log(`[reel-updater] Stack updated cleanly to ${nextSha.slice(0, 7)}.`);
   } catch (err) {
     console.error('[reel-updater] Update failed:', err instanceof Error ? err.message : err);

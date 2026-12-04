@@ -380,17 +380,19 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
       const nextServers = get().servers.filter((s) => s.url !== url);
       const nextSessions = { ...get().sessions };
       delete nextSessions[url];
-      const nextActive =
-        get().activeServerUrl === url ? (nextServers[0]?.url ?? null) : get().activeServerUrl;
+      const removingActive = get().activeServerUrl === url;
+      const nextActive = removingActive ? (nextServers[0]?.url ?? null) : get().activeServerUrl;
 
-      if (get().activeServerUrl === url) {
+      if (removingActive) {
         obsidianSocket.disconnect();
       }
+      clearJellyfinApiCache();
 
       set({
         servers: nextServers,
         sessions: nextSessions,
-        activeServerUrl: nextActive
+        activeServerUrl: nextActive,
+        ...(removingActive ? { quickConnect: null } : {})
       });
 
       writePersistedAuth({
@@ -408,6 +410,9 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
         return false;
       }
 
+      const isSameActiveServer = () =>
+        get().activeServerUrl === server.url && get().servers.some((s) => s.url === server.url);
+
       set({ authenticating: true, error: null });
 
       try {
@@ -418,6 +423,11 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
             Pw: password
           }
         });
+
+        if (!isSameActiveServer()) {
+          set({ authenticating: false });
+          return false;
+        }
 
         const token = res.data.AccessToken;
         const user = res.data.User;
@@ -447,6 +457,11 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
         obsidianSocket.connect(server.url, token, getObsidianDeviceId());
         return true;
       } catch (err) {
+        if (!isSameActiveServer()) {
+          set({ authenticating: false });
+          return false;
+        }
+
         const message =
           err instanceof Error && err.message.includes('401')
             ? 'Invalid username or password. Check your credentials and try again.'
@@ -586,6 +601,18 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
       clearJellyfinApiCache();
       useNavStateStore.getState().resetNavigationState();
 
+      if (server) {
+        const nextSessions = { ...get().sessions };
+        delete nextSessions[server.url];
+
+        set({ sessions: nextSessions, quickConnect: null, error: null });
+        writePersistedAuth({
+          servers: get().servers,
+          activeServerUrl: server.url,
+          sessions: nextSessions
+        });
+      }
+
       if (api) {
         try {
           await api.logout();
@@ -593,20 +620,6 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
           // Proceed cleanly even if server is offline during logout.
         }
       }
-
-      if (!server) {
-        return;
-      }
-
-      const nextSessions = { ...get().sessions };
-      delete nextSessions[server.url];
-
-      set({ sessions: nextSessions, error: null });
-      writePersistedAuth({
-        servers: get().servers,
-        activeServerUrl: server.url,
-        sessions: nextSessions
-      });
     },
 
     clearError: () => set({ error: null })

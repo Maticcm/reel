@@ -125,7 +125,7 @@ export async function syncUserMusicCatalog(
     try {
       const res = await fetchImpl(
         `${user.serverUrl}/Users/${encodeURIComponent(user.userId)}/Items?${params.toString()}`,
-        { headers: authHeaders, signal: controller.signal }
+        { headers: authHeaders, redirect: 'error', signal: controller.signal }
       );
       if (res.status === 401 || res.status === 403) {
         throw new OrbitAuthError('Session expired syncing music library.', res.status);

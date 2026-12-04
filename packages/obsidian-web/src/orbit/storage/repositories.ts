@@ -371,8 +371,12 @@ export class OrbitRepository {
     return records.length;
   }
 
-  insertEvents(events: OrbitEvent[]): { inserted: number; deduplicated: number } {
-    if (events.length === 0) return { inserted: 0, deduplicated: 0 };
+  insertEvents(events: OrbitEvent[]): {
+    inserted: number;
+    deduplicated: number;
+    insertedEvents: OrbitEvent[];
+  } {
+    if (events.length === 0) return { inserted: 0, deduplicated: 0, insertedEvents: [] };
     const stmt = this.db.prepare(`
       INSERT OR IGNORE INTO orbit_user_events (
         server_key, user_id, event_id, session_id, event_type, item_id,
@@ -380,7 +384,7 @@ export class OrbitRepository {
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
 
-    let inserted = 0;
+    const insertedEvents: OrbitEvent[] = [];
     this.runInTransaction(() => {
       for (const ev of events) {
         const res = stmt.run(
@@ -396,10 +400,16 @@ export class OrbitRepository {
           typeof ev.position === 'number' ? ev.position : null,
           JSON.stringify(ev.metadata ?? {})
         );
-        inserted += Number(res.changes ?? 0);
+        if (Number(res.changes ?? 0) > 0) {
+          insertedEvents.push(ev);
+        }
       }
     });
-    return { inserted, deduplicated: events.length - inserted };
+    return {
+      inserted: insertedEvents.length,
+      deduplicated: events.length - insertedEvents.length,
+      insertedEvents
+    };
   }
 
   getUserEvents(

@@ -54,6 +54,19 @@ function toPublicAdminConfig(cfg: SeerrConfigRecord, dbDirHint?: string): SeerrA
   };
 }
 
+function sanitizeHttpTrailerUrl(rawUrl?: string | null): string | null {
+  if (!rawUrl) return null;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+      return parsed.toString();
+    }
+  } catch {
+    // Reject malformed trailer URLs cleanly.
+  }
+  return null;
+}
+
 function resolveJellyfinIdForExternal(
   repo: OrbitRepository,
   serverKey: string,
@@ -245,10 +258,17 @@ export class OrbitSeerrService {
     }
 
     const cfg = this.repo.getSeerrConfig(user.serverKey);
-    const url = override?.baseUrl?.trim() || cfg.baseUrl;
+    const trimmedOverrideUrl = override?.baseUrl?.trim();
+    const overrideNormalized = trimmedOverrideUrl ? normalizeServerUrl(trimmedOverrideUrl) : null;
+    if (trimmedOverrideUrl && !overrideNormalized) {
+      throw new OrbitSeerrError('Invalid or restricted Seerr server URL.', 400);
+    }
+    const url = overrideNormalized || cfg.baseUrl;
+    if (!url) {
+      throw new OrbitSeerrError('Seerr server URL is required before testing the connection.', 400);
+    }
     const rawKey = override?.apiKey?.trim() || decryptSecret(cfg.apiKeyEnc, this.dbPathHint) || '';
 
-    const overrideNormalized = override?.baseUrl?.trim() ? normalizeServerUrl(override.baseUrl) : null;
     const matchesSavedTarget = !cfg.baseUrl || !overrideNormalized || overrideNormalized === cfg.baseUrl;
 
     const startedAt = performance.now();
@@ -353,8 +373,9 @@ export class OrbitSeerrService {
     const trailerEntry = (detail.relatedVideos ?? []).find(
       (v) => (v.type ?? '').toLowerCase() === 'trailer' && (v.url || v.key)
     );
-    const trailerUrl = trailerEntry?.url
-      ? trailerEntry.url
+    const safeTrailerDirect = sanitizeHttpTrailerUrl(trailerEntry?.url);
+    const trailerUrl = safeTrailerDirect
+      ? safeTrailerDirect
       : trailerEntry?.key && (trailerEntry.site ?? '').toLowerCase().includes('youtube')
         ? `https://www.youtube.com/watch?v=${encodeURIComponent(trailerEntry.key)}`
         : null;

@@ -589,11 +589,14 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
 
     const selected = activeSubtitleTrack;
     let cancelled = false;
+    const controller = new AbortController();
 
     const applyTrack = async () => {
       if (selected.codec === 'ass' || selected.codec === 'ssa') {
         try {
-          const text = await fetch(selected.url).then((r) => r.text());
+          const res = await fetch(selected.url, { signal: controller.signal });
+          if (!res.ok) return;
+          const text = await res.text();
           if (cancelled || !videoRef.current || !overlay) return;
           const AssMod = (await import('assjs')).default;
           if (cancelled || !videoRef.current || !overlay) return;
@@ -625,6 +628,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
 
     return () => {
       cancelled = true;
+      controller.abort();
       assRef.current?.destroy();
       assRef.current = null;
       pgsRef.current?.dispose();

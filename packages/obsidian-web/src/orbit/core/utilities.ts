@@ -18,9 +18,21 @@ export function normalizeServerUrl(raw: string): string | null {
       return null;
     }
 
-    const host = parsed.hostname.toLowerCase();
-    // Block link-local cloud metadata service addresses
-    if (host === '169.254.169.254' || host === 'metadata.google.internal' || host.endsWith('.internal')) {
+    const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
+    // Block cloud metadata service addresses, unspecified addresses, and IPv6 link-local scopes
+    if (
+      !host
+      || host === '0.0.0.0'
+      || host === '::'
+      || /^169\.254\.\d{1,3}\.\d{1,3}$/.test(host)
+      || host === '100.100.100.200'
+      || host === 'metadata.google.internal'
+      || host === 'metadata.goog'
+      || host.endsWith('.internal')
+      || /^::ffff:(?:169\.254\.\d{1,3}\.\d{1,3}|a9fe:[0-9a-f]{1,4}|100\.100\.100\.200|6464:64c8|0\.0\.0\.0)$/i.test(host)
+      || /^fd00:ec2::254$/i.test(host)
+      || /^fe[89ab][0-9a-f]:/i.test(host)
+    ) {
       return null;
     }
 
@@ -101,24 +113,31 @@ export class SlidingWindowRateLimiter {
 
   constructor(
     private readonly maxRequests: number,
-    private readonly windowMs: number
+    private readonly windowMs: number,
+    private readonly maxKeys = 4096
   ) {}
 
   allow(key: string, now = Date.now()): boolean {
     const cutoff = now - this.windowMs;
     const prev = this.hits.get(key) ?? [];
     const active = prev.filter((ts) => ts > cutoff);
+    this.hits.delete(key);
     if (active.length >= this.maxRequests) {
       this.hits.set(key, active);
       return false;
     }
     active.push(now);
     this.hits.set(key, active);
-    if (this.hits.size > 4096) {
+    if (this.hits.size > this.maxKeys) {
       for (const [k, timestamps] of this.hits.entries()) {
         if ((timestamps[timestamps.length - 1] ?? 0) <= cutoff) {
           this.hits.delete(k);
         }
+      }
+      while (this.hits.size > this.maxKeys) {
+        const oldestKey = this.hits.keys().next().value;
+        if (oldestKey === undefined) break;
+        this.hits.delete(oldestKey);
       }
     }
     return true;

@@ -19,7 +19,8 @@ import { usePlaybackStore } from '@/store/playback-store';
 import { closeOrbitDb, openOrbitDb } from '../storage/db';
 import { OrbitRepository } from '../storage/repositories';
 import { OrbitMusicRepository } from '../music/repository';
-import { OrbitMusicService } from '../music/service';
+import { OrbitAuthError } from '../ingestion/jellyfin-auth';
+import { getOrbitMusicService, OrbitMusicService } from '../music/service';
 import type { VerifiedJellyfinUser } from '../core/types';
 
 const tempDirs: string[] = [];
@@ -291,5 +292,64 @@ describe('ORBIT Music isolated recommendation domain', () => {
     const albumsAfter =
       afterDislike.shelves.find((s) => s.id === 'albums_you_might_like')?.items.map((e) => e.item.Id) ?? [];
     expect(albumsAfter).not.toContain('album-2');
+  });
+
+  it('enforces redirect:error, rethrows 401 errors, coalesces syncs, recovers closed DBs, and avoids event ID collisions (BH-26, BH-27)', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-music-bh26-'));
+    tempDirs.push(dir);
+    const dbPath = path.join(dir, 'orbit.sqlite');
+    const service = getOrbitMusicService(dbPath);
+
+    const user: VerifiedJellyfinUser = {
+      serverUrl: 'https://music.local',
+      serverKey: 'srv-m-26',
+      serverId: 'srv-m-26',
+      serverName: 'Music',
+      userId: 'u-26',
+      username: 'u-26',
+      isAdmin: false,
+      policyHash: 'pol-26'
+    };
+
+    const seenRedirects: Array<RequestRedirect | undefined> = [];
+    let fetchCount = 0;
+
+    const okFetch = (async (_input: string | URL | Request, init?: RequestInit) => {
+      seenRedirects.push(init?.redirect);
+      fetchCount += 1;
+      await new Promise((r) => setTimeout(r, 20));
+      return new Response(
+        JSON.stringify({
+          Items: [makeTrack({ Id: 't-co', Name: 'Coalesced Track' })],
+          TotalRecordCount: 1
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    await Promise.all([
+      service.getMusicRecommendations(user, 'tok-1', { fetchImpl: okFetch }),
+      service.getMusicRecommendations(user, 'tok-1', { fetchImpl: okFetch })
+    ]);
+    expect(fetchCount).toBe(1);
+    expect(seenRedirects).toEqual(['error']);
+
+    // Force stale and return 401 -> must throw OrbitAuthError cleanly
+    const authFailFetch = (async () => new Response('Unauthorized', { status: 401 })) as typeof fetch;
+    await expect(
+      service.getMusicRecommendations(user, 'expired', { forceRefresh: true, fetchImpl: authFailFetch })
+    ).rejects.toBeInstanceOf(OrbitAuthError);
+
+    // Rapid same-millisecond events without explicit eventId must all persist distinctly
+    for (let i = 0; i < 5; i += 1) {
+      service.recordEvent(user, { eventType: 'music_play_start', itemId: 't-co' });
+    }
+    expect(service.repo.getMusicEvents(user.serverKey, user.userId, 20)).toHaveLength(5);
+
+    // Closing DB invalidates singleton cache cleanly
+    closeOrbitDb(dbPath);
+    const reopened = getOrbitMusicService(dbPath);
+    expect(reopened !== service).toBe(true);
+    expect(reopened.repo.getAccessibleMusicCatalog(user.serverKey, user.userId)).toHaveLength(1);
   });
 });

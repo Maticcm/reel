@@ -69,41 +69,76 @@ interface WatchlistStoreState {
   patchUserData: (itemId: string, patch: Partial<UserItemDataDto>) => void;
 }
 
+let watchlistSessionVersion = 0;
 let cachedDto: DisplayPreferencesDto | null = null;
+let cachedDtoScope: string | null = null;
 
-async function syncWatchlistToServer(ids: string[]): Promise<void> {
+function getActiveWatchlistScope() {
   const auth = useAuthStore.getState();
   const api = auth.getApi();
-  const userId = auth.getActiveSession()?.user.Id;
-  const serverId = auth.getActiveServer()?.id ?? 'default';
+  const userId = auth.getActiveSession()?.user.Id ?? null;
+  const server = auth.getActiveServer();
+  const serverId = server?.id ?? 'default';
+  const normalizedUrl = server?.url?.trim().replace(/\/+$/, '') || serverId;
 
-  if (userId) {
-    writeLocalList(getLocalWatchlistKey(serverId, userId), ids);
+  return {
+    api,
+    userId,
+    serverId,
+    scopeKey: userId ? `${normalizedUrl}::${userId}` : 'anonymous'
+  };
+}
+
+function isCurrentWatchlistScope(expectedVersion: number, expectedScopeKey: string): boolean {
+  if (expectedVersion !== watchlistSessionVersion) {
+    return false;
+  }
+  return getActiveWatchlistScope().scopeKey === expectedScopeKey;
+}
+
+async function syncWatchlistToServer(
+  ids: string[],
+  expectedVersion: number,
+  expectedScopeKey: string
+): Promise<void> {
+  if (!isCurrentWatchlistScope(expectedVersion, expectedScopeKey)) {
+    return;
   }
 
-  if (!api || !userId) {
+  const scope = getActiveWatchlistScope();
+  if (!scope.userId) {
+    return;
+  }
+
+  writeLocalList(getLocalWatchlistKey(scope.serverId, scope.userId), ids);
+
+  if (!scope.api) {
     return;
   }
 
   try {
+    const activeCachedDto = cachedDtoScope === scope.scopeKey ? cachedDto : null;
     const dto: DisplayPreferencesDto = {
-      ...(cachedDto ?? {}),
+      ...(activeCachedDto ?? {}),
       Id: WATCHLIST_PREFS_ID,
       Client: 'obsidian',
       CustomPrefs: {
-        ...(cachedDto?.CustomPrefs ?? {}),
+        ...(activeCachedDto?.CustomPrefs ?? {}),
         [WATCHLIST_KEY]: JSON.stringify(ids)
       }
     };
 
-    await getDisplayPreferenceApi(api).updateDisplayPreferences({
+    await getDisplayPreferenceApi(scope.api).updateDisplayPreferences({
       displayPreferencesId: WATCHLIST_PREFS_ID,
       client: 'obsidian',
-      userId,
+      userId: scope.userId,
       displayPreferencesDto: dto
     });
 
-    cachedDto = dto;
+    if (isCurrentWatchlistScope(expectedVersion, expectedScopeKey)) {
+      cachedDto = dto;
+      cachedDtoScope = scope.scopeKey;
+    }
   } catch {
     // Local cache preserves My List even when DisplayPreferences endpoint is restricted.
   }
@@ -153,33 +188,38 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
   },
 
   resetForSessionChange: () => {
+    watchlistSessionVersion += 1;
     cachedDto = null;
+    cachedDtoScope = null;
     set({ myListIds: [], loading: false, userDataOverrides: {} });
   },
 
   loadMyList: async () => {
-    const auth = useAuthStore.getState();
-    const api = auth.getApi();
-    const userId = auth.getActiveSession()?.user.Id;
-    const serverId = auth.getActiveServer()?.id ?? 'default';
+    const sessionVersion = watchlistSessionVersion;
+    const scope = getActiveWatchlistScope();
 
-    if (!api || !userId) {
+    if (!scope.api || !scope.userId) {
       set({ myListIds: [], loading: false });
       return;
     }
 
-    const localKey = getLocalWatchlistKey(serverId, userId);
+    const localKey = getLocalWatchlistKey(scope.serverId, scope.userId);
     const localIds = readLocalList(localKey);
     set({ myListIds: localIds, loading: true });
 
     try {
-      const res = await getDisplayPreferenceApi(api).getDisplayPreferences({
+      const res = await getDisplayPreferenceApi(scope.api).getDisplayPreferences({
         displayPreferencesId: WATCHLIST_PREFS_ID,
         client: 'obsidian',
-        userId
+        userId: scope.userId
       });
 
+      if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+        return;
+      }
+
       cachedDto = res.data;
+      cachedDtoScope = scope.scopeKey;
       const raw = res.data.CustomPrefs?.[WATCHLIST_KEY];
 
       if (raw) {
@@ -195,11 +235,15 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
       // Fallback silently to local list.
     }
 
-    set({ loading: false });
+    if (isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+      set({ loading: false });
+    }
   },
 
   toggleMyList: async (item) => {
     const id = item.Id;
+    const sessionVersion = watchlistSessionVersion;
+    const scope = getActiveWatchlistScope();
 
     if (!id) {
       return;
@@ -212,7 +256,11 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
       : [id, ...previous];
 
     set({ myListIds: next });
-    await syncWatchlistToServer(next);
+    await syncWatchlistToServer(next, sessionVersion, scope.scopeKey);
+    if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+      return;
+    }
+
     trackOrbitEvent({
       eventType: currentlyListed ? 'watchlist_remove' : 'watchlist_add',
       itemId: id
@@ -223,8 +271,11 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
         tone: 'info',
         actionLabel: 'Undo',
         onAction: () => {
+          if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+            return;
+          }
           set({ myListIds: previous });
-          void syncWatchlistToServer(previous);
+          void syncWatchlistToServer(previous, sessionVersion, scope.scopeKey);
         }
       });
     } else {
@@ -237,32 +288,42 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
 
   toggleFavorite: async (item) => {
     const id = item.Id;
-    const auth = useAuthStore.getState();
-    const api = auth.getApi();
-    const userId = auth.getActiveSession()?.user.Id;
+    const sessionVersion = watchlistSessionVersion;
+    const scope = getActiveWatchlistScope();
 
-    if (!id || !api || !userId) {
+    if (!id || !scope.api || !scope.userId) {
       return;
     }
+    const activeApi = scope.api;
+    const activeUserId = scope.userId;
 
     const wasFavorite = get().isFavorite(item);
     get().patchUserData(id, { IsFavorite: !wasFavorite });
 
     try {
-      const userDataApi = getUserDataApi(api);
+      const userDataApi = getUserDataApi(activeApi);
       if (wasFavorite) {
-        await userDataApi.unmarkFavoriteItem({ itemId: id, userId });
+        await userDataApi.unmarkFavoriteItem({ itemId: id, userId: activeUserId });
+        if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+          return;
+        }
         trackOrbitEvent({ eventType: 'unfavorite', itemId: id, immediate: true });
         notify(`Removed "${item.Name ?? 'item'}" from Favorites`, {
           tone: 'info',
           actionLabel: 'Undo',
           onAction: () => {
+            if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+              return;
+            }
             get().patchUserData(id, { IsFavorite: true });
-            void userDataApi.markFavoriteItem({ itemId: id, userId });
+            void userDataApi.markFavoriteItem({ itemId: id, userId: activeUserId });
           }
         });
       } else {
-        await userDataApi.markFavoriteItem({ itemId: id, userId });
+        await userDataApi.markFavoriteItem({ itemId: id, userId: activeUserId });
+        if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+          return;
+        }
         trackOrbitEvent({ eventType: 'favorite', itemId: id, immediate: true });
         notify(`Saved "${item.Name ?? 'item'}" to Favorites`, {
           tone: 'success',
@@ -270,6 +331,9 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
         });
       }
     } catch {
+      if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+        return;
+      }
       get().patchUserData(id, { IsFavorite: wasFavorite });
       notify('Unable to update Favorites on server. Check connection and try again.', {
         tone: 'error'
@@ -279,13 +343,14 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
 
   togglePlayed: async (item) => {
     const id = item.Id;
-    const auth = useAuthStore.getState();
-    const api = auth.getApi();
-    const userId = auth.getActiveSession()?.user.Id;
+    const sessionVersion = watchlistSessionVersion;
+    const scope = getActiveWatchlistScope();
 
-    if (!id || !api || !userId) {
+    if (!id || !scope.api || !scope.userId) {
       return;
     }
+    const activeApi = scope.api;
+    const activeUserId = scope.userId;
 
     const previousData = { ...item.UserData, ...get().userDataOverrides[id] };
     const wasPlayed = get().isPlayed(item);
@@ -296,25 +361,37 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
     });
 
     try {
-      const userDataApi = getUserDataApi(api);
+      const userDataApi = getUserDataApi(activeApi);
       if (wasPlayed) {
-        await userDataApi.markUnplayedItem({ itemId: id, userId });
+        await userDataApi.markUnplayedItem({ itemId: id, userId: activeUserId });
+        if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+          return;
+        }
         notify(`Marked "${item.Name ?? 'item'}" unwatched`, {
           tone: 'info',
           actionLabel: 'Undo',
           onAction: () => {
+            if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+              return;
+            }
             get().patchUserData(id, { ...previousData, Played: true });
-            void userDataApi.markPlayedItem({ itemId: id, userId });
+            void userDataApi.markPlayedItem({ itemId: id, userId: activeUserId });
           }
         });
       } else {
-        await userDataApi.markPlayedItem({ itemId: id, userId });
+        await userDataApi.markPlayedItem({ itemId: id, userId: activeUserId });
+        if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+          return;
+        }
         notify(`Marked "${item.Name ?? 'item'}" watched`, {
           tone: 'success',
           persistent: false
         });
       }
     } catch {
+      if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey)) {
+        return;
+      }
       get().patchUserData(id, { ...previousData, Played: wasPlayed });
       notify('Unable to update watched status. Check connection and try again.', {
         tone: 'error'

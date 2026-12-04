@@ -8,7 +8,7 @@ import { OrbitRepository } from '../storage/repositories';
 import { OrbitService } from '../learning/pipeline';
 import { OrbitMemoryCache } from '../cache/memory-cache';
 import { DEFAULT_RANKING_CONFIG } from '../core/config';
-import { mapSeerrAvailability } from '../seerr/client';
+import { mapSeerrAvailability, SeerrClient } from '../seerr/client';
 import { decryptSecret, encryptSecret } from '../seerr/crypto';
 import type { VerifiedJellyfinUser } from '../core/types';
 
@@ -508,5 +508,57 @@ describe('ORBIT x Seerr Integration (Opt-In, Encrypted Secrets, Deduplication, R
     });
     expect(homeOffline.shelves.length).toBeGreaterThan(0);
     expect(homeOffline.externalShelves ?? []).toEqual([]);
+  });
+
+  it('rejects restricted SSRF URLs in testConnection overrides and strips non-HTTP trailer URLs (BH-18)', async () => {
+    const { repo, service, adminUser, mockFetch, seerrState } = makeTestEnv();
+
+    await expect(
+      service.seerr.testConnection(
+        adminUser,
+        { baseUrl: 'http://169.254.169.254/latest/meta-data', apiKey: 'valid-seerr-secret-key' },
+        mockFetch
+      )
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(seerrState.callsMade).toBe(0);
+
+    service.seerr.updateAdminConfig(adminUser, {
+      enabled: true,
+      baseUrl: 'https://seerr.local',
+      apiKey: 'valid-seerr-secret-key'
+    });
+    repo.saveSeerrCache(
+      adminUser.serverKey,
+      'detail:movie:777',
+      {
+        id: 777,
+        title: 'XSS Trailer Test',
+        relatedVideos: [{ type: 'Trailer', url: 'javascript:alert(1)' }]
+      },
+      60_000,
+      Date.now()
+    );
+
+    const detail = await service.seerr.getTitleDetail(adminUser, 'movie', 777, mockFetch);
+    expect(detail.trailerUrl).toBeNull();
+  });
+
+  it('aborts stalled Seerr response bodies after timeoutMs instead of hanging (BH-29)', async () => {
+    const stalledFetch = ((_input: string | URL | Request, init?: RequestInit) =>
+      Promise.resolve({
+        ok: true,
+        status: 200,
+        json: () =>
+          new Promise((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+          })
+      } as unknown as Response)) as typeof fetch;
+
+    const client = new SeerrClient('https://seerr.local', 'valid-key', stalledFetch);
+    await expect(
+      (client as unknown as {
+        requestJson: (p: string, opts?: { method?: 'POST'; timeoutMs?: number }) => Promise<unknown>;
+      }).requestJson('/api/v1/request', { method: 'POST', timeoutMs: 25 })
+    ).rejects.toMatchObject({ statusCode: 503 });
   });
 });

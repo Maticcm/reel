@@ -1,6 +1,13 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 import { DEFAULT_RANKING_CONFIG, DEFAULT_USER_PREFERENCES } from '../core/config';
+import { SlidingWindowRateLimiter } from '../core/utilities';
+import { ingestUserEvents } from '../ingestion/events';
+import { closeOrbitDb, openOrbitDb } from '../storage/db';
+import { OrbitRepository } from '../storage/repositories';
 import {
   computeBayesianQualityPrior,
   cosineSparseVectors,
@@ -351,5 +358,118 @@ describe('ORBIT core ML, similarity, user modeling, ranking, MMR & explanations'
     });
     expect(coldShelves.length).toBeGreaterThan(0);
     expect(coldShelves[0]!.items[0]!.explanation.reasonCode).not.toBe('rewatch');
+  });
+
+  it('bounds SlidingWindowRateLimiter keys via LRU eviction under key bursts (BH-21)', () => {
+    const limiter = new SlidingWindowRateLimiter(2, 60_000, 3);
+    const now = 1_000_000;
+
+    expect(limiter.allow('hot', now)).toBe(true);
+    expect(limiter.allow('cold-1', now + 1)).toBe(true);
+    expect(limiter.allow('cold-2', now + 2)).toBe(true);
+    // Touch 'hot' so it remains more recent than 'cold-1' and hits max 2/window limit
+    expect(limiter.allow('hot', now + 3)).toBe(true);
+    // Adding 'cold-3' evicts oldest ('cold-1'), keeping size <= 3 and keeping 'hot' enforced
+    expect(limiter.allow('cold-3', now + 4)).toBe(true);
+    expect(limiter.allow('hot', now + 5)).toBe(false);
+    // 'cold-1' was evicted so its window starts fresh
+    expect(limiter.allow('cold-1', now + 6)).toBe(true);
+  });
+
+  it('does not invalidate recommendation cache when ingesting duplicate events (BH-23)', () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-dedup-'));
+    try {
+      const db = openOrbitDb(path.join(tmpDir, 'orbit.sqlite'));
+      const repo = new OrbitRepository(db);
+      const user = {
+        serverUrl: 'https://jf.local',
+        serverKey: 'srv-dedup',
+        serverId: 'srv-dedup',
+        serverName: 'Test',
+        userId: 'u-dedup',
+        username: 'u-dedup',
+        isAdmin: false,
+        policyHash: ''
+      };
+
+      const first = ingestUserEvents(repo, user, [
+        {
+          eventId: 'evt-complete-1',
+          sessionId: 'sess-1',
+          eventType: 'playback_complete',
+          itemId: 'item-42',
+          timestamp: Date.now()
+        }
+      ]);
+      expect(first.accepted).toBe(1);
+      expect(first.deduplicated).toBe(0);
+      expect(first.cacheInvalidated).toBe(true);
+
+      const retry = ingestUserEvents(repo, user, [
+        {
+          eventId: 'evt-complete-1',
+          sessionId: 'sess-1',
+          eventType: 'playback_complete',
+          itemId: 'item-42',
+          timestamp: Date.now()
+        }
+      ]);
+      expect(retry.accepted).toBe(0);
+      expect(retry.deduplicated).toBe(1);
+      expect(retry.cacheInvalidated).toBe(false);
+    } finally {
+      closeOrbitDb();
+      fs.rmSync(tmpDir, { recursive: true, force: true });
+    }
+  });
+
+  it('enforces maxPerCollection strictly and avoids mutating input breakdown mmrScore in rerankWithMmr (BH-33)', () => {
+    const mk = (id: string, score: number, collectionId?: string) => {
+      const f = makeFeature(id, `Title ${id}`, { genres: ['Sci-Fi'] });
+      f.feature.collectionId = collectionId ?? null;
+      return {
+        feat: f,
+        rec: {
+          itemId: id,
+          candidate: {
+            itemId: id,
+            feature: f.feature,
+            userState: f.userState,
+            sources: ['taste'] as Array<'taste'>,
+            sourceScores: { taste: score }
+          },
+          breakdown: {
+            tasteSimilarity: score,
+            likedContentSimilarity: 0,
+            contextualRelevance: 0,
+            qualityPrior: 0,
+            novelty: 0,
+            freshness: 0,
+            penalties: 0,
+            penaltyReasons: [],
+            rawScore: score,
+            mmrScore: score,
+            modelVersion: 'test'
+          },
+          explanation: { summary: 'test', reasonCode: 'taste_match' as const, evidenceTags: [], confidenceLabel: 'moderate' as const },
+          isExploration: false
+        }
+      };
+    };
+
+    const items = [mk('c1', 0.9, 'saga'), mk('c2', 0.85, 'saga'), mk('c3', 0.8, 'saga'), mk('other', 0.4, 'other-col')];
+    const vectors = new Map<string, SparseFeatureVector>(items.map((x) => [x.rec.itemId, { 'genre:sci-fi': 1 }]));
+    const recs = items.map((x) => x.rec);
+
+    const reranked = rerankWithMmr(recs, {
+      limit: 4,
+      maxPerCollection: 2,
+      featureVectors: vectors,
+      embeddings: new Map()
+    });
+
+    expect(reranked.map((r) => r.itemId)).toEqual(['c1', 'c2', 'other']);
+    // Input candidates remain unmutated
+    expect(recs[3]!.breakdown.mmrScore).toBe(0.4);
   });
 });

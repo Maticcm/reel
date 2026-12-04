@@ -82,7 +82,7 @@ interface PlaybackState {
       startTicks?: number;
       mediaSourceId?: string;
       audioStreamIndex?: number;
-      subtitleStreamIndex?: number;
+      subtitleStreamIndex?: number | null;
       disableDirectPlay?: boolean;
       maxStreamingBitrate?: number;
       forceTranscode?: boolean;
@@ -184,7 +184,7 @@ export function buildStreamUrl(
   return { url: null, method: PlayMethod.DirectPlay };
 }
 
-function extractExternalSubtitles(
+export function extractExternalSubtitles(
   serverUrl: string,
   accessToken: string,
   itemId: string,
@@ -223,7 +223,7 @@ function extractExternalSubtitles(
     if (stream.DeliveryUrl) {
       url = stream.DeliveryUrl.startsWith('http')
         ? stream.DeliveryUrl
-        : `${base}${stream.DeliveryUrl}`;
+        : `${base}${stream.DeliveryUrl.startsWith('/') ? stream.DeliveryUrl : `/${stream.DeliveryUrl}`}`;
     } else if (mediaSource.Id) {
       url = `${base}/Videos/${itemId}/${mediaSource.Id}/Subtitles/${stream.Index}/0/Stream.${supportedExt}?api_key=${encodeURIComponent(accessToken)}`;
     }
@@ -446,7 +446,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
             DeviceProfile: deviceProfile,
             StartTimeTicks: startTicks,
             AudioStreamIndex: options.audioStreamIndex,
-            SubtitleStreamIndex: options.subtitleStreamIndex,
+            SubtitleStreamIndex: options.subtitleStreamIndex ?? undefined,
             MaxStreamingBitrate: effectiveBitrate,
             EnableDirectPlay: !options.forceTranscode && !disableDirectPlay,
             EnableDirectStream: !options.forceTranscode,
@@ -619,7 +619,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
       startTicks: resumeTicks,
       mediaSourceId: state.mediaSource?.Id ?? undefined,
       audioStreamIndex: audioIndex,
-      subtitleStreamIndex: state.activeSubtitleIndex ?? undefined,
+      subtitleStreamIndex: state.activeSubtitleIndex,
       forceTranscode: state.forceTranscode,
       queue: state.queue
     });
@@ -736,10 +736,22 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
       streamUrl: null,
       playSessionId: null,
       liveStreamId: null,
+      audioStreams: [],
+      subtitleStreams: [],
+      externalSubtitles: [],
+      activeAudioIndex: null,
+      activeSubtitleIndex: null,
       segments: [],
       chapters: [],
-      paused: true
+      currentTimeSec: 0,
+      durationSec: 0,
+      paused: true,
+      buffering: false,
+      forceTranscode: false
     });
+    if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+      navigator.mediaSession.metadata = null;
+    }
     const auth = useAuthStore.getState();
     const api = auth.getApi();
     const server = auth.getActiveServer();

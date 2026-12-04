@@ -9,7 +9,7 @@ import {
   clearAuthVerificationCache,
   verifyJellyfinRequestAuth
 } from '../ingestion/jellyfin-auth';
-import { OrbitService } from '../learning/pipeline';
+import { getOrbitService, OrbitService } from '../learning/pipeline';
 import { closeOrbitDb, openOrbitDb } from '../storage/db';
 import { OrbitRepository } from '../storage/repositories';
 
@@ -236,5 +236,70 @@ describe('ORBIT auth deduplication & SWR cache fast path', () => {
 
     // Allow in-flight background SWR sync to settle cleanly before temp dir cleanup
     await new Promise((r) => setTimeout(r, 320));
+  });
+
+  it('coalesces concurrent cold-start foreground syncs and recovers getOrbitService after DB close (BH-25)', async () => {
+    let itemsFetchCount = 0;
+    const mockFetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/Items')) {
+        const parsed = new URL(url);
+        if (parsed.searchParams.get('IncludeItemTypes') === 'Episode') {
+          return new Response(JSON.stringify({ Items: [], TotalRecordCount: 0 }), { status: 200 });
+        }
+        itemsFetchCount += 1;
+        await new Promise((r) => setTimeout(r, 25));
+        return new Response(
+          JSON.stringify({
+            Items: [
+              {
+                Id: 'mov-co-1',
+                Name: 'Coalesced Horizon',
+                Type: 'Movie',
+                Genres: ['Sci-Fi'],
+                ProductionYear: 2024,
+                CommunityRating: 8.5,
+                DateCreated: new Date().toISOString()
+              }
+            ],
+            TotalRecordCount: 1
+          }),
+          { status: 200 }
+        );
+      }
+      return new Response('Not Found', { status: 404 });
+    }) as typeof fetch;
+
+    const user: VerifiedJellyfinUser = {
+      serverUrl: 'https://vault.example.test',
+      serverKey: 'srv-coalesce',
+      serverId: 'srv-coalesce',
+      serverName: 'Coalesce Vault',
+      userId: 'user-co',
+      username: 'User Co',
+      isAdmin: false,
+      policyHash: 'pol-co'
+    };
+
+    const { dbPath, repo } = createTempRepo();
+    const service = new OrbitService(repo, new OrbitMemoryCache());
+
+    // Launch getHomeRecommendations and getStatus concurrently on an unsynced cold cache
+    const [home, status] = await Promise.all([
+      service.getHomeRecommendations(user, 'tok-co', { fetchImpl: mockFetch }),
+      service.getStatus(user, 'tok-co', { fetchImpl: mockFetch })
+    ]);
+    expect(home.shelves.length).toBeGreaterThan(0);
+    expect(status.healthy).toBe(true);
+    // Both callers awaited the same single coalesced sync request
+    expect(itemsFetchCount).toBe(1);
+
+    // Verify getOrbitService(dbPath) transparently reopens after closeOrbitDb(dbPath)
+    const s1 = getOrbitService(dbPath);
+    expect(s1.repo.getUserCounts(user.serverKey, user.userId).accessibleItems).toBe(1);
+    closeOrbitDb(dbPath);
+    const s2 = getOrbitService(dbPath);
+    expect(s2).not.toBe(s1);
+    expect(s2.repo.getUserCounts(user.serverKey, user.userId).accessibleItems).toBe(1);
   });
 });

@@ -196,4 +196,44 @@ describe('preference persistence & isolation', () => {
     expect(savedState.subtitleTimingOffsetSec).toBe(0.6);
     expect(savedState.subtitleSpeakerAccent).toBe(false);
   });
+
+  it('clears pendingCount and ignores stale server load responses on direct account switch (BH-16)', async () => {
+    let releaseSaveA!: () => void;
+    const pendingSaveA = new Promise<void>((resolve) => {
+      releaseSaveA = resolve;
+    });
+    update.mockReturnValueOnce(pendingSaveA);
+
+    const savePromise = usePreferencesStore.getState().updatePreferences({ cardDensity: 'compact' });
+    await vi.waitFor(() => expect(update).toHaveBeenCalledTimes(1));
+    expect(usePreferencesStore.getState().pendingCount).toBe(1);
+
+    let resolveLoadA!: (val: { data: { CustomPrefs: Record<string, string> } }) => void;
+    const pendingLoadA = new Promise<{ data: { CustomPrefs: Record<string, string> } }>((resolve) => {
+      resolveLoadA = resolve;
+    });
+    getPrefs.mockReturnValueOnce(pendingLoadA);
+    const loadA = usePreferencesStore.getState().loadPreferences();
+
+    useAuthStore.setState({
+      getActiveSession: () => ({ accessToken: 'tok-b', user: { Id: 'user-b' } })
+    });
+    getPrefs.mockResolvedValueOnce({
+      data: { CustomPrefs: { 'obsidian.preferences': JSON.stringify({ cardDensity: 'comfortable' }) } }
+    });
+    await usePreferencesStore.getState().loadPreferences();
+
+    expect(usePreferencesStore.getState().pendingCount).toBe(0);
+    expect(usePreferencesStore.getState().syncStatus).toBe('synced');
+    expect(usePreferencesStore.getState().cardDensity).toBe('comfortable');
+
+    resolveLoadA({
+      data: { CustomPrefs: { 'obsidian.preferences': JSON.stringify({ cardDensity: 'compact' }) } }
+    });
+    releaseSaveA();
+    await Promise.all([loadA, savePromise]);
+
+    expect(usePreferencesStore.getState().cardDensity).toBe('comfortable');
+    expect(usePreferencesStore.getState().activeScopeKey).toContain('user-b');
+  });
 });
