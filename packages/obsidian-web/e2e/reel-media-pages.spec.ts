@@ -235,6 +235,35 @@ test('loads every episode when Jellyfin caps the response below the requested pa
   expect(requestedOffsets).toEqual([0, 1]);
 });
 
+for (const missingSeriesId of [false, true]) {
+  test(`recovers season context for an episode whose parent is the series ${missingSeriesId ? 'without' : 'with'} SeriesId`, async ({ page }) => {
+    const { records } = await installMediaFixture(page);
+    const episode = records.get('episode-two')!;
+    episode.SeasonId = undefined;
+    episode.ParentId = 'show';
+    if (missingSeriesId) episode.SeriesId = undefined;
+    await page.route(`${MEDIA_SERVER}/Shows/show/Episodes?**`, async (route) => {
+      const url = new URL(route.request().url());
+      if (url.searchParams.get('seasonId') === 'show') {
+        await fulfillMedia(route, { json: { Items: [], TotalRecordCount: 0 } });
+      } else {
+        await route.fallback();
+      }
+    });
+
+    await visitDetail(page, '/item/episode-two');
+    const context = page.getByRole('navigation', { name: 'Media context' });
+    await expect(context.getByRole('link', { name: 'The Quiet Coast' })).toHaveAttribute('href', '/item/show');
+    const season = context.getByRole('link', { name: 'Season 1', exact: true });
+    await expect(season).toHaveAttribute('href', '/item/season-one');
+    const list = page.getByRole('list', { name: 'Episode list' });
+    await expect(list.getByTestId('episode-episode-two')).toHaveAttribute('aria-current', 'true');
+    await expect(list.getByTestId('episode-episode-three')).toHaveCount(0);
+    await season.click();
+    await expect(page.getByRole('heading', { name: 'Season 1', exact: true, level: 1 })).toBeVisible();
+  });
+}
+
 test('missing metadata and optional service failures do not block a title; retries recover', async ({
   page
 }) => {
