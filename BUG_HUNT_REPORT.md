@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 16
+- **Cycle** Agent #3 Cycle 17
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live Personalization keyboard and responsive content
+- **Scope** Live catalog navigation and deep links
 - **Reserved files** None
-- **Last updated** 2026-12-04 23:22:57 +01:00
-- **Next** Check the Personalization panel and open and dismiss data controls without confirming changes.
+- **Last updated** 2026-12-04 23:23:58 +01:00
+- **Next** Check browser Back from title details to a scrolled catalog and verify the deep link after reload.
 
 ## Executive summary
 
@@ -530,3 +530,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** Request heading focus when opening mobile details or following the in-panel action. Preserve the mobile Integrations trigger for the return to All Settings and keep focus on tablet and desktop sidebar buttons when using them directly.
 - **Verification** The same live workflow focused the Personalization heading at all four sizes. All Settings returned focus to Integrations at both mobile sizes. The Account sign-out dialog still restored focus on Escape, and the read-only Jellyfin health probe succeeded at all four sizes. Five Chromium Settings tests passed. The opt-in live account mutation audit was skipped. Targeted ESLint, TypeScript, and git diff checks passed.
 - **Status** Verified and pushed as commit 79075debe093b63b5ecad8b449f34140ef95fd6a on branch codex/reel-agent3-bh-a3-015. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 16 | Live Personalization privacy confirmations
+
+- **Live verified** Reset learned preferences and Delete local ORBIT history each focused Cancel on open, fit within the viewport, and restored focus to their trigger after Escape and keyboard Cancel respectively. Both flows passed at 320×568, 568×320, 768×1024, and 1440×900.
+- **Scope** The probe dismissed both dialogs. It observed zero attempted recommendation preference writes. Reset and deletion remain covered by the isolated Settings audit.
