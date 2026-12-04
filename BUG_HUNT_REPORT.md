@@ -39,11 +39,11 @@
 
 - **Cycle** Agent #3 Cycle 7
 - **Claimed IDs** BH-A3-007, BH-A3-008
-- **Stage** Search focus regression passed, verifying missing-artwork crash separately
-- **Scope** Search dialog focus restoration and external result without artwork
+- **Stage** Both fixes verified, publishing missing-artwork guard first
+- **Scope** Search dialog focus and external artwork fallback
 - **Reserved files** packages/obsidian-web/src/components/search/search-experience.tsx, packages/obsidian-web/e2e/reel-search.spec.ts, packages/obsidian-web/src/components/obsidian/jellyfin-image.tsx
-- **Last updated** 2026-12-04 22:36:41 +01:00
-- **Next** Verify the missing-artwork guard with the failing external-search test and the existing artwork rendition regression, then publish the two fixes independently.
+- **Last updated** 2026-12-04 22:38:09 +01:00
+- **Next** Push the independently verified artwork fix, then publish the search-dialog focus fix.
 
 ## Executive summary
 
@@ -355,3 +355,13 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Reproduction and cause** In `HeroBillboard`, when Jellyfin returned a clear-logo image URL that failed to load (`404`/network error), there was no `onError` fallback so a broken `<img>` icon rendered while `<h1 className="sr-only">` kept the visible title hidden. When a valid clear-logo loaded, `alt={activeItem.Name}` duplicated the `sr-only` `<h1>` announcement, and `/watch/${activeItem.Id}` / `/item/${activeItem.Id}` interpolated raw `activeItem.Id` without `encodeURIComponent` or missing-ID guards.
 - **Fix and files** Updated `packages/obsidian-web/src/components/media/hero-billboard.tsx` to track `failedLogoUrl`, fall back cleanly to the visible `<h1 className="obsidian-type-hero">` on `onError`, mark decorative clear-logos `alt=""` (avoiding duplicate title speech), URL-encode `activeItem.Id` in `/watch/` and `/item/` links, and disable My List when `activeItem.Id` is missing.
 - **Regression and verification** Added `BH-54` regression in `packages/obsidian-web/src/components/__tests__/cycle14-ui-regressions.test.tsx`. Ran `pnpm --filter @obsidian/web check:types` (`tsc --noEmit`: 0 errors), `pnpm --filter @obsidian/web lint` (`eslint .`: 0 errors), `pnpm --filter @obsidian/web exec vitest run` (**46/46 files, 181/181 tests passed**), `pnpm --filter @obsidian/web build:worker` (37 JS modules), and standalone production `REEL_DIST_DIR=.next-verify-prod next build` + Chromium Playwright `e2e/orbit.spec.ts` on `http://127.0.0.1:3101` (**1 passed, 0 failed**).
+
+### Agent #3 Cycle 7 — BH-A3-008
+
+- **Severity and surface** P2, external search result rendering. Confirmed December 4, 2026 at 22:36 CET.
+- **Reproduction** With the fixture Seerr service enabled, search for Moana and choose **Include external results**. A result without a poster crashes the page into its error state. This also reproduces with BH-A3-007 reverted.
+- **Cause and fix** When both the artwork source and recorded responsive failure were absent, an optional-chain comparison could evaluate true and dereference the null failure record. Check for the failure record before comparing either source value. The existing poster fallback now renders for absent artwork.
+- **File** `packages/obsidian-web/src/components/obsidian/jellyfin-image.tsx`.
+- **Verification** The existing external-search scenario reproduced the error boundary before the fix and passed afterward. The combined Chromium search and media detail suite passed all 23 tests, including the responsive rendition retry. Targeted ESLint and TypeScript passed. Edge displayed the fallback card at 320 × 568, 568 × 320, and 1440 × 900.
+- **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The baseline failure screenshot is in `BH-A3-007-baseline-external/` and after captures use `external-artwork-after-{width}.png`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-008`.

@@ -55,7 +55,9 @@ export function JellyfinImage({
     src: string | null;
     srcSet: string;
   } | null>(null);
-  const retryingBase = failedResponsiveSource?.src === src && failedResponsiveSource.srcSet === srcSet;
+  const retryingBase = failedResponsiveSource !== null &&
+    failedResponsiveSource.src === src &&
+    failedResponsiveSource.srcSet === srcSet;
   const activeSrcSet = retryingBase ? undefined : srcSet ?? undefined;
 
   const wasPreviouslyCached = Boolean(src && loadedImageUrlCache.has(src));
