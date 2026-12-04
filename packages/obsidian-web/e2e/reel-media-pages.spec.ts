@@ -1,0 +1,356 @@
+import { createRequire } from 'node:module';
+import { expect, test, type Page } from '@playwright/test';
+import { installMediaFixture, fulfillMedia, TICKS } from './fixtures/media-detail';
+const require = createRequire(import.meta.url);
+const errors = new WeakMap<Page, string[]>();
+// A forced document replacement aborts speculative RSC requests. WebKit reports
+// those browser cancellations as access-control exceptions even for same-origin
+// requests. Finish them before testing direct access/refresh; normal client
+// navigation remains exercised separately against the live library.
+async function visitDetail(page: Page, url: string) {
+  if (test.info().project.name === 'webkit' && page.url() !== 'about:blank')
+    await page.waitForLoadState('networkidle');
+  await page.goto(url);
+}
+async function refreshDetail(page: Page) {
+  if (test.info().project.name === 'webkit') await page.waitForLoadState('networkidle');
+  await page.reload();
+}
+
+test.beforeEach(async ({ page }) => {
+  const entries: string[] = [];
+  errors.set(page, entries);
+  page.on('pageerror', (error) => entries.push(error.message));
+  page.on('console', (message) => {
+    if (
+      message.type() === 'error' &&
+      /hydration|hydrate|react state|uncaught/i.test(message.text())
+    )
+      entries.push(message.text());
+  });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+});
+test.afterEach(async ({ page }) => {
+  expect(errors.get(page) ?? []).toEqual([]);
+});
+
+test('movie resume, progress, version persistence, and player source handoff', async ({ page }) => {
+  const fixture = await installMediaFixture(page);
+  await visitDetail(page, '/item/film');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Night Crossing', exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByTestId('media-actions').getByRole('link', { name: 'Resume', exact: true })
+  ).toHaveAttribute('href', `/watch/film?t=${600 * TICKS}&source=theatrical`);
+  await expect(
+    page.getByTestId('media-hero').getByRole('progressbar', { name: 'Watched progress' })
+  ).toHaveAttribute('aria-valuenow', '11');
+  await page.getByRole('combobox', { name: 'Version', exact: true }).click();
+  await page.getByRole('option', { name: "Director's cut", exact: true }).click();
+  await expect(page).toHaveURL(/version=directors-cut/);
+  await expect(
+    page.getByTestId('media-actions').getByRole('link', { name: 'Resume', exact: true })
+  ).toHaveAttribute('href', /source=directors-cut/);
+  await refreshDetail(page);
+  await expect(page.getByRole('combobox', { name: 'Version', exact: true })).toHaveText(
+    "Director's cut",
+    { timeout: 20000 }
+  );
+  await page
+    .getByTestId('media-actions')
+    .getByRole('link', { name: 'Resume', exact: true })
+    .click();
+  await expect
+    .poll(() => fixture.writes.find((entry) => entry.path.includes('/PlaybackInfo')))
+    .toBeTruthy();
+  const request = fixture.writes.find((entry) => entry.path.includes('/PlaybackInfo'))!.body as {
+    MediaSourceId: string;
+    StartTimeTicks: number;
+  };
+  expect(request.MediaSourceId).toBe('directors-cut');
+  expect(request.StartTimeTicks).toBe(600 * TICKS);
+});
+
+test('completed movie restarts at zero and unavailable files have no play action', async ({
+  page
+}) => {
+  await installMediaFixture(page);
+  await visitDetail(page, '/item/completed');
+  await expect(
+    page.getByTestId('media-actions').getByRole('link', { name: 'Watch Again' })
+  ).toHaveAttribute('href', /[?]t=0&/);
+  await visitDetail(page, '/item/sparse');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Uncatalogued film', exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByTestId('media-actions').getByRole('button', { name: 'Unavailable', exact: true })
+  ).toBeDisabled();
+  await expect(
+    page.getByTestId('media-actions').getByRole('link', { name: /Play|Resume/ })
+  ).toHaveCount(0);
+  await expect(page.getByRole('region', { name: 'Cast and crew' })).toHaveCount(0);
+  await expect(page.getByText('NaN')).toHaveCount(0);
+});
+
+test('series resume precedes Next Up and seasons survive refresh and history', async ({ page }) => {
+  const fixture = await installMediaFixture(page);
+  await visitDetail(page, '/item/show');
+  const action = page
+    .getByTestId('media-actions')
+    .getByRole('link', { name: 'Resume', exact: true });
+  await expect(action).toHaveAttribute('href', `/watch/episode-two?t=${420 * TICKS}`);
+  await expect(page.getByRole('combobox', { name: 'Season', exact: true })).toHaveText('Season 1');
+  await expect(page.getByTestId('episode-episode-one')).toBeVisible();
+  const selector = page.getByRole('combobox', { name: 'Season', exact: true });
+  await selector.click();
+  await page.getByRole('option', { name: 'Season 2', exact: true }).click();
+  await expect(page).toHaveURL(/season=season-two/);
+  await expect(page.getByTestId('episode-episode-three')).toBeVisible();
+  await expect(
+    page.getByTestId('episode-missing-episode').getByText('Unavailable', { exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByTestId('episode-missing-episode').getByRole('link', { name: /Play|Resume/ })
+  ).toHaveCount(0);
+  await page.goBack();
+  await expect(selector).toHaveText('Season 1');
+  await page.goForward();
+  await expect(selector).toHaveText('Season 2');
+  expect(fixture.counts.get('/Shows/show/Episodes')).toBe(2);
+  await refreshDetail(page);
+  await expect(selector).toHaveText('Season 2');
+  await selector.click();
+  await page.getByRole('option', { name: 'Specials', exact: true }).click();
+  await expect(page.getByTestId('episode-special')).toBeVisible();
+  await selector.click();
+  await page.getByRole('option', { name: 'Season 3', exact: true }).click();
+  await expect(
+    page.getByText('No episodes are available to your profile in this season.')
+  ).toBeVisible();
+});
+
+test('series uses Next Up then the first regular episode when history is sparse', async ({
+  page
+}) => {
+  await installMediaFixture(page, { noResume: true });
+  await visitDetail(page, '/item/show');
+  await expect(
+    page.getByTestId('media-actions').getByRole('link', { name: 'Play next', exact: true })
+  ).toHaveAttribute('href', '/watch/episode-three');
+  await page.route('**/Shows/NextUp**', (route) => fulfillMedia(route, { json: { Items: [] } }));
+  await refreshDetail(page);
+  await expect(
+    page.getByTestId('media-actions').getByRole('link', { name: 'Play next', exact: true })
+  ).toHaveAttribute('href', '/watch/episode-one');
+});
+
+test('direct season and episode URLs resolve context and actual accessible order', async ({
+  page
+}) => {
+  await installMediaFixture(page);
+  await visitDetail(page, '/item/season-one');
+  await expect(
+    page.getByRole('heading', { level: 1, name: 'Season 1', exact: true })
+  ).toBeVisible();
+  await expect(page.getByText('1 of 2 watched (50%)')).toBeVisible();
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Media context' })
+      .getByRole('link', { name: 'The Quiet Coast' })
+  ).toHaveAttribute('href', '/item/show');
+  await refreshDetail(page);
+  await expect(page.getByTestId('episode-episode-two')).toBeVisible();
+  await visitDetail(page, '/item/episode-two');
+  await expect(
+    page.getByRole('heading', { name: 'Homecoming', level: 1, exact: true })
+  ).toBeVisible();
+  const navigation = page.getByRole('navigation', { name: 'Episode navigation' });
+  await expect(navigation.getByRole('link', { name: /Previous episode/ })).toHaveAttribute(
+    'href',
+    '/item/episode-one'
+  );
+  await expect(navigation.getByRole('link', { name: /Next episode/ })).toHaveAttribute(
+    'href',
+    '/item/episode-three'
+  );
+  await expect(
+    page
+      .getByRole('navigation', { name: 'Media context' })
+      .getByRole('link', { name: 'Season 1', exact: true })
+  ).toHaveAttribute('href', '/item/season-one');
+});
+
+test('missing metadata and optional service failures do not block a title; retries recover', async ({
+  page
+}) => {
+  const options = { failSeasons: true, failEpisodes: true };
+  await installMediaFixture(page, options);
+  await visitDetail(page, '/item/show');
+  await expect(
+    page.getByRole('heading', { name: 'The Quiet Coast', level: 1, exact: true })
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry episodes' })).toBeVisible();
+  options.failEpisodes = false;
+  await page.getByRole('button', { name: 'Retry episodes' }).click();
+  await expect(page.getByTestId('episode-episode-one')).toBeVisible();
+  await visitDetail(page, '/item/no-access');
+  await expect(page.getByRole('heading', { name: 'Title unavailable' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
+});
+
+test('optional recommendations load independently, exclude duplicates and denied items', async ({
+  page
+}) => {
+  await installMediaFixture(page);
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/api/recommendations/similar/**', async (route) => {
+    await gate;
+    await route.fallback();
+  });
+  await visitDetail(page, '/item/film');
+  await expect(
+    page.getByRole('heading', { name: 'Night Crossing', level: 1, exact: true })
+  ).toBeVisible();
+  await expect(
+    page.getByTestId('media-actions').getByRole('link', { name: 'Resume', exact: true })
+  ).toBeVisible();
+  release();
+  await expect(page.getByRole('heading', { name: 'More Like This', exact: true })).toBeVisible();
+  const region = page.getByRole('region', { name: 'More Like This' });
+  await expect(region.locator('article')).toHaveCount(1);
+  await expect(region.getByText('Restricted', { exact: true })).toHaveCount(0);
+});
+
+test('favorite persistence and failure rollback use the existing user-data binding', async ({
+  page
+}) => {
+  const options = { failFavorite: false };
+  const fixture = await installMediaFixture(page, options);
+  await visitDetail(page, '/item/film');
+  const favorite = page.getByRole('button', { name: 'Save to Favorites', exact: true });
+  await favorite.click();
+  await expect(page.getByRole('button', { name: 'Remove from Favorites' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect
+    .poll(() => fixture.writes.some((entry) => entry.path.includes('/UserFavoriteItems/film')))
+    .toBe(true);
+  options.failFavorite = true;
+  await page.getByRole('button', { name: 'Remove from Favorites' }).click();
+  await expect(page.getByRole('button', { name: 'Remove from Favorites' })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
+  await expect(
+    page.getByRole('alert').filter({ hasText: 'Unable to update Favorites' })
+  ).toHaveText(/Unable to update Favorites/);
+});
+
+test('orphaned containers, mismatched responses, and collections resolve without infinite loading', async ({
+  page
+}) => {
+  await installMediaFixture(page);
+  await page.route('**/Items/orphan?**', (route) =>
+    fulfillMedia(route, { json: { Id: 'orphan', Name: 'Orphaned season', Type: 'Season' } })
+  );
+  await visitDetail(page, '/item/orphan');
+  await expect(page.getByRole('heading', { name: 'Orphaned season', level: 1 })).toBeVisible();
+  await expect(
+    page.getByTestId('media-actions').getByRole('button', { name: 'No playable episodes' })
+  ).toBeDisabled();
+  await expect(page.getByText('Finding episode', { exact: true })).toHaveCount(0);
+  await page.route('**/Items/wrong?**', (route) =>
+    fulfillMedia(route, { json: { Id: 'other', Name: 'Wrong response', Type: 'Movie' } })
+  );
+  await visitDetail(page, '/item/wrong');
+  await expect(page.getByRole('heading', { name: 'Title unavailable' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Wrong response' })).toHaveCount(0);
+  await page.route('**/Items/collection?**', (route) =>
+    fulfillMedia(route, {
+      json: { Id: 'collection', Name: 'Crossing Collection', Type: 'BoxSet', IsFolder: true }
+    })
+  );
+  await page.route('**/Items?**', (route) =>
+    fulfillMedia(route, {
+      json: { Items: [{ Id: 'film', Type: 'Movie', Name: 'Night Crossing' }], TotalRecordCount: 1 }
+    })
+  );
+  await visitDetail(page, '/item/collection');
+  await expect(
+    page
+      .getByRole('region', { name: 'Collection contents' })
+      .getByRole('link', { name: 'Night Crossing', exact: true })
+      .first()
+  ).toHaveAttribute('href', '/item/film');
+  await expect(
+    page.getByTestId('media-actions').getByRole('link', { name: 'Play', exact: true })
+  ).toHaveCount(0);
+});
+
+test('automated accessibility covers film, series, season and episode pages', async ({ page }) => {
+  await installMediaFixture(page);
+  for (const id of ['film', 'show', 'season-one', 'episode-two']) {
+    await visitDetail(page, `/item/${id}`);
+    await expect(page.getByTestId('media-detail-page')).toBeVisible();
+    await page.addScriptTag({ path: require.resolve('axe-core/axe.min.js') });
+    const violations = await page.evaluate(async () => {
+      const axe = (
+        window as unknown as {
+          axe: {
+            run: (
+              context: string,
+              options: unknown
+            ) => Promise<{ violations: Array<{ id: string; nodes: unknown[] }> }>;
+          };
+        }
+      ).axe;
+      return (
+        await axe.run('main', {
+          runOnly: { type: 'tag', values: ['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'] }
+        })
+      ).violations;
+    });
+    expect(violations).toEqual([]);
+  }
+});
+
+for (const [name, width, height] of [
+  ['desktop', 1440, 960],
+  ['portrait', 390, 844],
+  ['landscape', 844, 390]
+] as const) {
+  for (const [id, label] of [
+    ['film', 'film'],
+    ['show', 'series']
+  ] as const) {
+    test(`${label} ${name} visual, overflow and primary-action placement`, async ({ page }) => {
+      await installMediaFixture(page);
+      await page.setViewportSize({ width, height });
+      await visitDetail(page, `/item/${id}`);
+      await expect(page.getByTestId('media-detail-page')).toBeVisible();
+      if (id === 'show') await expect(page.getByTestId('episode-episode-two')).toBeVisible();
+      await page.addStyleTag({ content: 'nextjs-portal { visibility: hidden !important; }' });
+      await page.locator('.reel-detail-art img').evaluateAll(async (images) => {
+        await Promise.all(
+          images.map((image) => (image as HTMLImageElement).decode().catch(() => {}))
+        );
+      });
+      await expect(page.getByTestId('media-hero')).toHaveScreenshot(`${label}-${name}.png`, {
+        animations: 'disabled',
+        maxDiffPixelRatio: 0.005
+      });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
+        true
+      );
+      const action = await page.getByTestId('media-actions').boundingBox();
+      expect(action!.width).toBeLessThanOrEqual(width);
+      if (name === 'portrait') expect(action!.y + action!.height).toBeLessThan(760);
+    });
+  }
+}

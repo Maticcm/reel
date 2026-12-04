@@ -1,0 +1,73 @@
+name: reel
+
+services:
+  obsidian:
+    build:
+      context: ../../..
+      dockerfile: packaging/docker/obsidian/Dockerfile
+    image: obsidian-web:latest
+    container_name: obsidian-web
+    labels:
+      com.reel.service: "Reel Web"
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    volumes:
+      - obsidian_orbit_data:/data/orbit
+    environment:
+      REEL_DEFAULT_SERVER_URLS: "${REEL_DEFAULT_SERVER_URLS:-${OBSIDIAN_DEFAULT_SERVER_URLS:-}}"
+      REEL_ALLOW_SERVER_SELECTION: "${REEL_ALLOW_SERVER_SELECTION:-${OBSIDIAN_ALLOW_SERVER_SELECTION:-true}}"
+      OBSIDIAN_DEFAULT_SERVER_URLS: "${OBSIDIAN_DEFAULT_SERVER_URLS:-}"
+      OBSIDIAN_ALLOW_SERVER_SELECTION: "${OBSIDIAN_ALLOW_SERVER_SELECTION:-true}"
+      ORBIT_DB_PATH: "/data/orbit/orbit.sqlite"
+      ORBIT_SEMANTIC_PROVIDER: "${ORBIT_SEMANTIC_PROVIDER:-local-hybrid}"
+      ORBIT_EMBEDDING_ENDPOINT: "${ORBIT_EMBEDDING_ENDPOINT:-}"
+      ORBIT_EMBEDDING_MODEL: "${ORBIT_EMBEDDING_MODEL:-}"
+      ORBIT_SECRET_KEY: "${ORBIT_SECRET_KEY:-}"
+    deploy:
+      resources:
+        limits:
+          cpus: "2.0"
+          memory: 1G
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/runtime-config"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+  obsidian-orbit-worker:
+    image: obsidian-web:latest
+    container_name: obsidian-orbit-worker
+    labels:
+      com.reel.service: "Reel ORBIT Worker"
+    depends_on:
+      obsidian:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 20s
+    command: ["node", "packages/obsidian-web/dist-worker/workers/cli.js"]
+    volumes:
+      - obsidian_orbit_data:/data/orbit
+    environment:
+      ORBIT_DB_PATH: "/data/orbit/orbit.sqlite"
+      ORBIT_SEMANTIC_PROVIDER: "${ORBIT_SEMANTIC_PROVIDER:-local-hybrid}"
+      ORBIT_EMBEDDING_ENDPOINT: "${ORBIT_EMBEDDING_ENDPOINT:-}"
+      ORBIT_EMBEDDING_MODEL: "${ORBIT_EMBEDDING_MODEL:-}"
+      ORBIT_WORKER_INTERVAL_MS: "${ORBIT_WORKER_INTERVAL_MS:-300000}"
+      ORBIT_SECRET_KEY: "${ORBIT_SECRET_KEY:-}"
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 512M
+    healthcheck:
+      test: ["CMD", "node", "-e", "const fs=require('node:fs'); if (!fs.existsSync('/data/orbit/orbit.sqlite')) process.exit(1);"]
+      interval: 60s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  obsidian_orbit_data:
+    driver: local

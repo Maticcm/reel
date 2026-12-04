@@ -1,0 +1,51 @@
+# Logs & OS junk
+/logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+.idea/
+
+# Dependencies & caches
+node_modules/
+.cache/
+.npm/
+.eslintcache
+.node_repl_history
+*.tsbuildinfo
+
+# Environment secrets
+.env
+.env.*
+!.env.example
+
+# Next.js & build outputs
+.next/
+packages/obsidian-web/.next/
+packages/obsidian-web/.next-*/
+packages/obsidian-web/next-env.d.ts
+packages/obsidian-web/dist-worker/
+packages/obsidian-web/out/
+packages/obsidian-web/build/
+coverage/
+
+# ORBIT local SQLite database & key files
+.orbit-data/
+packages/obsidian-web/.orbit-data/
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Generated service worker
+sw.js
+
+# Playwright & temporary visual verification outputs
+.playwright-cli/
+playwright-report/
+test-results/
+packages/obsidian-web/playwright-report/
+packages/obsidian-web/test-results/
+packages/obsidian-web/reel-*-report/
+packages/obsidian-web/.reel-*-results/
+packages/obsidian-web/.reel-design-detect.json

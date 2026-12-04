@@ -1,0 +1,295 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import { BaseItemKind, type BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
+import {
+  buildMusicStreamUrl,
+  getTrackArtistLabel,
+  groupTracksByDisc,
+  normalizeMusicGenres,
+  sortAlbumTracks
+} from '@/lib/jellyfin/music-queries';
+import {
+  pauseActiveMusicIfPlaying,
+  pauseActiveVideoIfPlaying,
+  useMusicPlayerStore
+} from '@/store/music-player-store';
+import { usePlaybackStore } from '@/store/playback-store';
+import { closeOrbitDb, openOrbitDb } from '../storage/db';
+import { OrbitRepository } from '../storage/repositories';
+import { OrbitMusicRepository } from '../music/repository';
+import { OrbitMusicService } from '../music/service';
+import type { VerifiedJellyfinUser } from '../core/types';
+
+const tempDirs: string[] = [];
+
+afterEach(() => {
+  closeOrbitDb();
+  useMusicPlayerStore.setState({
+    queue: [],
+    currentIndex: -1,
+    playing: false,
+    shuffle: false,
+    repeatMode: 'off',
+    error: null
+  });
+  usePlaybackStore.setState({
+    item: null,
+    paused: true
+  });
+  for (const dir of tempDirs.splice(0, tempDirs.length)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+function makeTrack(partial: Partial<BaseItemDto> & { Id: string; Name: string }): BaseItemDto {
+  return {
+    Type: BaseItemKind.Audio,
+    MediaType: 'Audio',
+    RunTimeTicks: 180 * 10_000_000,
+    ...partial
+  };
+}
+
+describe('Obsidian Music metadata, sorting, and player store', () => {
+  it('sorts multi-disc tracks properly and handles missing tags & compilation albums gracefully', () => {
+    const raw: BaseItemDto[] = [
+      makeTrack({ Id: 't4', Name: 'Disc 2 Opener', ParentIndexNumber: 2, IndexNumber: 1 }),
+      makeTrack({ Id: 't2', Name: 'Unnumbered Track', ParentIndexNumber: null, IndexNumber: null, Artists: [] }),
+      makeTrack({ Id: 't1', Name: 'Intro', ParentIndexNumber: 1, IndexNumber: 1, Artists: ['Artist A'] }),
+      makeTrack({ Id: 't3', Name: 'Disc 2 Second', ParentIndexNumber: 2, IndexNumber: 2, AlbumArtist: 'Various Artists', Artists: ['Guest B'] }),
+      makeTrack({ Id: 't1b', Name: 'Duplicate Name', ParentIndexNumber: 1, IndexNumber: 2 })
+    ];
+
+    const sorted = sortAlbumTracks(raw);
+    expect(sorted.map((t) => t.Id)).toEqual(['t1', 't1b', 't2', 't4', 't3']);
+
+    const groups = groupTracksByDisc(raw);
+    expect(groups).toHaveLength(2);
+    expect(groups.map((g) => g.label)).toEqual(['Disc 1', 'Disc 2']);
+    expect(groups[0]!.tracks.map((t) => t.Id)).toEqual(['t1', 't1b', 't2']);
+    expect(groups[1]!.tracks.map((t) => t.Id)).toEqual(['t4', 't3']);
+
+    expect(getTrackArtistLabel(raw[1]!)).toBe('Unknown Artist');
+    expect(getTrackArtistLabel(raw[3]!)).toBe('Guest B');
+    expect(getTrackArtistLabel({ AlbumArtists: [{ Name: 'Compilation Crew' }] })).toBe('Compilation Crew');
+
+    const primaryUrl = buildMusicStreamUrl('https://jf.local', 'tok-99', 'dev-1', 'u-1', 't-1', false);
+    expect(primaryUrl).toContain('ApiKey=tok-99');
+    expect(primaryUrl).not.toContain('api_key=');
+
+    const fallbackUrl = buildMusicStreamUrl('https://jf.local', 'tok-99', 'dev-1', 'u-1', 't-1', true);
+    expect(fallbackUrl).toContain('ApiKey=tok-99');
+    expect(fallbackUrl).toContain('AudioBitRate=320000');
+
+    expect(
+      normalizeMusicGenres([
+        'Electronic; Dance-Pop; House Music',
+        'electronic, Synthwave',
+        'A Very Long Unreasonably Verbose Compound Genre Label That Exceeds Limit'
+      ])
+    ).toEqual(['Electronic', 'Dance-Pop', 'House Music', 'Synthwave']);
+  });
+
+  it('handles playNext, addToQueue, reorderQueue, repeat modes, shuffle, and mutual playback pause', () => {
+    const a = makeTrack({ Id: 'a', Name: 'Track A' });
+    const b = makeTrack({ Id: 'b', Name: 'Track B' });
+    const c = makeTrack({ Id: 'c', Name: 'Track C' });
+    const d = makeTrack({ Id: 'd', Name: 'Track D' });
+
+    const store = useMusicPlayerStore.getState();
+    expect(store.hydrated).toBe(false);
+    store.playQueue([a, b], 0);
+    expect(useMusicPlayerStore.getState().playing).toBe(true);
+
+    // Queue manipulation
+    store.playNext(c);
+    expect(useMusicPlayerStore.getState().queue.map((t) => t.Id)).toEqual(['a', 'c', 'b']);
+
+    store.addToQueue(d);
+    expect(useMusicPlayerStore.getState().queue.map((t) => t.Id)).toEqual(['a', 'c', 'b', 'd']);
+
+    store.reorderQueue(1, 2);
+    expect(useMusicPlayerStore.getState().queue.map((t) => t.Id)).toEqual(['a', 'b', 'c', 'd']);
+
+    // Repeat one keeps current track on auto advance
+    store.setRepeatMode('one');
+    store.next(true);
+    expect(useMusicPlayerStore.getState().currentIndex).toBe(0);
+
+    // Manual next moves forward, repeat off stops at end
+    store.setRepeatMode('off');
+    useMusicPlayerStore.setState({ currentIndex: 3, playing: true });
+    store.next(true);
+    expect(useMusicPlayerStore.getState().playing).toBe(false);
+
+    // Repeat all wraps to index 0
+    store.setRepeatMode('all');
+    store.next(false);
+    expect(useMusicPlayerStore.getState().currentIndex).toBe(0);
+    expect(useMusicPlayerStore.getState().playing).toBe(true);
+
+    // Mutual playback coordination: video pause / music pause
+    pauseActiveMusicIfPlaying();
+    expect(useMusicPlayerStore.getState().playing).toBe(false);
+
+    usePlaybackStore.setState({ paused: false, item: { Id: 'vid-1', Name: 'Movie' } });
+    pauseActiveVideoIfPlaying();
+    expect(usePlaybackStore.getState().paused).toBe(true);
+  });
+});
+
+describe('ORBIT Music isolated recommendation domain', () => {
+  it('separates music taste profiles from video profiles and never contacts Seerr', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-music-test-'));
+    tempDirs.push(dir);
+    const db = openOrbitDb(path.join(dir, 'orbit.sqlite'));
+    const videoRepo = new OrbitRepository(db);
+    const musicRepo = new OrbitMusicRepository(db);
+    const service = new OrbitMusicService(musicRepo);
+
+    const user: VerifiedJellyfinUser = {
+      serverUrl: 'http://mock-music.local',
+      serverKey: 'srv-music',
+      serverId: 'srv-music',
+      serverName: 'MockMusic',
+      userId: 'user-1',
+      username: 'listener',
+      isAdmin: false,
+      policyHash: 'policy-abc'
+    };
+
+    // Seed an existing Movie/Series taste profile in ORBIT video domain to prove zero cross-pollination.
+    db.prepare(
+      'INSERT INTO orbit_user_profiles (server_key, user_id, model_version, profile_json, confidence_score, updated_at) VALUES (?, ?, ?, ?, ?, ?)'
+    ).run(
+      user.serverKey,
+      user.userId,
+      'v1',
+      JSON.stringify({ tasteVector: { 'genre:sci-fi': 10, 'genre:horror': 8 } }),
+      0.8,
+      Date.now()
+    );
+
+    // Enable Seerr in config to verify Music domain NEVER reads or calls Seerr.
+    videoRepo.saveSeerrConfig({
+      ...videoRepo.getSeerrConfig(user.serverKey),
+      enabled: true,
+      baseUrl: 'http://seerr.forbidden.local',
+      apiKeyEnc: 'enc-dummy'
+    });
+
+    const requestedUrls: string[] = [];
+    const items: BaseItemDto[] = [
+      {
+        Id: 'artist-1',
+        Name: 'Midnight Telemetry',
+        Type: BaseItemKind.MusicArtist,
+        Genres: ['Ambient', 'Electronic'],
+        DateCreated: '2026-01-10T00:00:00Z',
+        UserData: { Key: 'artist-1', IsFavorite: true }
+      },
+      {
+        Id: 'artist-2',
+        Name: 'Acoustic Horizon',
+        Type: BaseItemKind.MusicArtist,
+        Genres: ['Jazz'],
+        DateCreated: '2026-01-12T00:00:00Z'
+      },
+      {
+        Id: 'album-1',
+        Name: 'Signal Drift',
+        Type: BaseItemKind.MusicAlbum,
+        AlbumArtist: 'Midnight Telemetry',
+        Artists: ['Midnight Telemetry'],
+        ArtistItems: [{ Id: 'artist-1', Name: 'Midnight Telemetry' }],
+        Genres: ['Ambient'],
+        ProductionYear: 2025,
+        DateCreated: '2026-01-11T00:00:00Z'
+      },
+      {
+        Id: 'album-2',
+        Name: 'Brass Solitude',
+        Type: BaseItemKind.MusicAlbum,
+        AlbumArtist: 'Acoustic Horizon',
+        Artists: ['Acoustic Horizon'],
+        ArtistItems: [{ Id: 'artist-2', Name: 'Acoustic Horizon' }],
+        Genres: ['Jazz'],
+        ProductionYear: 2024,
+        DateCreated: '2026-01-08T00:00:00Z'
+      },
+      makeTrack({
+        Id: 'track-1',
+        Name: 'Glass Resonance',
+        AlbumId: 'album-1',
+        Album: 'Signal Drift',
+        Artists: ['Midnight Telemetry'],
+        ArtistItems: [{ Id: 'artist-1', Name: 'Midnight Telemetry' }],
+        Genres: ['Ambient'],
+        UserData: { Key: 'track-1', Played: true, IsFavorite: true, PlayCount: 6, LastPlayedDate: new Date().toISOString() }
+      }),
+      makeTrack({
+        Id: 'track-2',
+        Name: 'Warm Sine',
+        AlbumId: 'album-1',
+        Album: 'Signal Drift',
+        Artists: ['Midnight Telemetry'],
+        ArtistItems: [{ Id: 'artist-1', Name: 'Midnight Telemetry' }],
+        Genres: ['Ambient', 'Electronic']
+      }),
+      makeTrack({
+        Id: 'track-3',
+        Name: 'Blue Quartet',
+        AlbumId: 'album-2',
+        Album: 'Brass Solitude',
+        Artists: ['Acoustic Horizon'],
+        ArtistItems: [{ Id: 'artist-2', Name: 'Acoustic Horizon' }],
+        Genres: ['Jazz']
+      })
+    ];
+
+    const mockFetch = (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      requestedUrls.push(url);
+      return new Response(
+        JSON.stringify({ Items: items, TotalRecordCount: items.length }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof fetch;
+
+    service.recordEvent(user, {
+      eventType: 'music_play_complete',
+      itemId: 'track-1'
+    });
+
+    const home = await service.getMusicRecommendations(user, 'token-1', {
+      forceRefresh: true,
+      fetchImpl: mockFetch
+    });
+
+    expect(home.domain).toBe('music');
+    expect(home.itemCount).toBe(items.length);
+    expect(home.shelves.length).toBeGreaterThan(0);
+
+    // Zero Seerr calls, zero Movie/Series contamination
+    expect(requestedUrls.every((u) => !u.includes('seerr') && !u.includes('/api/v1/'))).toBe(true);
+    const allRecIds = home.shelves.flatMap((s) => s.items.map((e) => e.item.Id));
+    expect(allRecIds.length).toBeGreaterThan(0);
+    expect(home.shelves.every((s) => s.items.every((e) => ['Audio', 'MusicAlbum', 'MusicArtist'].includes(e.kind)))).toBe(true);
+
+    const savedProfile = musicRepo.getMusicProfile(user.serverKey, user.userId);
+    expect(savedProfile?.tasteVector['mgenre:sci-fi']).toBeUndefined();
+    expect(savedProfile?.tasteVector['mgenre:ambient']).toBeGreaterThan(0);
+
+    // Negative feedback filters disliked album out
+    service.submitFeedback(user, 'album-2', 'not_interested');
+    const afterDislike = await service.getMusicRecommendations(user, 'token-1', {
+      forceRefresh: false,
+      fetchImpl: mockFetch
+    });
+    const albumsAfter =
+      afterDislike.shelves.find((s) => s.id === 'albums_you_might_like')?.items.map((e) => e.item.Id) ?? [];
+    expect(albumsAfter).not.toContain('album-2');
+  });
+});

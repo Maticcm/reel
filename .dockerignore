@@ -1,0 +1,17 @@
+.git
+.github
+docs
+node_modules
+**/node_modules
+**/.next*
+**/dist-worker
+**/.orbit-data
+**/*.sqlite*
+.env
+.env.*
+**/playwright-report
+**/*-report
+**/*-results
+**/test-results
+.playwright-cli
+*.log

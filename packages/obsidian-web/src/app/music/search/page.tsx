@@ -1,0 +1,192 @@
+'use client';
+
+import { Button } from '@/components/ui/button';
+import { Suspense, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { ArrowLeft, Search, X } from 'lucide-react';
+import { AuthGuard } from '@/components/auth/auth-guard';
+import { MusicAlbumCard, MusicArtistCard, MusicPlaylistCard } from '@/components/music/music-cards';
+import { MusicSubnav } from '@/components/music/music-subnav';
+import { TrackRow } from '@/components/music/track-row';
+import { LiquidGlassSurface } from '@/components/obsidian/liquid-glass';
+import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
+import { fetchMusicSearch, musicQueryKeys } from '@/lib/jellyfin/music-queries';
+import { selectActiveServer, selectActiveSession, useAuthStore } from '@/store/auth-store';
+import { useNavStateStore } from '@/store/nav-state-store';
+import { usePreferencesStore } from '@/store/preferences-store';
+
+export default function MusicSearchPage() {
+  return (
+    <AuthGuard>
+      <Suspense fallback={null}>
+        <MusicSearchContent />
+      </Suspense>
+    </AuthGuard>
+  );
+}
+
+function MusicSearchContent() {
+  const searchParams = useSearchParams();
+  const initialParam = searchParams.get('q') ?? '';
+  const storedQuery = useNavStateStore((s) => s.musicSearchQuery);
+  const setMusicSearchQuery = useNavStateStore((s) => s.setMusicSearchQuery);
+  const initial = initialParam || storedQuery;
+  const [rawQuery, setRawQuery] = useState(initial);
+  const [debounced, setDebounced] = useState(initial.trim());
+
+  const api = useAuthStore((s) => s.getApi());
+  const server = useAuthStore(selectActiveServer);
+  const session = useAuthStore(selectActiveSession);
+  const glassQuality = usePreferencesStore((s) => s.glassQuality);
+  const userId = session?.user.Id;
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setDebounced(rawQuery.trim()), 220);
+    return () => window.clearTimeout(t);
+  }, [rawQuery]);
+
+  const searchQuery = useQuery({
+    queryKey: musicQueryKeys.search(server?.url, userId, debounced),
+    enabled: Boolean(api && userId && debounced.length >= 1),
+    placeholderData: keepPreviousData,
+    queryFn: ({ signal }) => fetchMusicSearch(api!, userId!, debounced, signal)
+  });
+
+  const data = searchQuery.data;
+  const hasResults =
+    (data?.tracks.length ?? 0) > 0 ||
+    (data?.albums.length ?? 0) > 0 ||
+    (data?.artists.length ?? 0) > 0 ||
+    (data?.playlists.length ?? 0) > 0;
+
+  return (
+    <div className="mx-auto w-full max-w-[1500px] px-4 pt-24 pb-16 sm:px-6 lg:px-10 space-y-8">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <Link
+          href="/music"
+          className="inline-flex items-center gap-2 text-sm text-text-secondary hover:text-text-primary"
+        >
+          <ArrowLeft className="size-4" aria-hidden="true" />
+          <span>Back to Music</span>
+        </Link>
+        <MusicSubnav />
+      </div>
+
+      <LiquidGlassSurface
+        tier="medium"
+        glassQuality={glassQuality}
+        className="rounded-[var(--radius-panel)] p-6 sm:p-8 space-y-4"
+      >
+        <h1 className="text-2xl font-bold text-text-primary sm:text-3xl">Search Music</h1>
+        <div className="relative max-w-xl">
+          <Search
+            className="pointer-events-none absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-text-muted"
+            aria-hidden="true"
+          />
+          <Input
+            value={rawQuery}
+            onChange={(e) => {
+              const nextVal = e.target.value;
+              setRawQuery(nextVal);
+              setMusicSearchQuery(nextVal);
+            }}
+            placeholder="Search songs, albums, artists, playlists…"
+            aria-label="Search music library"
+            className="pl-10 pr-10"
+          />
+          {rawQuery ? (
+            <Button
+              variant="bare"
+              size="custom"
+              type="button"
+              aria-label="Clear music search"
+              onClick={() => {
+                setRawQuery('');
+                setDebounced('');
+                setMusicSearchQuery('');
+              }}
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-text-muted hover:text-text-primary cursor-pointer"
+            >
+              <X className="size-4" aria-hidden="true" />
+            </Button>
+          ) : null}
+        </div>
+      </LiquidGlassSurface>
+
+      {searchQuery.isLoading ? (
+        <Skeleton className="h-64 w-full rounded-[var(--radius-panel)]" />
+      ) : null}
+
+      {debounced && !searchQuery.isLoading && !hasResults ? (
+        <LiquidGlassSurface
+          tier="subtle"
+          glassQuality={glassQuality}
+          className="rounded-[var(--radius-panel)] p-8 text-center"
+        >
+          <p className="text-base font-medium text-text-primary">
+            No music matches &ldquo;{debounced}&rdquo;
+          </p>
+          <p className="mt-1 text-sm text-text-muted">
+            Try another track title, artist, or album name.
+          </p>
+        </LiquidGlassSurface>
+      ) : null}
+
+      {data && data.tracks.length > 0 ? (
+        <section aria-label="Songs" className="space-y-3">
+          <h2 className="text-xl font-bold text-text-primary">Songs</h2>
+          <LiquidGlassSurface
+            tier="subtle"
+            glassQuality={glassQuality}
+            className="rounded-[var(--radius-panel)] p-2 sm:p-3 space-y-1"
+          >
+            {data.tracks.map((track, idx) => (
+              <TrackRow
+                key={track.Id ?? idx}
+                track={track}
+                index={idx}
+                queueContext={data.tracks}
+              />
+            ))}
+          </LiquidGlassSurface>
+        </section>
+      ) : null}
+
+      {data && data.albums.length > 0 ? (
+        <section aria-label="Albums" className="space-y-4">
+          <h2 className="text-xl font-bold text-text-primary">Albums</h2>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {data.albums.map((album) => (
+              <MusicAlbumCard key={album.Id} album={album} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {data && data.artists.length > 0 ? (
+        <section aria-label="Artists" className="space-y-4">
+          <h2 className="text-xl font-bold text-text-primary">Artists</h2>
+          <div className="grid grid-cols-2 gap-5 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
+            {data.artists.map((artist) => (
+              <MusicArtistCard key={artist.Id} artist={artist} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {data && data.playlists.length > 0 ? (
+        <section aria-label="Playlists" className="space-y-4">
+          <h2 className="text-xl font-bold text-text-primary">Playlists</h2>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            {data.playlists.map((pl) => (
+              <MusicPlaylistCard key={pl.Id} playlist={pl} />
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </div>
+  );
+}

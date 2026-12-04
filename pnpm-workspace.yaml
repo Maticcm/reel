@@ -1,0 +1,20 @@
+packages:
+  - packages/*
+
+saveExact: true
+# Root package.json allows Node >=24.11.0 <25.0.0; relax strict engine check for transitive devDeps
+engineStrict: false
+packageImportMethod: hardlink
+lockfileIncludeTarballUrl: true
+linkWorkspacePackages: deep
+injectWorkspacePackages: true
+shamefullyHoist: true
+fetchRetries: 15
+strictDepBuilds: false
+dedupePeers: true
+dedupeDirectDeps: true
+
+allowBuilds:
+  esbuild: true
+  pnpm: true
+  unrs-resolver: true

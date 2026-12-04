@@ -1,0 +1,15 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": "./dist-worker",
+    "rootDir": "./src/orbit",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "incremental": false,
+    "tsBuildInfoFile": "./dist-worker/tsconfig.worker.tsbuildinfo"
+  },
+  "include": ["src/orbit/**/*.ts"],
+  "exclude": ["src/orbit/client/**", "src/orbit/tests/**", "node_modules"]
+}

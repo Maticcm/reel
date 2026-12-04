@@ -1,0 +1,512 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
+import { closeOrbitDb, openOrbitDb } from '../storage/db';
+import { OrbitRepository } from '../storage/repositories';
+import { OrbitService } from '../learning/pipeline';
+import { OrbitMemoryCache } from '../cache/memory-cache';
+import { DEFAULT_RANKING_CONFIG } from '../core/config';
+import { mapSeerrAvailability } from '../seerr/client';
+import { decryptSecret, encryptSecret } from '../seerr/crypto';
+import type { VerifiedJellyfinUser } from '../core/types';
+
+const tempDirs: string[] = [];
+
+afterEach(() => {
+  closeOrbitDb();
+  for (const dir of tempDirs.splice(0, tempDirs.length)) {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+interface MockSeerrState {
+  requests: Array<{
+    id: number;
+    status: number;
+    type: 'movie' | 'tv';
+    tmdbId: number;
+    seasons?: number[];
+  }>;
+  approvalMode: 'auto' | 'pending';
+  downloadActiveForTmdb: Set<number>;
+  offline: boolean;
+  callsMade: number;
+}
+
+function makeTestEnv(options?: { withExistingHorizon?: boolean }) {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-seerr-test-'));
+  tempDirs.push(dir);
+  const dbPath = path.join(dir, 'orbit.sqlite');
+  const db = openOrbitDb(dbPath);
+  const repo = new OrbitRepository(db);
+
+  const jfItems: BaseItemDto[] = [
+    {
+      Id: 'jf-solaris',
+      Name: 'Solaris Echo',
+      Type: 'Movie',
+      Genres: ['Sci-Fi', 'Thriller'],
+      Overview: 'Deep space psychological paranoia.',
+      ProductionYear: 2024,
+      CommunityRating: 8.6,
+      ProviderIds: { Tmdb: '5001' },
+      DateCreated: new Date().toISOString(),
+      UserData: { Key: 'jf-solaris', Played: true, IsFavorite: true }
+    },
+    ...(options?.withExistingHorizon
+      ? [
+          {
+            Id: 'jf-horizon-imported',
+            Name: 'Horizon Nine',
+            Type: 'Movie' as const,
+            Genres: ['Sci-Fi', 'Mystery'],
+            ProductionYear: 2025,
+            ProviderIds: { Tmdb: '9901' },
+            DateCreated: new Date().toISOString(),
+            UserData: { Key: 'jf-horizon-imported', Played: false, IsFavorite: false }
+          }
+        ]
+      : [])
+  ];
+
+  const seerrState: MockSeerrState = {
+    requests: [],
+    approvalMode: 'auto',
+    downloadActiveForTmdb: new Set(),
+    offline: false,
+    callsMade: 0
+  };
+
+  const mockFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+
+    // Jellyfin endpoints
+    if (url.startsWith('https://jf.local')) {
+      if (url.includes('IncludeItemTypes=Episode')) {
+        return new Response(JSON.stringify({ Items: [], TotalRecordCount: 0 }), { status: 200 });
+      }
+      if (url.includes('/Items')) {
+        return new Response(JSON.stringify({ Items: jfItems, TotalRecordCount: jfItems.length }), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    }
+
+    // Seerr endpoints
+    seerrState.callsMade += 1;
+    if (seerrState.offline) {
+      return new Response('Seerr offline', { status: 503 });
+    }
+
+    const headers = init?.headers as Record<string, string> | undefined;
+    const apiKey = headers?.['X-Api-Key'] ?? headers?.['x-api-key'];
+    if (apiKey !== 'valid-seerr-secret-key') {
+      return new Response(JSON.stringify({ message: 'Forbidden' }), { status: 401 });
+    }
+
+    if (url.endsWith('/api/v1/status')) {
+      return new Response(JSON.stringify({ version: '2.4.0' }), { status: 200 });
+    }
+    if (url.includes('/api/v1/user/jellyfin/')) {
+      if (url.endsWith('/unmapped-user')) {
+        return new Response('Not found', { status: 404 });
+      }
+      return new Response(JSON.stringify({ id: 42, username: 'alice' }), { status: 200 });
+    }
+    if (url.includes('/api/v1/user?')) {
+      return new Response(JSON.stringify({ results: [{ id: 42, jellyfinUserId: 'admin-1', username: 'alice' }] }), {
+        status: 200
+      });
+    }
+    const allDiscoverItems = [
+      {
+        id: 5001,
+        mediaType: 'movie' as const,
+        title: 'Solaris Echo',
+        genreIds: [878, 53],
+        overview: 'Already in Jellyfin (must deduplicate).',
+        releaseDate: '2024-01-01',
+        voteAverage: 8.6,
+        posterPath: '/p5001.jpg'
+      },
+      {
+        id: 9901,
+        mediaType: 'movie' as const,
+        title: 'Horizon Nine',
+        genreIds: [878, 53],
+        overview: 'Isolated astronaut uncovers time paradox in orbit.',
+        releaseDate: '2025-05-01',
+        voteAverage: 8.4,
+        posterPath: '/p9901.jpg'
+      },
+      {
+        id: 9902,
+        mediaType: 'tv' as const,
+        name: 'Signal Archive',
+        genreIds: [878, 9648],
+        overview: 'Deep space forensic investigation across two timelines.',
+        firstAirDate: '2025-09-10',
+        voteAverage: 8.2,
+        posterPath: '/p9902.jpg'
+      },
+      {
+        id: 9903,
+        mediaType: 'movie' as const,
+        title: 'Alpine Slapstick',
+        genreIds: [35],
+        overview: 'Comedy wedding road trip.',
+        releaseDate: '2024-03-01',
+        voteAverage: 6.1,
+        posterPath: '/p9903.jpg'
+      }
+    ];
+    if (url.includes('/api/v1/search?')) {
+      return new Response(JSON.stringify({ results: [...allDiscoverItems, { id: 888, mediaType: 'person', name: 'Actor' }] }), { status: 200 });
+    }
+    if (url.includes('/api/v1/discover/trending')) {
+      return new Response(JSON.stringify({ results: allDiscoverItems }), { status: 200 });
+    }
+    if (url.includes('/api/v1/discover/movies')) {
+      return new Response(
+        JSON.stringify({ results: allDiscoverItems.filter((i) => i.mediaType === 'movie') }),
+        { status: 200 }
+      );
+    }
+    if (url.includes('/api/v1/discover/tv')) {
+      return new Response(
+        JSON.stringify({ results: allDiscoverItems.filter((i) => i.mediaType === 'tv') }),
+        { status: 200 }
+      );
+    }
+    if (url.includes('/recommendations')) {
+      return new Response(JSON.stringify({ results: [] }), { status: 200 });
+    }
+    if (/\/api\/v1\/movie\/\d+$/.test(url)) {
+      const movieId = Number(url.split('/').pop());
+      const req = seerrState.requests.find((r) => r.type === 'movie' && r.tmdbId === movieId);
+      const isDl = seerrState.downloadActiveForTmdb.has(movieId);
+      return new Response(
+        JSON.stringify({
+          id: movieId,
+          title: movieId === 9901 ? 'Horizon Nine' : `Movie ${movieId}`,
+          overview: 'Isolated astronaut uncovers time paradox.',
+          releaseDate: '2025-05-01',
+          voteAverage: 8.4,
+          genres: [{ id: 878, name: 'Sci-Fi' }],
+          mediaInfo: req
+            ? {
+                id: 700 + movieId,
+                tmdbId: movieId,
+                status: req.status === 1 ? 2 : 3,
+                requests: [{ id: req.id, status: req.status }],
+                downloadStatus: isDl ? [{ size: 1000, sizeLeft: 250 }] : []
+              }
+            : undefined
+        }),
+        { status: 200 }
+      );
+    }
+    if (url.includes('/api/v1/tv/9902')) {
+      const reqs = seerrState.requests.filter((r) => r.type === 'tv' && r.tmdbId === 9902);
+      return new Response(
+        JSON.stringify({
+          id: 9902,
+          name: 'Signal Archive',
+          overview: 'Two-season sci-fi thriller.',
+          firstAirDate: '2025-08-01',
+          voteAverage: 8.2,
+          genres: [{ id: 878, name: 'Sci-Fi' }],
+          seasons: [
+            { seasonNumber: 1, name: 'Season 1', episodeCount: 8 },
+            { seasonNumber: 2, name: 'Season 2', episodeCount: 10 }
+          ],
+          mediaInfo: reqs.length
+            ? {
+                id: 701,
+                tmdbId: 9902,
+                status: 3,
+                requests: reqs.map((r) => ({
+                  id: r.id,
+                  status: r.status,
+                  seasons: (r.seasons ?? []).map((s) => ({ seasonNumber: s, status: r.status }))
+                })),
+                seasons: reqs.flatMap((r) => (r.seasons ?? []).map((s) => ({ seasonNumber: s, status: 3 })))
+              }
+            : undefined
+        }),
+        { status: 200 }
+      );
+    }
+    if (url.endsWith('/api/v1/request') && init?.method === 'POST') {
+      const body = JSON.parse(String(init.body ?? '{}')) as {
+        mediaType: 'movie' | 'tv';
+        mediaId: number;
+        seasons?: number[];
+      };
+      const status = seerrState.approvalMode === 'pending' ? 1 : 2;
+      const newReq = {
+        id: 100 + seerrState.requests.length,
+        status,
+        type: body.mediaType,
+        tmdbId: body.mediaId,
+        seasons: body.seasons
+      };
+      seerrState.requests.push(newReq);
+      return new Response(
+        JSON.stringify({
+          id: newReq.id,
+          status,
+          type: body.mediaType,
+          media: { id: 800, status: status === 1 ? 2 : 3 }
+        }),
+        { status: 201 }
+      );
+    }
+    if (url.includes('/api/v1/request?')) {
+      return new Response(
+        JSON.stringify({
+          results: seerrState.requests.map((r) => ({
+            id: r.id,
+            status: r.status,
+            type: r.type,
+            media: {
+              id: 800,
+              tmdbId: r.tmdbId,
+              status: r.status === 1 ? 2 : 3,
+              downloadStatus: seerrState.downloadActiveForTmdb.has(r.tmdbId)
+                ? [{ size: 1000, sizeLeft: 500 }]
+                : []
+            }
+          }))
+        }),
+        { status: 200 }
+      );
+    }
+
+    return new Response('Not found', { status: 404 });
+  }) as typeof fetch;
+
+  const service = new OrbitService(repo, new OrbitMemoryCache(), DEFAULT_RANKING_CONFIG, dbPath);
+  // Inject mockFetch cleanly onto seerr service via reflection-free helper test override
+  const adminUser: VerifiedJellyfinUser = {
+    serverUrl: 'https://jf.local',
+    serverKey: 'srv-seerr-1',
+    serverId: 'srv-seerr-1',
+    serverName: 'Home',
+    userId: 'admin-1',
+    username: 'Alice',
+    isAdmin: true,
+    policyHash: 'pol-admin'
+  };
+  const regularUser: VerifiedJellyfinUser = {
+    serverUrl: 'https://jf.local',
+    serverKey: 'srv-seerr-1',
+    serverId: 'srv-seerr-1',
+    serverName: 'Home',
+    userId: 'user-2',
+    username: 'Bob',
+    isAdmin: false,
+    policyHash: 'pol-bob'
+  };
+  const unmappedUser: VerifiedJellyfinUser = {
+    ...regularUser,
+    userId: 'unmapped-user',
+    username: 'UnmappedStranger'
+  };
+
+  return { dir, dbPath, repo, service, jfItems, seerrState, mockFetch, adminUser, regularUser, unmappedUser };
+}
+
+describe('ORBIT x Seerr Integration (Opt-In, Encrypted Secrets, Deduplication, Requests & Policies)', () => {
+  it('searches external titles read-only and deduplicates only the current user accessible index', async () => {
+    const { service, adminUser, regularUser, unmappedUser, mockFetch, seerrState } = makeTestEnv();
+    await expect(service.seerr.search(regularUser, 'Solaris', mockFetch)).rejects.toThrow(/unavailable/i);
+    service.seerr.updateAdminConfig(adminUser, { enabled: true, baseUrl: 'http://seerr.local:5055', apiKey: 'valid-seerr-secret-key', externalRecsEnabled: true, allowNonAdminRequests: false });
+    await service.getHomeRecommendations(regularUser, 'tok', { forceRefresh: true, fetchImpl: mockFetch });
+    const result = await service.seerr.search(regularUser, 'Solaris', mockFetch);
+    expect(result.items.some((item) => item.tmdbId === 5001)).toBe(false);
+    expect(result.items.some((item) => item.tmdbId === 9901)).toBe(true);
+    expect(result.items.some((item) => item.tmdbId === 888)).toBe(false);
+    const other = await service.seerr.search(unmappedUser, 'Solaris', mockFetch);
+    expect(other.items.some((item) => item.tmdbId === 5001)).toBe(true);
+    expect(JSON.stringify(other)).not.toContain('jf-solaris');
+    expect(seerrState.requests).toEqual([]);
+    expect(service.seerr.getPublicStatus(regularUser).canRequest).toBe(false);
+  });
+  it('remains disabled by default, makes zero external calls until configured, and never exposes API keys', async () => {
+    const { service, adminUser, regularUser, seerrState, mockFetch } = makeTestEnv();
+
+    // Disabled by default
+    expect(service.seerr.getPublicStatus(regularUser).enabled).toBe(false);
+    const homeDisabled = await service.getHomeRecommendations(regularUser, 'tok', { fetchImpl: mockFetch });
+    expect(homeDisabled.seerrEnabled).toBe(false);
+    expect(homeDisabled.externalShelves ?? []).toEqual([]);
+    expect(seerrState.callsMade).toBe(0);
+
+    // Non-admin blocked from viewing or modifying Seerr admin config
+    expect(() => service.seerr.getAdminConfig(regularUser)).toThrow();
+    expect(() => service.seerr.updateAdminConfig(regularUser, { enabled: true })).toThrow();
+
+    // Encrypt / decrypt verification & SSRF check
+    const cipher = encryptSecret('seerr-top-secret');
+    expect(cipher).not.toContain('seerr-top-secret');
+    expect(decryptSecret(cipher)).toBe('seerr-top-secret');
+
+    expect(() =>
+      service.seerr.updateAdminConfig(adminUser, {
+        enabled: true,
+        baseUrl: 'http://169.254.169.254/latest',
+        apiKey: 'valid-seerr-secret-key'
+      })
+    ).toThrow();
+
+    // Admin saves config -> returns hasApiKey: true and NEVER leaks plaintext key
+    const publicCfg = service.seerr.updateAdminConfig(adminUser, {
+      enabled: true,
+      baseUrl: 'http://seerr.local:5055',
+      apiKey: 'valid-seerr-secret-key',
+      externalRecsEnabled: true
+    });
+    expect(publicCfg.enabled).toBe(true);
+    expect(publicCfg.hasApiKey).toBe(true);
+    expect(JSON.stringify(publicCfg)).not.toContain('valid-seerr-secret-key');
+
+    const testRes = await service.seerr.testConnection(adminUser, undefined, mockFetch);
+    expect(testRes.ok).toBe(true);
+    expect(testRes.version).toBe('2.4.0');
+  });
+
+  it('deduplicates Jellyfin TMDB titles, ranks external candidates with taste fit, and respects approval/duplicate/download states', async () => {
+    const { repo, service, adminUser, regularUser, unmappedUser, seerrState, mockFetch, jfItems } =
+      makeTestEnv();
+
+    service.seerr.updateAdminConfig(adminUser, {
+      enabled: true,
+      baseUrl: 'http://seerr.local:5055',
+      apiKey: 'valid-seerr-secret-key',
+      externalRecsEnabled: true,
+      requestPolicy: 'mapped_user_only'
+    });
+
+    // Fetch home -> Solaris Echo (tmdbId 5001) MUST be deduplicated; Horizon Nine (9901) ranked ahead of comedy
+    const home = await service.getHomeRecommendations(regularUser, 'tok', {
+      forceRefresh: true,
+      fetchImpl: mockFetch
+    });
+    expect(home.seerrEnabled).toBe(true);
+    expect(home.externalShelves).toHaveLength(1);
+    const extItems = home.externalShelves![0]!.items;
+    expect(extItems.some((i) => i.tmdbId === 5001)).toBe(false);
+    expect(extItems.some((i) => i.tmdbId === 9901)).toBe(true);
+    expect(extItems[0]?.tmdbId).toBe(9901); // Sci-Fi Thriller matches watched Solaris Echo better than Comedy
+
+    // Strict mapped_user_only policy blocks unmapped user cleanly without bypassing Seerr permissions
+    await expect(
+      service.seerr.requestTitle(unmappedUser, { mediaType: 'movie', tmdbId: 9901 }, mockFetch)
+    ).rejects.toThrow(/not mapped/i);
+
+    // Pending approval workflow preserved truthfully
+    seerrState.approvalMode = 'pending';
+    const movieReq = await service.seerr.requestTitle(
+      regularUser,
+      { mediaType: 'movie', tmdbId: 9901 },
+      mockFetch
+    );
+    expect(movieReq.pendingApproval).toBe(true);
+    expect(movieReq.availability).toBe('pending_approval');
+
+    // Duplicate movie request rejected
+    await expect(
+      service.seerr.requestTitle(regularUser, { mediaType: 'movie', tmdbId: 9901 }, mockFetch)
+    ).rejects.toThrow(/already been requested/i);
+
+    // Downloading state ONLY reported when downloadStatus is non-empty
+    const withoutDl = mapSeerrAvailability({
+      mediaInfo: { status: 3, downloadStatus: [] }
+    });
+    expect(withoutDl.state).toBe('requested');
+    expect(withoutDl.isDownloading).toBe(false);
+
+    seerrState.requests[0]!.status = 2; // approved
+    seerrState.downloadActiveForTmdb.add(9901);
+    const dlDetail = await service.seerr.getTitleDetail(regularUser, 'movie', 9901, mockFetch);
+    expect(dlDetail.availability).toBe('downloading');
+    expect(dlDetail.downloadProgress).toBe(75);
+
+    // TV season request: Season 1 only, rejects duplicate Season 1, allows Season 2 separately
+    seerrState.approvalMode = 'auto';
+    const tvS1 = await service.seerr.requestTitle(
+      regularUser,
+      { mediaType: 'tv', tmdbId: 9902, seasons: [1] },
+      mockFetch
+    );
+    expect(tvS1.availability).toBe('requested');
+    expect(tvS1.request.seasons).toEqual([1]);
+
+    await expect(
+      service.seerr.requestTitle(regularUser, { mediaType: 'tv', tmdbId: 9902, seasons: [1] }, mockFetch)
+    ).rejects.toThrow(/already been requested/i);
+
+    const tvS2 = await service.seerr.requestTitle(
+      regularUser,
+      { mediaType: 'tv', tmdbId: 9902, seasons: [2] },
+      mockFetch
+    );
+    expect(tvS2.request.seasons).toEqual([2]);
+
+    // Availability transition: once Jellyfin imports tmdbId 9901, status flips to Available + jellyfinItemId
+    jfItems.push({
+      Id: 'jf-horizon-9',
+      Name: 'Horizon Nine',
+      Type: 'Movie',
+      Genres: ['Sci-Fi'],
+      ProviderIds: { Tmdb: '9901' },
+      DateCreated: new Date().toISOString()
+    });
+    repo.clearSeerrCache(regularUser.serverKey);
+    await service.getHomeRecommendations(regularUser, 'tok', {
+      forceRefresh: true,
+      fetchImpl: mockFetch
+    });
+    const detailAfterImport = await service.seerr.getTitleDetail(regularUser, 'movie', 9901, mockFetch);
+    expect(detailAfterImport.availability).toBe('available');
+    expect(detailAfterImport.jellyfinItemId).toBe('jf-horizon-9');
+
+    // Sync updates persisted request record
+    const synced = await service.seerr.syncUserRequests(regularUser, mockFetch);
+    expect(synced.find((r) => r.tmdbId === 9901)?.requestStatus).toBe('available');
+
+    // Opt-in auto-request respects disabled default and enforces daily quota when enabled
+    const autoOff = await service.seerr.runOptInAutoRequestCheck(
+      regularUser,
+      [{ mediaType: 'movie', tmdbId: 9903 }],
+      mockFetch
+    );
+    expect(autoOff.skippedReason).toBe('auto_request_disabled');
+
+    service.seerr.updateAdminConfig(adminUser, {
+      autoRequestEnabled: true,
+      autoRequestQuotaDaily: 1
+    });
+    const autoOn = await service.seerr.runOptInAutoRequestCheck(
+      regularUser,
+      [
+        { mediaType: 'movie', tmdbId: 9903 },
+        { mediaType: 'movie', tmdbId: 9904 }
+      ],
+      mockFetch
+    );
+    expect(autoOn.requestedCount).toBe(1);
+
+    // Seerr outage never breaks Jellyfin local ORBIT shelves
+    seerrState.offline = true;
+    repo.clearSeerrCache(regularUser.serverKey);
+    const homeOffline = await service.getHomeRecommendations(regularUser, 'tok', {
+      forceRefresh: true,
+      fetchImpl: mockFetch
+    });
+    expect(homeOffline.shelves.length).toBeGreaterThan(0);
+    expect(homeOffline.externalShelves ?? []).toEqual([]);
+  });
+});

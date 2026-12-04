@@ -1,0 +1,426 @@
+'use client';
+
+import { useCallback, useContext, useEffect, useMemo, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
+import type { Api } from '@jellyfin/sdk';
+import { BaseItemKind, ItemFields, ItemFilter, type BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
+import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
+import {
+  fetchBrowseGenres,
+  fetchBrowsePage,
+  fetchHomeShelves,
+  fetchOrderedItemsByIds,
+  obsidianQueryKeys
+} from '@/lib/jellyfin/queries';
+import { detailItemOptions } from '@/lib/jellyfin/media-detail';
+import {
+  fetchAlbumDetail,
+  fetchArtistDetail,
+  fetchMusicFavorites,
+  fetchMusicGenreDetail,
+  fetchMusicHome,
+  fetchMusicPlaylists,
+  fetchPlaylistDetail,
+  musicQueryKeys
+} from '@/lib/jellyfin/music-queries';
+import { createJellyfinApi } from '@/lib/jellyfin/client';
+import {
+  fetchOrbitHome,
+  fetchOrbitMusicHome,
+  fetchOrbitStatus,
+  fetchSeerrTitleDetail,
+  orbitQueryKeys
+} from '@/orbit/client/orbit-client';
+import { selectActiveServer, selectActiveSession, useAuthStore } from '@/store/auth-store';
+import { useNavStateStore } from '@/store/nav-state-store';
+import { useWatchlistStore } from '@/store/watchlist-store';
+
+const PREFETCH_COOLDOWN_MS = 30_000;
+const MAX_CONCURRENT_PREFETCH = 2;
+
+const lastPrefetchByHref = new Map<string, number>();
+let activeDataPrefetches = 0;
+
+export function clearPrefetchHistory(): void {
+  lastPrefetchByHref.clear();
+  activeDataPrefetches = 0;
+}
+
+export function canPrefetchData(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const nav = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  };
+  const conn = nav.connection;
+  if (conn?.saveData) return false;
+  if (conn?.effectiveType === '2g' || conn?.effectiveType === 'slow-2g') {
+    return false;
+  }
+  return true;
+}
+
+function trackBoundedPrefetch(fn: () => Promise<unknown>): void {
+  if (activeDataPrefetches >= MAX_CONCURRENT_PREFETCH) return;
+  activeDataPrefetches += 1;
+  void fn()
+    .catch(() => undefined)
+    .finally(() => {
+      activeDataPrefetches = Math.max(0, activeDataPrefetches - 1);
+    });
+}
+
+export interface PrefetchRouteParams {
+  href: string;
+  router: Pick<ReturnType<typeof useRouter>, 'prefetch'>;
+  queryClient?: QueryClient | null;
+  api: Api | null;
+  serverUrl?: string;
+  userId?: string;
+  myListIds?: string[];
+}
+
+type RouteDataParams = Omit<PrefetchRouteParams, 'router'>;
+type ScheduleData = (task: () => Promise<unknown>, optional?: boolean) => void;
+
+export function prefetchRouteWithData(params: PrefetchRouteParams): void {
+  const { href, router } = params;
+  if (!href || !href.startsWith('/')) return;
+  const now = Date.now();
+  const prevAt = lastPrefetchByHref.get(href);
+  if (prevAt && now - prevAt < PREFETCH_COOLDOWN_MS) return;
+  lastPrefetchByHref.set(href, now);
+  if (lastPrefetchByHref.size > 160) {
+    const oldest = lastPrefetchByHref.keys().next().value;
+    if (oldest) lastPrefetchByHref.delete(oldest);
+  }
+  try { router.prefetch(href); } catch { /* Router mocks may not implement prefetch. */ }
+  if (canPrefetchData()) scheduleRouteData(params, trackBoundedPrefetch);
+}
+
+/** Explicit navigation always prepares its essential data, even when speculative work is busy. */
+export async function prepareRouteData(params: RouteDataParams): Promise<void> {
+  const pending: Promise<unknown>[] = [];
+  scheduleRouteData(params, (task, optional) => {
+    if (!optional) pending.push(task());
+  }, true);
+  // Failed queries stay in the query cache so the destination can render its own error state.
+  await Promise.allSettled(pending);
+}
+
+function scheduleRouteData({ href, queryClient, api, serverUrl, userId, myListIds = [] }: RouteDataParams,
+  schedule: ScheduleData, reuseErrors = false): void {
+  if (!queryClient || !api || !serverUrl || !userId) return;
+  // A completed hover/focus request may already have failed. Reuse that state
+  // during the click handoff rather than issuing the exact request again.
+  const prefetchQuery: QueryClient['prefetchQuery'] = (options) =>
+    reuseErrors && queryClient.getQueryState(options.queryKey)?.status === 'error'
+      ? Promise.resolve() : queryClient.prefetchQuery(options);
+  const prefetchInfiniteQuery: QueryClient['prefetchInfiniteQuery'] = (options) =>
+    reuseErrors && queryClient.getQueryState(options.queryKey)?.status === 'error'
+      ? Promise.resolve() : queryClient.prefetchInfiniteQuery(options);
+  const pathname = href.split('?')[0]?.split('#')[0] ?? href;
+
+  if (pathname === '/') {
+    schedule(() =>
+      prefetchQuery({
+        queryKey: obsidianQueryKeys.home(serverUrl, userId),
+        queryFn: ({ signal }) => fetchHomeShelves(api, userId, signal)
+      })
+    );
+    schedule(() =>
+      prefetchQuery({
+        queryKey: orbitQueryKeys.home(serverUrl, userId),
+        queryFn: ({ signal }) => fetchOrbitHome({ signal })
+      }),
+      true
+    );
+    return;
+  }
+
+  if (pathname === '/movies' || pathname === '/series' || pathname.startsWith('/library/')) {
+    const parentId = pathname.startsWith('/library/') ? decodeURIComponent(pathname.slice('/library/'.length)) : undefined;
+    const isSeries = pathname === '/series';
+    const itemTypes = parentId ? [] : [isSeries ? BaseItemKind.Series : BaseItemKind.Movie];
+    const typesKey = itemTypes.join(',');
+    const navBrowse = useNavStateStore.getState().getBrowseState(parentId ? `library:${parentId}` : typesKey);
+
+    if (parentId) schedule(() => prefetchQuery({
+      queryKey: obsidianQueryKeys.libraryMeta(serverUrl, userId, parentId),
+      queryFn: async ({ signal }) => (await getLibraryApi(api).getItem({ itemId: parentId, userId }, { signal })).data.Name ?? 'Library'
+    }));
+
+    schedule(() =>
+      prefetchQuery({
+        queryKey: obsidianQueryKeys.browseFilters(serverUrl, userId, parentId, typesKey),
+        queryFn: ({ signal }) => fetchBrowseGenres(api, userId, { parentId, includeItemTypes: itemTypes, signal }),
+        staleTime: 10 * 60_000
+      }),
+      true
+    );
+    schedule(() =>
+      prefetchInfiniteQuery({
+        queryKey: obsidianQueryKeys.browseCatalog(serverUrl, userId, {
+          parentId,
+          typesKey,
+          sortId: navBrowse.sortId,
+          selectedGenre: navBrowse.selectedGenre,
+          onlyUnwatched: navBrowse.onlyUnwatched,
+          onlyFavorites: navBrowse.onlyFavorites,
+          only4K: navBrowse.only4K,
+          decade: navBrowse.decade
+        }),
+        initialPageParam: 0 as number,
+        getNextPageParam: () => undefined as number | undefined,
+        queryFn: ({ pageParam, signal }) =>
+          fetchBrowsePage(api, userId, {
+            parentId,
+            includeItemTypes: itemTypes,
+            sortId: navBrowse.sortId,
+            selectedGenre: navBrowse.selectedGenre,
+            onlyUnwatched: navBrowse.onlyUnwatched,
+            onlyFavorites: navBrowse.onlyFavorites,
+            only4K: navBrowse.only4K,
+            decade: navBrowse.decade,
+            startIndex: typeof pageParam === 'number' ? pageParam : 0,
+            signal
+          })
+      })
+    );
+    return;
+  }
+
+  if (pathname === '/music') {
+    schedule(() =>
+      prefetchQuery({
+        queryKey: musicQueryKeys.home(serverUrl, userId),
+        queryFn: ({ signal }) => fetchMusicHome(api, userId, signal)
+      })
+    );
+    schedule(() =>
+      prefetchQuery({
+        queryKey: orbitQueryKeys.musicHome(serverUrl, userId),
+        queryFn: ({ signal }) => fetchOrbitMusicHome(false, signal)
+      }),
+      true
+    );
+    return;
+  }
+
+  if (pathname === '/music/favorites') {
+    schedule(() =>
+      prefetchQuery({
+        queryKey: musicQueryKeys.favorites(serverUrl, userId),
+        queryFn: ({ signal }) => fetchMusicFavorites(api, userId, signal)
+      })
+    );
+    return;
+  }
+
+  if (pathname === '/music/playlists') {
+    schedule(() =>
+      prefetchQuery({
+        queryKey: musicQueryKeys.playlists(serverUrl, userId),
+        queryFn: ({ signal }) => fetchMusicPlaylists(api, userId, signal)
+      })
+    );
+    return;
+  }
+
+  if (pathname === '/my-list') {
+    const myListIdsKey = myListIds.join(',');
+    schedule(() =>
+      prefetchQuery({
+        queryKey: obsidianQueryKeys.myListPage(serverUrl, userId, myListIdsKey),
+        queryFn: async ({ signal }) => {
+          const libraryApi = getLibraryApi(api);
+          const fields = [ItemFields.Overview, ItemFields.MediaSources, ItemFields.MediaStreams];
+          const [myListItems, favRes, resumeRes] = await Promise.allSettled([
+            myListIds.length > 0
+              ? fetchOrderedItemsByIds(api, userId, myListIds, signal)
+              : Promise.resolve([] as BaseItemDto[]),
+            libraryApi.getItems(
+              {
+                userId,
+                recursive: true,
+                filters: [ItemFilter.IsFavorite],
+                includeItemTypes: [BaseItemKind.Movie, BaseItemKind.Series, BaseItemKind.Episode],
+                limit: 48,
+                fields
+              },
+              { signal }
+            ),
+            libraryApi.getResumeItems({ userId, limit: 36, fields }, { signal })
+          ]);
+          return {
+            myListItems: myListItems.status === 'fulfilled' ? myListItems.value : [],
+            favoriteItems: favRes.status === 'fulfilled' ? (favRes.value.data.Items ?? []) : [],
+            continueItems: resumeRes.status === 'fulfilled' ? (resumeRes.value.data.Items ?? []) : []
+          };
+        }
+      })
+    );
+    return;
+  }
+
+  if (pathname === '/settings') {
+    schedule(() =>
+      prefetchQuery({
+        queryKey: orbitQueryKeys.status(serverUrl, userId),
+        queryFn: ({ signal }) => fetchOrbitStatus(false, signal)
+      }),
+      true
+    );
+    return;
+  }
+
+  if (pathname.startsWith('/item/')) {
+    const id = pathname.slice('/item/'.length).split('/')[0];
+    if (id) {
+      schedule(() => prefetchQuery(detailItemOptions(api, serverUrl, userId, id)));
+    }
+    return;
+  }
+
+  if (pathname.startsWith('/music/album/')) {
+    const id = pathname.slice('/music/album/'.length).split('/')[0];
+    if (id) {
+      schedule(() =>
+        prefetchQuery({
+          queryKey: musicQueryKeys.album(serverUrl, userId, id),
+          queryFn: ({ signal }) => fetchAlbumDetail(api, userId, id, signal)
+        })
+      );
+    }
+    return;
+  }
+
+  if (pathname.startsWith('/music/artist/')) {
+    const id = pathname.slice('/music/artist/'.length).split('/')[0];
+    if (id) {
+      schedule(() =>
+        prefetchQuery({
+          queryKey: musicQueryKeys.artist(serverUrl, userId, id),
+          queryFn: ({ signal }) => fetchArtistDetail(api, userId, id, signal)
+        })
+      );
+    }
+    return;
+  }
+
+  if (pathname.startsWith('/music/playlists/')) {
+    const id = pathname.slice('/music/playlists/'.length).split('/')[0];
+    if (id) {
+      schedule(() =>
+        prefetchQuery({
+          queryKey: musicQueryKeys.playlistDetail(serverUrl, userId, id),
+          queryFn: ({ signal }) => fetchPlaylistDetail(api, userId, id, signal)
+        })
+      );
+    }
+    return;
+  }
+
+  if (pathname.startsWith('/music/genre/')) {
+    const rawName = pathname.slice('/music/genre/'.length).split('/')[0];
+    if (rawName) {
+      const genreName = decodeURIComponent(rawName);
+      schedule(() =>
+        prefetchQuery({
+          queryKey: musicQueryKeys.genre(serverUrl, userId, genreName),
+          queryFn: ({ signal }) => fetchMusicGenreDetail(api, userId, genreName, signal)
+        })
+      );
+    }
+    return;
+  }
+
+  if (pathname.startsWith('/discover/')) {
+    const parts = pathname.slice('/discover/'.length).split('/');
+    const mediaType = parts[0];
+    const tmdbId = Number(parts[1]);
+    if ((mediaType === 'movie' || mediaType === 'tv') && Number.isFinite(tmdbId) && tmdbId > 0) {
+      schedule(() =>
+        prefetchQuery({
+          queryKey: orbitQueryKeys.seerrTitle(serverUrl, userId, mediaType, tmdbId),
+          queryFn: ({ signal }) => fetchSeerrTitleDetail(mediaType, tmdbId, signal)
+        })
+      );
+    }
+  }
+}
+
+export function useIntentPrefetch(href: string | null | undefined, delayMs = 80) {
+  const router = useRouter();
+  const queryClient = useContext(QueryClientContext) ?? null;
+  const server = useAuthStore(selectActiveServer);
+  const session = useAuthStore(selectActiveSession);
+  const myListIds = useWatchlistStore((s) => s.myListIds);
+
+  const serverUrl = server?.url;
+  const accessToken = session?.accessToken;
+  const userId = session?.user.Id;
+  const api = useMemo(
+    () => (serverUrl ? createJellyfinApi(serverUrl, accessToken) : null),
+    [serverUrl, accessToken]
+  );
+
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) {
+        window.clearTimeout(timerRef.current);
+      }
+    };
+  }, []);
+
+  const trigger = useCallback(() => {
+    if (!href) return;
+    prefetchRouteWithData({
+      href,
+      router,
+      queryClient,
+      api,
+      serverUrl,
+      userId,
+      myListIds
+    });
+  }, [href, router, queryClient, api, serverUrl, userId, myListIds]);
+
+  const onMouseEnter = useCallback(() => {
+    if (!href) return;
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+    }
+    timerRef.current = window.setTimeout(() => {
+      timerRef.current = null;
+      trigger();
+    }, delayMs);
+  }, [href, delayMs, trigger]);
+
+  const onMouseLeave = useCallback(() => {
+    if (timerRef.current !== null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
+
+  const onFocus = useCallback(() => {
+    trigger();
+  }, [trigger]);
+
+  const onTouchStart = useCallback(() => {
+    trigger();
+  }, [trigger]);
+
+  return {
+    trigger,
+    handlers: {
+      onMouseEnter,
+      onMouseLeave,
+      onFocus,
+      onTouchStart
+    }
+  };
+}

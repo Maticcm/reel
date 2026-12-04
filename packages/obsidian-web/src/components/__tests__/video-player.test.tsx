@@ -1,0 +1,330 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, fireEvent, render, screen } from '@testing-library/react';
+import { PlayMethod } from '@jellyfin/sdk/lib/generated-client';
+import { useAuthStore } from '@/store/auth-store';
+import { usePlaybackStore } from '@/store/playback-store';
+import { PlayerTimeline } from '../player/player-timeline';
+import { VideoPlayer } from '../player/video-player';
+
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({
+    push: vi.fn(),
+    replace: vi.fn(),
+    back: vi.fn()
+  })
+}));
+
+describe('Obsidian Cinema Player', () => {
+  it('shows recovery controls when the browser cannot decode a stream', () => {
+    // Setup below is provided by beforeEach, including a mocked playback startup.
+    render(<VideoPlayer itemId="movie-1" />);
+    usePlaybackStore.setState({ mediaSource: { Id: 'source', SupportsTranscoding: false } });
+    fireEvent.error(document.querySelector('video')!);
+    expect(screen.getByRole('heading', { name: 'Playback interrupted' })).toBeInTheDocument();
+    expect(screen.getByText(/This browser could not decode the video/)).toBeInTheDocument();
+  });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
+    useAuthStore.setState({
+      initialized: true,
+      initializing: false,
+      activeServerUrl: 'https://mock.local',
+      servers: [
+        {
+          url: 'https://mock.local',
+          id: 'srv-1',
+          name: 'Test Server',
+          version: '10.10.0',
+          startupWizardCompleted: true,
+          quickConnectEnabled: false,
+          branding: {},
+          publicUsers: []
+        }
+      ],
+      sessions: {
+        'https://mock.local': {
+          accessToken: 'token-123',
+          user: { Id: 'user-1', Name: 'Alex' }
+        }
+      }
+    });
+
+    usePlaybackStore.setState({
+      loading: false,
+      error: null,
+      item: {
+        Id: 'movie-1',
+        Name: 'Meridian Protocol',
+        RunTimeTicks: 600_000_000_0
+      },
+      streamUrl: null,
+      playMethod: PlayMethod.DirectPlay,
+      audioStreams: [],
+      externalSubtitles: [],
+      activeAudioIndex: null,
+      activeSubtitleIndex: null,
+      chapters: [
+        { Name: 'Cold Open', StartPositionTicks: 0 },
+        { Name: 'Relay Breach', StartPositionTicks: 1_200_000_000 }
+      ],
+      segments: [
+        {
+          Id: 'intro-1',
+          ItemId: 'movie-1',
+          Type: 'Intro',
+          StartTicks: 50_000_000,
+          EndTicks: 900_000_000
+        }
+      ],
+      queue: [],
+      queueIndex: 0,
+      currentTimeSec: 12,
+      durationSec: 600,
+      paused: false,
+      buffering: false,
+      playbackRate: 1,
+      volume: 1,
+      muted: false,
+      forceTranscode: false,
+      startPlayback: vi.fn().mockResolvedValue(undefined),
+      stopPlayback: vi.fn().mockResolvedValue(undefined),
+      reportPlaybackProgress: vi.fn().mockResolvedValue(undefined)
+    });
+  });
+
+  afterEach(() => {
+    delete document.documentElement.dataset.obsidianPlayer;
+  });
+
+  it('clears stale buffering when time advances without a playing event', () => {
+    render(<VideoPlayer itemId="movie-1" />);
+    const video = document.querySelector('video')!;
+    let ready: number = HTMLMediaElement.HAVE_CURRENT_DATA;
+    Object.defineProperties(video, {
+      paused: { configurable: true, value: false },
+      readyState: { configurable: true, get: () => ready }
+    });
+    video.currentTime = 12;
+    fireEvent.play(video);
+    fireEvent.waiting(video);
+    expect(usePlaybackStore.getState().buffering).toBe(true);
+    fireEvent.timeUpdate(video);
+    expect(usePlaybackStore.getState().buffering).toBe(true);
+    video.currentTime = 12.3;
+    fireEvent.timeUpdate(video);
+    expect(usePlaybackStore.getState().buffering).toBe(false);
+    ready = HTMLMediaElement.HAVE_ENOUGH_DATA;
+    fireEvent.waiting(video);
+    expect(usePlaybackStore.getState().buffering).toBe(false);
+  });
+
+  it('clears buffering on readiness, seek completion, pause and end', () => {
+    render(<VideoPlayer itemId="movie-1" />);
+    const video = document.querySelector('video')!;
+    let ready: number = HTMLMediaElement.HAVE_CURRENT_DATA;
+    let seeking = false;
+    Object.defineProperties(video, {
+      paused: { configurable: true, value: false },
+      readyState: { configurable: true, get: () => ready },
+      seeking: { configurable: true, get: () => seeking }
+    });
+    fireEvent.waiting(video);
+    seeking = true;
+    video.currentTime = 90;
+    fireEvent.seeking(video);
+    fireEvent.timeUpdate(video);
+    expect(usePlaybackStore.getState().buffering).toBe(true);
+    ready = HTMLMediaElement.HAVE_ENOUGH_DATA;
+    seeking = false;
+    fireEvent.seeked(video);
+    expect(usePlaybackStore.getState().buffering).toBe(false);
+    ready = HTMLMediaElement.HAVE_CURRENT_DATA;
+    fireEvent.waiting(video);
+    ready = HTMLMediaElement.HAVE_FUTURE_DATA;
+    fireEvent.canPlay(video);
+    expect(usePlaybackStore.getState().buffering).toBe(false);
+    ready = HTMLMediaElement.HAVE_CURRENT_DATA;
+    fireEvent.waiting(video);
+    fireEvent.pause(video);
+    expect(usePlaybackStore.getState().buffering).toBe(false);
+    fireEvent.play(video);
+    fireEvent.waiting(video);
+    fireEvent.ended(video);
+    expect(usePlaybackStore.getState()).toMatchObject({ buffering: false, paused: true });
+  });
+
+  it('commits seeks via keyboard arrows on PlayerTimeline', () => {
+    const onScrubCommit = vi.fn();
+    render(
+      <PlayerTimeline
+        currentTimeSec={30}
+        durationSec={600}
+        bufferedRanges={[{ start: 0, end: 120 }]}
+        chapters={[{ Name: 'Intro', StartPositionTicks: 100_000_000 }]}
+        segments={[]}
+        onScrubPreview={vi.fn()}
+        onScrubCommit={onScrubCommit}
+      />
+    );
+
+    const slider = screen.getByRole('slider', { name: 'Seek timeline' });
+    expect(slider).toHaveAttribute('aria-valuenow', '30');
+
+    fireEvent.keyDown(slider, { key: 'ArrowRight' });
+    expect(onScrubCommit).toHaveBeenCalledWith(40);
+
+    fireEvent.keyDown(slider, { key: 'ArrowLeft', shiftKey: true });
+    expect(onScrubCommit).toHaveBeenCalledWith(0);
+  });
+
+  it('locks viewport gutter on mount, cycles aspect modes, and shows Skip Intro segment CTA', () => {
+    const { unmount } = render(<VideoPlayer itemId="movie-1" />);
+
+    expect(document.documentElement.dataset.obsidianPlayer).toBe('active');
+    expect(
+      screen.getByRole('heading', { name: 'Meridian Protocol', level: 1 })
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Skip intro' })).toBeInTheDocument();
+
+    const videoEl = document.querySelector('video');
+    expect(videoEl?.className).toContain('object-contain');
+
+    const aspectBtn = screen.getByRole('button', {
+      name: /Aspect ratio mode: Fit/i
+    });
+    fireEvent.click(aspectBtn);
+    expect(videoEl?.className).toContain('object-cover');
+
+    fireEvent.click(screen.getByRole('button', { name: /Aspect ratio mode: Fill/i }));
+    expect(videoEl?.className).toContain('scale-[1.16]');
+
+    fireEvent.keyDown(window, { key: 'z' });
+    expect(videoEl?.className).toContain('object-contain');
+
+    unmount();
+    expect(document.documentElement.dataset.obsidianPlayer).toBeUndefined();
+  });
+
+  it('defers Reel initial stream loader and clears buffering indicator on error', () => {
+    vi.useFakeTimers();
+    try {
+      act(() => {
+        usePlaybackStore.setState({ loading: true, buffering: false, error: null });
+      });
+
+      render(<VideoPlayer itemId="movie-1" />);
+      expect(screen.queryByTestId('video-initial-loader')).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(150);
+      });
+      const initialLoader = screen.getByTestId('video-initial-loader');
+      expect(initialLoader).toHaveTextContent('Preparing stream…');
+      expect(initialLoader.querySelector('[data-variant="compact"]')).not.toBeNull();
+
+      // Switch to active playback with sustained buffering
+      act(() => {
+        usePlaybackStore.setState({ loading: false, buffering: true, error: null });
+      });
+      expect(screen.queryByTestId('video-initial-loader')).toBeNull();
+      expect(screen.queryByTestId('video-buffering-indicator')).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(380);
+      });
+      const bufPill = screen.getByTestId('video-buffering-indicator');
+      expect(bufPill).toHaveTextContent('Buffering…');
+      expect(bufPill.querySelector('[data-variant="buffering"]')).not.toBeNull();
+
+      // Errors immediately clear the buffering indicator
+      act(() => {
+        usePlaybackStore.setState({ buffering: true, error: 'Stream interrupted' });
+      });
+      expect(screen.queryByTestId('video-buffering-indicator')).toBeNull();
+      expect(screen.getByRole('alert')).toHaveTextContent('Playback interrupted');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('escalates DirectPlay decode errors to remux DirectStream before full transcode and lets user change stream quality', () => {
+    const startPlaybackMock = vi.fn().mockResolvedValue(undefined);
+    usePlaybackStore.setState({
+      startPlayback: startPlaybackMock,
+      playMethod: PlayMethod.DirectPlay,
+      forceTranscode: false,
+      mediaSource: {
+        Id: 'src-1',
+        SupportsDirectPlay: true,
+        SupportsDirectStream: true,
+        SupportsTranscoding: true,
+        MediaStreams: [{ Type: 'Video', Codec: 'hevc', Width: 3840, Height: 2160, BitRate: 45_000_000 }]
+      }
+    });
+
+    render(<VideoPlayer itemId="movie-1" />);
+    startPlaybackMock.mockClear();
+
+    const video = document.querySelector('video')!;
+    fireEvent.error(video);
+    expect(startPlaybackMock).toHaveBeenNthCalledWith(
+      1,
+      'movie-1',
+      expect.objectContaining({
+        disableDirectPlay: true,
+        forceTranscode: false
+      })
+    );
+
+    fireEvent.error(video);
+    expect(startPlaybackMock).toHaveBeenNthCalledWith(
+      2,
+      'movie-1',
+      expect.objectContaining({
+        forceTranscode: true
+      })
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Playback speed and stream quality' }));
+    expect(screen.getByText('Stream quality')).toBeInTheDocument();
+    expect(screen.getByText('3840×2160 · HEVC · 45.0 Mbps')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: '4K High (40 Mbps)' }));
+    expect(startPlaybackMock).toHaveBeenLastCalledWith(
+      'movie-1',
+      expect.objectContaining({
+        maxStreamingBitrate: 40_000_000
+      })
+    );
+  });
+
+  it('activates custom Reel Captions with hidden native track mode and exposes Reel Captions menu tab', () => {
+    usePlaybackStore.setState({
+      externalSubtitles: [
+        {
+          index: 2,
+          codec: 'vtt',
+          label: 'English',
+          language: 'eng',
+          url: '/subtitles/eng.vtt',
+          isDefault: true
+        }
+      ],
+      activeSubtitleIndex: 2
+    });
+
+    render(<VideoPlayer itemId="movie-1" />);
+    const video = document.querySelector('video')!;
+    expect(video).toHaveAttribute('data-reel-captions-custom', 'true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Audio and subtitle tracks' }));
+    expect(screen.getByRole('tab', { name: 'Audio & Tracks' })).toBeInTheDocument();
+    expect(screen.getByText('Caption size')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Reel Captions' }));
+    expect(screen.getByRole('button', { name: /Reel Signature/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Classic Cinema/i })).toBeInTheDocument();
+  });
+});

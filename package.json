@@ -1,0 +1,43 @@
+{
+  "name": "reel",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Self-hosted cinematic streaming frontend for Jellyfin with ORBIT hybrid recommendations, Reel Captions, and persistent music playback",
+  "homepage": "https://github.com/Maticcm/reel",
+  "bugs": {
+    "url": "https://github.com/Maticcm/reel/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Maticcm/reel.git"
+  },
+  "license": "GPL-3.0-only",
+  "author": "Maticcm",
+  "type": "module",
+  "scripts": {
+    "dev": "pnpm --filter @obsidian/web dev",
+    "build": "pnpm --filter @obsidian/web build",
+    "build:worker": "pnpm --filter @obsidian/web build:worker",
+    "orbit:worker": "pnpm --filter @obsidian/web orbit:worker",
+    "start": "pnpm --filter @obsidian/web start",
+    "lint": "pnpm --filter @obsidian/web lint",
+    "check:types": "pnpm --filter @obsidian/web check:types",
+    "test": "pnpm --filter @obsidian/web test",
+    "test:e2e": "pnpm --filter @obsidian/web test:e2e",
+    "obsidian:build": "pnpm --filter @obsidian/web build",
+    "obsidian:dev": "pnpm --filter @obsidian/web dev",
+    "obsidian:e2e": "pnpm --filter @obsidian/web test:e2e",
+    "obsidian:lint": "pnpm --filter @obsidian/web lint",
+    "obsidian:start": "pnpm --filter @obsidian/web start",
+    "obsidian:test": "pnpm --filter @obsidian/web test",
+    "obsidian:typecheck": "pnpm --filter @obsidian/web check:types"
+  },
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=24.11.0 <25.0.0",
+    "pnpm": "12.15.0"
+  },
+  "devDependencies": {
+    "pnpm": "12.15.0"
+  }
+}
