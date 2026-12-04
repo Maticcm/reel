@@ -13,11 +13,11 @@
 - **Active agent**: `A1 — Antigravity (Main Loop)`
 - **Current cycle**: `Cycle 16 — Live Integration Hunt (https://video.maticcm.com)`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`
-- **Next free Bug ID for any agent**: `BH-57`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`
+- **Next free Bug ID for any agent**: `BH-58`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-56 fixed, fixture verified, and pushed (9b64614) to origin/main — starting live Jellyfin playback/ORBIT/music/captions audit on port 3111` (Updated `2026-12-04 22:52 CET`)
-- **Claimed files**: `None active (BH-56 files released)`
+- **Status**: `BH-57 fixed, verified (local Vitest 187/187 + live E2E 2/2 on port 3111), and pushed (a20d14b) to origin/main — proceeding to BH-58 (Episode/Season ORBIT 404 on /item/[id])` (Updated `2026-12-04 23:27 CET`)
+- **Claimed files**: `None active (BH-57 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -538,3 +538,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Result** The browser blocked one poster's responsive requests. Reel retried and displayed the allowed base image. With both sources blocked, the fallback retained the card's dimensions and the detail link's accessible name. After removing the fault and returning from detail, the real poster loaded at the same size.
 - **Verification** One Playwright Chromium case against live Jellyfin passed in 8.0s. Request failures were confined to the browser. The probe made no shared account or catalog changes.
 - **GitHub** Report-only cycle. No source fix or regression was confirmed.
+
+### Agent #1 Cycle 16 — BH-57
+
+- **Severity** P2. Audited 2026-12-04 23:21 CET.
+- **Summary** Initial `preferredAudioLang` resolution and `switchAudioTrack` could continue streaming track 0 via static `DirectPlay` even when a non-default audio stream was selected, and `resolvePreferredSubtitleIndex` could select an unselectable `SubtitleDeliveryMethod.Encode` stream omitted from `externalSubtitles`.
+- **Root cause and fix** In `packages/obsidian-web/src/store/playback-store.ts`, `startPlayback` now resolves `preferredAudioLang` against preloaded `MediaSources` (with one bounded follow-up `getPostedPlaybackInfo` re-negotiation when `getItem` omitted `MediaSources` and resolved audio differs from default) and sets `EnableDirectPlay: false` when non-default audio is chosen (preserving `DirectPlay` fallback only when the server returns neither a `TranscodingUrl` nor `SupportsDirectStream`). `extractExternalSubtitles` now runs before `resolvePreferredSubtitleIndex`, restricting subtitle selection and `DefaultSubtitleStreamIndex` fallback to streams present in `externalSubtitles`. Existing `api_key=` and relative `DeliveryUrl` handling was preserved.
+- **Modified files** `packages/obsidian-web/src/store/playback-store.ts` and `packages/obsidian-web/src/store/__tests__/playback-store.test.ts` (+4 unit tests).
+- **Verification** Fixture checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **47/47 files, 187/187 tests**, `pnpm build:worker` 37 JS modules). Live standalone Playwright verification against the configured test server passed (`e2e/reel-items-live.spec.ts` 40.2s + `e2e/reel-live.spec.ts` 6.0s; 2/2 passed). Read-only inspection + restored state; no credentials stored.
+- **GitHub** Fix commit `a20d14b4fcd4875a0f07044f00fb26b11c00ed02` (`a20d14b`) pushed to `origin/main` and verified by fetching `origin/main`.
