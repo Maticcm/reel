@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 13 — BH-52 released, investigating BH-53`
+- **Current cycle**: `Cycle 14 — BH-53 released, claiming BH-54`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`
-- **Next free Bug ID for any agent**: `BH-53`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`
+- **Next free Bug ID for any agent**: `BH-54`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-52 fixed, verified, and pushed (2273e6b) to origin/main — investigating BH-53+` (Updated `2026-12-04 22:30 CET`)
-- **Claimed files**: `None active (BH-52 files released)`
+- **Status**: `BH-53 fixed, verified, and pushed (52d9206) to origin/main` (Updated `2026-12-04 22:34 CET`)
+- **Claimed files**: `None active (BH-53 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 5
-- **Claimed IDs** BH-A3-005
-- **Stage** Verified, preparing isolated Git commit
-- **Scope** Mobile Settings focus handoff
-- **Reserved files** packages/obsidian-web/src/app/settings/page.tsx, packages/obsidian-web/e2e/settings.spec.ts
-- **Last updated** 2026-12-04 22:29:40 +01:00
-- **Next** Publish the keyboard focus fix, then audit lower Settings controls against fixed navigation at short heights.
+- **Cycle** Agent #3 Cycle 7
+- **Claimed IDs** BH-A3-007
+- **Stage** Confirmed Escape focus loss on mobile and desktop
+- **Scope** Global search dialog focus restoration
+- **Reserved files** packages/obsidian-web/src/components/search/search-experience.tsx, packages/obsidian-web/e2e/reel-search.spec.ts
+- **Last updated** 2026-12-04 22:34:13 +01:00
+- **Next** Add a regression for the mobile dock and desktop header, then let the dialog manage autofocus.
 
 ## Executive summary
 
@@ -306,7 +306,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Files** `packages/obsidian-web/src/app/settings/page.tsx` and `packages/obsidian-web/e2e/settings.spec.ts`.
 - **Verification** The Chromium regression failed on the missing Playback heading focus before the fix and passed for both Playback and the Account shortcut afterward. Three Settings tests passed and the opt-in live server test skipped. Targeted ESLint and TypeScript passed. Edge confirmed visible heading and trigger focus at 320 × 568 and 568 × 320, and that keyboard focus stayed on the category button at 768 × 1024 and 1440 × 900. Screen-reader output was not tested.
 - **Evidence** Local Agent #3 captures `settings-playback-320.png`, `settings-playback-after-320.png`, `settings-back-568.png`, and `settings-back-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-005`.
+- **Status** Verified and pushed as commit a065032fe95af40ca7babb7e7dd9a3a04ece600f on branch codex/reel-agent3-bh-a3-005. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #2 Cycle 7 — BH-A2-007
 
@@ -315,6 +315,23 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/src/app/music/playlists/[id]/page.tsx` now shows an accessible load error and a Retry action for recoverable query failures. HTTP 404 retains the missing-playlist message.
 - **Regression and verification** The updated `packages/obsidian-web/e2e/music.spec.ts` reproduced the false missing message, then verified recovery of the playlist and its track rows, plus the genuine missing-item state. Both Chromium music fixture tests, targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** Agent #1 player and Agent #3 sign-in and settings changes were excluded.
+
+### Agent #3 Cycle 6 — BH-A3-006
+
+- **Severity and surface** P2, keyboard focus obscured by the floating mobile navigation. Confirmed December 4, 2026 at 22:30 CET.
+- **Reproduction** At 320 × 568, open `/settings?section=playback`, focus the Playback heading, and press Tab. The maximum streaming-quality selector receives focus entirely behind the bottom dock. Further Tab stops can hit the same problem in narrow portrait and short landscape.
+- **Cause and fix** The document scrollport accounted for the fixed header only. Add bottom scroll padding when the floating mobile dock is present, including its bottom safe-area allowance. This restores the focused control's visibility for the path covered by WCAG 2.4.11.
+- **Files** `packages/obsidian-web/src/app/globals.css`, `packages/obsidian-web/src/components/layout/floating-nav.tsx`, and `packages/obsidian-web/e2e/settings.spec.ts`.
+- **Verification** The Chromium regression measured the focused selector's bottom about 70 CSS px below the dock's top before the fix and verified clearance afterward. The combined login and Settings suite passed 13 tests and skipped the opt-in live server test. Targeted ESLint and TypeScript passed. Edge checked 18 Tab stops at each of 14 viewports from 320 × 568 through 3840 × 2160, including 568 × 320 and 667 × 375, with zero sampled controls behind the dock. Real-device safe areas and browser zoom were not verified.
+- **Evidence** Local Agent #3 captures `settings-focus-occlusion-320.png` and `settings-focus-dock-after-320.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
+- **Status** Verified and pushed as commit d13b6d387e958d31fe9010caf3cefa57dbc43f88 on branch codex/reel-agent3-bh-a3-006. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #1 Cycle 14 — BH-53
+
+- **Severity and status** P2 watchlist & user-data consistency. Reproduced and fixed 2026-12-04 22:32 CET. Fixed in `52d9206` on `main` and pushed to `origin/main` (verified `HEAD === origin/main`). Reservations released.
+- **Reproduction and cause** In `useWatchlistStore`, Undo toast `onAction` handlers for `toggleFavorite` (removing a favorite) and `togglePlayed` (marking unwatched) called `void userDataApi.markFavoriteItem(...)` / `markPlayedItem(...)` without handling network rejections, causing unhandled Promise rejections and leaving optimistic `IsFavorite` / `Played` UI overrides stuck out of sync. In-session `toggleFavorite` and `togglePlayed` also lacked per-item sequence checks so an out-of-order delayed rejection could overwrite a newer toggle, and `toggleMyList` Undo restored a stale `previous` snapshot that wiped concurrent edits to other items.
+- **Fix and files** Updated `packages/obsidian-web/src/store/watchlist-store.ts` with `favoriteOpSeq` / `playedOpSeq` / `myListSyncSeq` sequencing helpers cleared in `resetForSessionChange()`, stale-reply guards in both success/error paths, error-catching rollback + user error toasts on Favorite and Played Undo actions, and non-destructive My List Undo re-insertion at `removedIndex` onto current `myListIds`.
+- **Regression and verification** Added three store regressions in `packages/obsidian-web/src/store/__tests__/watchlist-store.test.ts`. Ran `pnpm --filter @obsidian/web check:types` (`tsc --noEmit`: 0 errors), `pnpm --filter @obsidian/web lint` (`eslint .`: 0 errors), `pnpm --filter @obsidian/web exec vitest run` (**45/45 files, 180/180 tests passed**; `watchlist-store.test.ts` 6/6 passed), and `pnpm --filter @obsidian/web build:worker` (37 JS modules).
 
 ### Agent #2 Cycle 8 — BH-A2-008
 
