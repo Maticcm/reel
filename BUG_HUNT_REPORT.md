@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 13
-- **Claimed IDs** BH-A3-011 (diagnosis), BH-A3-013
-- **Stage** Live and fixture verified, preparing Git commit
-- **Scope** Now Playing track name readability and queue accessibility
-- **Reserved files** packages/obsidian-web/src/components/music/now-playing-overlay.tsx, packages/obsidian-web/e2e/music.spec.ts
-- **Last updated** 2026-12-04 23:13:53 +01:00
-- **Next** Publish the title fix, then inspect live My List and empty collections without changing shared account state.
+- **Cycle** Agent #3 Cycle 14
+- **Claimed IDs** BH-A3-011 (diagnosis)
+- **Stage** Starting live My List visual inspection
+- **Scope** My List collection tabs, empty and populated layouts, mobile navigation
+- **Reserved files** None
+- **Last updated** 2026-12-04 23:14:15 +01:00
+- **Next** Inspect live My List across desktop, portrait, and landscape. Check tab states and focus with no account writes.
 
 ## Executive summary
 
@@ -495,4 +495,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** The same track rendered its full heading across two lines at 320 × 568 and 390 × 844. No measured heading overflow occurred at those sizes, 568 × 320, or 1440 × 900. With a live catalog queue, Escape returned focus from the queue to Now Playing and from Now Playing to its launcher at all four sizes. Audio decoding remained unavailable for the sampled track and playback reporting was intercepted.
 - **Fixture verified** The new browser case reproduced 717 CSS px of heading overflow at 320 px before the change. All four Music Playwright tests, targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Evidence** Compare `live-cycle13-now-playing-320.png` and `live-cycle13-after-now-playing-320.png` in the local Agent #3 evidence folder.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-013`.
+- **Status** Verified and pushed as commit 584b4308284790ac7fd21b2241af8a2fbe1c792a on branch codex/reel-agent3-bh-a3-013. GitHub returned the same commit for the branch tip immediately after the push.
