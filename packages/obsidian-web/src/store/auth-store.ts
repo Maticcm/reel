@@ -81,6 +81,13 @@ export function selectActiveSession(state: AuthStoreState): StoredSession | null
   return sessions[activeServerUrl] ?? null;
 }
 
+export function selectCanManageUpdates(state: AuthStoreState): boolean {
+  const server = selectActiveServer(state);
+  const session = selectActiveSession(state);
+  return Boolean(server && session?.accessToken && session.user.Policy?.IsAdministrator &&
+    state.runtimeConfig.defaultServerUrls.includes(server.url));
+}
+
 function readPersistedAuth(): PersistedAuthState {
   if (typeof window === 'undefined') {
     return { servers: [], activeServerUrl: null, sessions: {} };

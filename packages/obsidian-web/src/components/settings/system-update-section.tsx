@@ -31,7 +31,7 @@ import {
   triggerSystemUpdateRequest
 } from '@/lib/system/update-client';
 import type { UpdateJobSnapshot } from '@/lib/system/update-types';
-import { selectActiveServer, selectActiveSession, useAuthStore } from '@/store/auth-store';
+import { selectActiveServer, selectActiveSession, selectCanManageUpdates, useAuthStore } from '@/store/auth-store';
 import {
   SettingsMetricTile,
   SettingsRow,
@@ -61,7 +61,7 @@ export function SystemUpdateSection() {
   const queryClient = useQueryClient();
   const server = useAuthStore(selectActiveServer);
   const session = useAuthStore(selectActiveSession);
-  const isAdmin = Boolean(session?.user.Policy?.IsAdministrator);
+  const canManageUpdates = useAuthStore(selectCanManageUpdates);
 
   const [checkingForce, setCheckingForce] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
@@ -76,7 +76,7 @@ export function SystemUpdateSection() {
   const updateQuery = useQuery({
     queryKey,
     queryFn: ({ signal }) => fetchSystemUpdateStatus(false, signal),
-    enabled: Boolean(isAdmin && server?.url && session?.accessToken),
+    enabled: canManageUpdates,
     staleTime: 5 * 60_000,
     retry: 0
   });
@@ -90,7 +90,7 @@ export function SystemUpdateSection() {
 
   // Poll backend progress while an update is executing.
   useEffect(() => {
-    if (!jobRunning || effectiveJob?.state === 'restarting') return;
+    if (!canManageUpdates || !jobRunning || effectiveJob?.state === 'restarting') return;
 
     const timer = window.setInterval(async () => {
       try {
@@ -103,11 +103,11 @@ export function SystemUpdateSection() {
     }, 2_000);
 
     return () => window.clearInterval(timer);
-  }, [jobRunning, effectiveJob?.state, queryClient, queryKey]);
+  }, [canManageUpdates, jobRunning, effectiveJob?.state, queryClient, queryKey]);
 
   // Switch to lightweight /api/runtime-config recovery polling while restarting.
   useEffect(() => {
-    if (effectiveJob?.state !== 'restarting') return;
+    if (!canManageUpdates || effectiveJob?.state !== 'restarting') return;
     const prevSha = data?.build.shortSha ?? 'unknown';
 
     return startServerRecoveryPolling({
@@ -124,9 +124,9 @@ export function SystemUpdateSection() {
         );
       }
     });
-  }, [effectiveJob?.state, data?.build.shortSha]);
+  }, [canManageUpdates, effectiveJob?.state, data?.build.shortSha]);
 
-  if (!isAdmin) return null;
+  if (!canManageUpdates) return null;
 
   const handleForceCheck = async () => {
     setCheckingForce(true);

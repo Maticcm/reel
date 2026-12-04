@@ -41,6 +41,7 @@ describe('SystemUpdateSection', () => {
     };
     useAuthStore.setState({
       initialized: true,
+      runtimeConfig: { defaultServerUrls: [serverEntry.url], allowServerSelection: true },
       servers: [serverEntry],
       activeServerUrl: serverEntry.url,
       sessions: { [serverEntry.url]: storedSession }

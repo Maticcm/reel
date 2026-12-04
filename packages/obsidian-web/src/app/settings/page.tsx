@@ -26,6 +26,7 @@ import { Button } from '@/components/ui/button';
 import type { SettingsCategoryId } from '@/lib/settings/registry';
 import { fetchSystemUpdateStatus, systemUpdateQueryKey } from '@/lib/system/update-client';
 import { cn } from '@/lib/utils';
+import { selectCanManageUpdates, useAuthStore } from '@/store/auth-store';
 import { usePreferencesStore } from '@/store/preferences-store';
 
 const AdministrationSection = dynamic(
@@ -152,6 +153,7 @@ export default function SettingsPage() {
   const lastSavedAt = usePreferencesStore((s) => s.lastSavedAt);
 
   const isAdmin = Boolean(session?.user.Policy?.IsAdministrator);
+  const canManageUpdates = useAuthStore(selectCanManageUpdates);
   const username = session?.user.Name ?? 'Profile';
   const serverName = server?.name ?? 'Jellyfin';
   const initials = username.slice(0, 2).toUpperCase();
@@ -159,11 +161,11 @@ export default function SettingsPage() {
   const adminUpdateQuery = useQuery({
     queryKey: systemUpdateQueryKey(server?.url, session?.user.Id),
     queryFn: ({ signal }) => fetchSystemUpdateStatus(false, signal),
-    enabled: Boolean(isAdmin && server?.url && session?.accessToken),
+    enabled: canManageUpdates,
     staleTime: 10 * 60_000,
     retry: 0
   });
-  const hasSystemUpdate = Boolean(isAdmin && adminUpdateQuery.data?.updateAvailable);
+  const hasSystemUpdate = Boolean(canManageUpdates && adminUpdateQuery.data?.updateAvailable);
 
   const urlCategory = useSyncExternalStore(subscribePopState, readCategoryFromUrl, () => null);
   const [selectedCategory, setSelectedCategory] = useState<SettingsCategoryId | null>(null);
