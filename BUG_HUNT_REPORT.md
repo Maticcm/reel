@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 10
-- **Claimed IDs** BH-A2-010
-- **Stage** Fixing
-- **Scope** Now Playing lyrics incorrectly report missing after a transient server failure
-- **Reserved files** `packages/obsidian-web/src/components/music/now-playing-overlay.tsx`, `packages/obsidian-web/e2e/music.spec.ts`, `packages/obsidian-web/src/lib/jellyfin/music-queries.ts`
-- **Last updated** 2026-12-04 22:37:13 +01:00
-- **Next** Route missing lyrics and server failures to distinct UI states and add a retry.
+- **Cycle** Agent #2 Cycle 11
+- **Claimed IDs** BH-A2-011 reserved pending reproduction
+- **Stage** Investigating
+- **Scope** Series episode selection and navigation with incomplete season metadata
+- **Reserved files** `packages/obsidian-web/src/components/media/detail/episode-list.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
+- **Last updated** 2026-12-04 22:38:48 +01:00
+- **Next** Follow season and episode links in the fixture and inspect skipped and unnumbered entries.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -355,3 +355,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Reproduction and cause** In `HeroBillboard`, when Jellyfin returned a clear-logo image URL that failed to load (`404`/network error), there was no `onError` fallback so a broken `<img>` icon rendered while `<h1 className="sr-only">` kept the visible title hidden. When a valid clear-logo loaded, `alt={activeItem.Name}` duplicated the `sr-only` `<h1>` announcement, and `/watch/${activeItem.Id}` / `/item/${activeItem.Id}` interpolated raw `activeItem.Id` without `encodeURIComponent` or missing-ID guards.
 - **Fix and files** Updated `packages/obsidian-web/src/components/media/hero-billboard.tsx` to track `failedLogoUrl`, fall back cleanly to the visible `<h1 className="obsidian-type-hero">` on `onError`, mark decorative clear-logos `alt=""` (avoiding duplicate title speech), URL-encode `activeItem.Id` in `/watch/` and `/item/` links, and disable My List when `activeItem.Id` is missing.
 - **Regression and verification** Added `BH-54` regression in `packages/obsidian-web/src/components/__tests__/cycle14-ui-regressions.test.tsx`. Ran `pnpm --filter @obsidian/web check:types` (`tsc --noEmit`: 0 errors), `pnpm --filter @obsidian/web lint` (`eslint .`: 0 errors), `pnpm --filter @obsidian/web exec vitest run` (**46/46 files, 181/181 tests passed**), `pnpm --filter @obsidian/web build:worker` (37 JS modules), and standalone production `REEL_DIST_DIR=.next-verify-prod next build` + Chromium Playwright `e2e/orbit.spec.ts` on `http://127.0.0.1:3101` (**1 passed, 0 failed**).
+
+### Agent #2 Cycle 10 — BH-A2-010
+
+- **Severity and status** P2 music reliability. Reproduced 2026-12-04 22:37 CET. Fix verified and pushed in `91cb1d3` to `origin/main`. Remote ancestry verified after fetching. Cycle 10 reservations released.
+- **Reproduction and cause** Play Telemetry One and open Lyrics while Jellyfin returns 503. The lyrics query swallowed the error and cached a missing result, so the drawer reported that lyrics were unavailable and offered no retry.
+- **Fix and files** `packages/obsidian-web/src/lib/jellyfin/music-queries.ts` returns the missing result for a 404 and propagates other failures. `packages/obsidian-web/src/components/music/now-playing-overlay.tsx` shows a retryable load error while keeping the message for tracks with no lyrics.
+- **Regression and verification** The updated browser test in `packages/obsidian-web/e2e/music.spec.ts` failed against the original drawer, then recovered lyrics through Retry after a 503. A second track with a 404 kept the unavailable state. The three Chromium music tests passed, with a separate successful rerun of the expanded lyrics scenario. Targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Coordination** Agent #1 and Agent #3 source edits were excluded.
