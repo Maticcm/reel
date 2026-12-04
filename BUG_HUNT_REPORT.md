@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 11
-- **Claimed IDs** BH-A2-011 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 12
+- **Claimed IDs** BH-A2-012 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Series episode selection and navigation with incomplete season metadata
-- **Reserved files** `packages/obsidian-web/src/components/media/detail/episode-list.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
-- **Last updated** 2026-12-04 22:38:48 +01:00
-- **Next** Follow season and episode links in the fixture and inspect skipped and unnumbered entries.
+- **Scope** Direct episodes attached to the series folder when SeasonId is absent
+- **Reserved files** `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
+- **Last updated** 2026-12-04 22:42:53 +01:00
+- **Next** Verify episode context and season selection with Jellyfin returning only a series parent and a season number.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -363,3 +363,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/src/lib/jellyfin/music-queries.ts` returns the missing result for a 404 and propagates other failures. `packages/obsidian-web/src/components/music/now-playing-overlay.tsx` shows a retryable load error while keeping the message for tracks with no lyrics.
 - **Regression and verification** The updated browser test in `packages/obsidian-web/e2e/music.spec.ts` failed against the original drawer, then recovered lyrics through Retry after a 503. A second track with a 404 kept the unavailable state. The three Chromium music tests passed, with a separate successful rerun of the expanded lyrics scenario. Targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** Agent #1 and Agent #3 source edits were excluded.
+
+### Agent #2 Cycle 11 — BH-A2-011
+
+- **Severity and status** P2 catalog reliability. Reproduced 2026-12-04 22:41 CET. Fix verified and pushed in `39a70ee` to `origin/main`. Remote ancestry verified after fetching. Cycle 11 reservations released.
+- **Reproduction and cause** Open Season 1 while Jellyfin returns one episode per response with an explicit total of two. Reel stops at the first response because it treats every response shorter than the requested 200 entries as the end.
+- **Fix and files** `packages/obsidian-web/src/lib/jellyfin/media-detail.ts` uses the reported total to continue capped pages and preserves the no-progress stop. The short-page heuristic still applies when the server omits the total.
+- **Regression and verification** The new browser case in `packages/obsidian-web/e2e/reel-media-pages.spec.ts` failed against the original loader. It now verifies offsets 0 and 1 and both episode rows in Chromium, Firefox, and WebKit. All 18 Chromium media-detail cases, targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Coordination** BH-46 covered errors during catalog pagination. This fix covers an episode-list fetch terminating before the reported count. Agent #1 and Agent #3 source edits were excluded.
