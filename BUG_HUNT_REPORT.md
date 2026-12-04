@@ -27,13 +27,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 6
-- **Claimed IDs** BH-A2-006 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 7
+- **Claimed IDs** BH-A2-007 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Keyboard access and timing for actionable toast notifications
-- **Reserved files** `packages/obsidian-web/src/components/obsidian/toast-provider.tsx`, `packages/obsidian-web/e2e/toast.spec.ts`
-- **Last updated** 2026-12-04 22:26:37 +01:00
-- **Next** Trigger an Undo notification through the browser and verify what happens while it has keyboard focus.
+- **Scope** Playlist detail editing, request failures, and queued track order
+- **Reserved files** `packages/obsidian-web/src/app/music/playlists/[id]/page.tsx`, `packages/obsidian-web/e2e/music.spec.ts`
+- **Last updated** 2026-12-04 22:29:49 +01:00
+- **Next** Use the isolated dev server at 127.0.0.1:3122 and the existing mock Jellyfin music server to inspect playlist mutations and error recovery.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -283,3 +283,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Verification** Edge recorded up to 29 CSS px of code and password-field overlap before the fix and no overlapping frames afterward at 568 × 320, 320 × 568, and 1440 × 900. The new Chromium regression reproduced concurrent visible panes before the fix. All nine sign-in Playwright tests, targeted ESLint, and TypeScript checks passed after it.
 - **Evidence** Local Agent #3 captures `crossfade-before-568.png` and `crossfade-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
 - **Status** Verified and pushed as commit 8863201bfc0d563a1008454582710d3523a454bb on branch codex/reel-agent3-bh-a3-004. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #2 Cycle 6 — BH-A2-006
+
+- **Severity and status** P2 accessibility. Reproduced 2026-12-04 22:28 CET. Fix verified and pushed in `656af1e` to `origin/main`. Remote ancestry verified after fetching. Cycle 6 reservations released.
+- **Reproduction and cause** Add a title to My List, focus Dismiss notification, then move the pointer over and away from the toast. The shared paused flag clears on mouse exit even though focus is still there, removing the notification and its focused button.
+- **Fix and files** `packages/obsidian-web/src/components/obsidian/toast-provider.tsx` now tracks hover and focus independently. Auto-dismiss resumes when neither condition applies and uses the existing remaining duration.
+- **Regression and verification** The new browser test in `packages/obsidian-web/e2e/toast.spec.ts` failed before the fix and now passes on Chromium, Firefox, and WebKit. It holds focus beyond the 4.5-second timer and checks eventual dismissal once focus leaves. The full targeted Chromium media and notification run passed 17 tests. Targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Coordination** Agent #1 player and Agent #3 settings changes were excluded.
