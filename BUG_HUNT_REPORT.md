@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 8
-- **Claimed IDs** BH-A2-008 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 9
+- **Claimed IDs** BH-A2-009 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Concurrent playlist edits and consistency during a delayed Jellyfin write
-- **Reserved files** `packages/obsidian-web/src/app/music/playlists/[id]/page.tsx`, `packages/obsidian-web/e2e/music.spec.ts`
-- **Last updated** 2026-12-04 22:31:39 +01:00
-- **Next** Hold a track move in the mock server and attempt a second move or removal before the first completes.
+- **Scope** Media artwork failure, fallback, and source recovery between routes
+- **Reserved files** `packages/obsidian-web/src/components/obsidian/jellyfin-image.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
+- **Last updated** 2026-12-04 22:33:43 +01:00
+- **Next** Exercise a failed image followed by a successful artwork source on the isolated browser fixture.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -315,3 +315,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/src/app/music/playlists/[id]/page.tsx` now shows an accessible load error and a Retry action for recoverable query failures. HTTP 404 retains the missing-playlist message.
 - **Regression and verification** The updated `packages/obsidian-web/e2e/music.spec.ts` reproduced the false missing message, then verified recovery of the playlist and its track rows, plus the genuine missing-item state. Both Chromium music fixture tests, targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** Agent #1 player and Agent #3 sign-in and settings changes were excluded.
+
+### Agent #2 Cycle 8 — BH-A2-008
+
+- **Severity and status** P2 reliability. Reproduced 2026-12-04 22:32 CET. Fix verified and pushed in `e4414aa` to `origin/main`. Remote ancestry verified after fetching. Cycle 8 reservations released.
+- **Reproduction and cause** Move one playlist track while its Jellyfin request is held. A different row still offers Move and Remove against the old order because only the initiating entry ID was tracked as pending.
+- **Fix and files** `packages/obsidian-web/src/app/music/playlists/[id]/page.tsx` now guards mutations synchronously and disables playlist edit actions until the current request and refresh settle.
+- **Regression and verification** The updated `packages/obsidian-web/e2e/music.spec.ts` failed before the fix because the second row remained enabled. It now verifies disabled movement and unavailable removal while the first write is held, and restored controls against the new order after completion. All three targeted Chromium music tests passed, including a separate rerun with the removal assertions. Targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Coordination** Agent #1 and Agent #3 source changes were excluded.
