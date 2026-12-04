@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 18
+- **Cycle** Agent #3 Cycle 19
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live My List layout, empty states, and keyboard navigation
+- **Scope** Live Series catalog filter and keyboard navigation
 - **Reserved files** None
-- **Last updated** 2026-12-04 23:34:07 +01:00
-- **Next** Open My List at narrow and desktop sizes and check layout and keyboard access with the live account.
+- **Last updated** 2026-12-04 23:35:42 +01:00
+- **Next** Check genre and refinement controls and their focus at narrow and desktop sizes.
 
 ## Executive summary
 
@@ -548,3 +548,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The new Chromium regression failed at 244 px before the patch and passed at 620 px afterward. All 10 Chromium navigation tests passed. Targeted ESLint, TypeScript, the production build, and the staged diff check passed.
 - **Evidence** Agent #3 evidence directory contains the desktop fixture failure under `BH-A3-016-before` and the live return screenshot `BH-A3-016-live-desktop-after-back.png`.
 - **Status** Verified and pushed as commit f73b9562bea1cce31d3bf6d84f37e9c0756f47a2 on branch codex/reel-agent3-bh-a3-016. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 18 | Live My List keyboard navigation
+
+- **Live verified** Arrow keys selected Favorites and Continue Watching. Browse Movies activated by keyboard from the empty Continue Watching panel. Back restored the selected collection at 320×568, 390×844, 768×1024, and 1440×900. The focused Browse Movies link sat above the mobile dock at both mobile sizes. No collection data changed.
+- **Integration status** The 320 px action row still extends slightly beyond its card on the current main-based build. This matches BH-A3-014, whose verified fix is on `codex/reel-agent3-bh-a3-014`.
