@@ -151,6 +151,7 @@ export interface MusicPlayerState {
   removeFromQueue: (index: number) => void;
   reorderQueue: (fromIndex: number, toIndex: number) => void;
   clearQueue: () => void;
+  setTrackFavorite: (trackId: string, isFavorite: boolean) => void;
   setNowPlayingOpen: (open: boolean) => void;
   setQueueOpen: (open: boolean) => void;
   setCrossfadeSeconds: (sec: 0 | 2 | 4 | 6) => void;
@@ -583,6 +584,29 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
         durationSec: 0,
         nowPlayingOpen: false
       };
+      persistMusicState(next);
+      return next;
+    }),
+
+  setTrackFavorite: (trackId, isFavorite) =>
+    set((curr) => {
+      if (!trackId) return curr;
+      let changed = false;
+      const nextQueue = curr.queue.map((item) => {
+        if (item.Id !== trackId) return item;
+        if (Boolean(item.UserData?.IsFavorite) === isFavorite) return item;
+        changed = true;
+        return {
+          ...item,
+          UserData: {
+            ...item.UserData,
+            Key: item.UserData?.Key ?? item.Id ?? trackId,
+            IsFavorite: isFavorite
+          }
+        };
+      });
+      if (!changed) return curr;
+      const next: MusicPlayerState = { ...curr, queue: nextQueue };
       persistMusicState(next);
       return next;
     }),

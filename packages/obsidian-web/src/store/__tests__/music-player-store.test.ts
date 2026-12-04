@@ -74,4 +74,30 @@ describe('useMusicPlayerStore', () => {
     expect(next.currentIndex).toBe(2);
     expect(next.queue[next.currentIndex]?.Id).toBe('t-2');
   });
+
+  it('setTrackFavorite updates all matching queue entries, persists, and ignores unrelated tracks', () => {
+    const t1a = makeTrack('t-1', 'First', 100);
+    const t2 = makeTrack('t-2', 'Second', 120);
+    const t1b = makeTrack('t-1', 'First Encore', 110);
+
+    const store = useMusicPlayerStore.getState();
+    store.playTrack(t1a, [t1a, t2, t1b], 0);
+    store.setTrackFavorite('t-1', true);
+
+    const updated = useMusicPlayerStore.getState();
+    expect(updated.queue[0]?.UserData?.IsFavorite).toBe(true);
+    expect(updated.queue[1]?.UserData?.IsFavorite).toBeUndefined();
+    expect(updated.queue[2]?.UserData?.IsFavorite).toBe(true);
+
+    const persistedRaw = window.localStorage.getItem('obsidian.music.state.v1');
+    expect(persistedRaw).toBeTruthy();
+    const persisted = JSON.parse(persistedRaw!) as { queue: BaseItemDto[] };
+    expect(persisted.queue[0]?.UserData?.IsFavorite).toBe(true);
+    expect(persisted.queue[2]?.UserData?.IsFavorite).toBe(true);
+
+    // No-op if already set to desired state
+    const queueBeforeNoop = useMusicPlayerStore.getState().queue;
+    useMusicPlayerStore.getState().setTrackFavorite('t-1', true);
+    expect(useMusicPlayerStore.getState().queue).toBe(queueBeforeNoop);
+  });
 });

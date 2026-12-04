@@ -22,15 +22,19 @@ export default function MusicSearchPage() {
   return (
     <AuthGuard>
       <Suspense fallback={null}>
-        <MusicSearchContent />
+        <MusicSearchRouteParams />
       </Suspense>
     </AuthGuard>
   );
 }
 
-function MusicSearchContent() {
+function MusicSearchRouteParams() {
   const searchParams = useSearchParams();
   const initialParam = searchParams.get('q') ?? '';
+  return <MusicSearchContent key={initialParam} initialParam={initialParam} />;
+}
+
+function MusicSearchContent({ initialParam }: { initialParam: string }) {
   const storedQuery = useNavStateStore((s) => s.musicSearchQuery);
   const setMusicSearchQuery = useNavStateStore((s) => s.setMusicSearchQuery);
   const initial = initialParam || storedQuery;
@@ -51,11 +55,11 @@ function MusicSearchContent() {
   const searchQuery = useQuery({
     queryKey: musicQueryKeys.search(server?.url, userId, debounced),
     enabled: Boolean(api && userId && debounced.length >= 1),
-    placeholderData: keepPreviousData,
+    placeholderData: debounced.length >= 1 ? keepPreviousData : undefined,
     queryFn: ({ signal }) => fetchMusicSearch(api!, userId!, debounced, signal)
   });
 
-  const data = searchQuery.data;
+  const data = debounced.length >= 1 && !searchQuery.isError ? searchQuery.data : undefined;
   const hasResults =
     (data?.tracks.length ?? 0) > 0 ||
     (data?.albums.length ?? 0) > 0 ||
@@ -120,7 +124,26 @@ function MusicSearchContent() {
         <Skeleton className="h-64 w-full rounded-[var(--radius-panel)]" />
       ) : null}
 
-      {debounced && !searchQuery.isLoading && !hasResults ? (
+      {debounced && searchQuery.isError && !searchQuery.isFetching ? (
+        <LiquidGlassSurface
+          tier="subtle"
+          glassQuality={glassQuality}
+          role="alert"
+          className="rounded-[var(--radius-panel)] border border-error/35 p-8 text-center space-y-3"
+        >
+          <p className="text-base font-medium text-error">Unable to search your music library</p>
+          <p className="text-sm text-text-muted">
+            {searchQuery.error instanceof Error
+              ? searchQuery.error.message
+              : 'Check your Jellyfin connection and try again.'}
+          </p>
+          <Button type="button" variant="secondary" size="sm" onClick={() => void searchQuery.refetch()}>
+            Retry
+          </Button>
+        </LiquidGlassSurface>
+      ) : null}
+
+      {debounced && !searchQuery.isLoading && !searchQuery.isError && !hasResults ? (
         <LiquidGlassSurface
           tier="subtle"
           glassQuality={glassQuality}

@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Send, Sparkles } from 'lucide-react';
 import { ReelCompactLoader } from '@/components/brand/reel-loader';
@@ -49,14 +49,21 @@ export function SeerrRequestDialog({
   const server = useAuthStore(selectActiveServer);
   const session = useAuthStore(selectActiveSession);
   const [submitting, setSubmitting] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [customSelection, setCustomSelection] = useState<number[] | null>(null);
+  const submittingRef = useRef(false);
+  const [errorState, setErrorState] = useState<{ key: string; message: string } | null>(null);
+  const [selectionState, setSelectionState] = useState<{ key: string; seasons: number[] } | null>(
+    null
+  );
+
+  const targetKey = `${mediaType}:${tmdbId}`;
+  const hasInitialSeasons = Boolean(initialSeasons && initialSeasons.length > 0);
+  const needsSeasonDetail = mediaType === 'tv' && !hasInitialSeasons;
+  const customSelection = selectionState?.key === targetKey ? selectionState.seasons : null;
+  const errorMsg = errorState?.key === targetKey ? errorState.message : null;
 
   const detailQuery = useQuery({
     queryKey: orbitQueryKeys.seerrTitle(server?.url, session?.user.Id, mediaType, tmdbId),
-    enabled: Boolean(
-      open && server && session && mediaType === 'tv' && (!initialSeasons || initialSeasons.length === 0)
-    ),
+    enabled: Boolean(open && server && session && needsSeasonDetail),
     queryFn: ({ signal }) => fetchSeerrTitleDetail(mediaType, tmdbId, signal),
     retry: 0
   });
@@ -83,25 +90,28 @@ export function SeerrRequestDialog({
   }, [customSelection, mediaType, requestableSeasons]);
 
   const handleOpenChange = (nextOpen: boolean) => {
-    if (submitting) return;
+    if (submitting || submittingRef.current) return;
     if (!nextOpen) {
-      setErrorMsg(null);
-      setCustomSelection(null);
+      setErrorState(null);
+      setSelectionState(null);
     }
     onOpenChange(nextOpen);
   };
 
   const toggleSeason = (seasonNumber: number) => {
-    setCustomSelection(
-      selectedSeasons.includes(seasonNumber)
+    setSelectionState({
+      key: targetKey,
+      seasons: selectedSeasons.includes(seasonNumber)
         ? selectedSeasons.filter((s) => s !== seasonNumber)
         : [...selectedSeasons, seasonNumber].sort((a, b) => a - b)
-    );
+    });
   };
 
   const handleConfirm = async () => {
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     setSubmitting(true);
-    setErrorMsg(null);
+    setErrorState(null);
     try {
       const res = await submitSeerrRequest({
         mediaType,
@@ -116,10 +126,16 @@ export function SeerrRequestDialog({
           : `Requested "${title}" via Seerr`,
         { tone: 'success', persistent: false }
       );
-      handleOpenChange(false);
+      setErrorState(null);
+      setSelectionState(null);
+      onOpenChange(false);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Unable to submit Seerr request.');
+      setErrorState({
+        key: targetKey,
+        message: err instanceof Error ? err.message : 'Unable to submit Seerr request.'
+      });
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };
@@ -146,11 +162,11 @@ export function SeerrRequestDialog({
 
         {mediaType === 'tv' ? (
           <div className="space-y-2.5">
-            {detailQuery.isPending || detailQuery.isError ? (
+            {needsSeasonDetail && (detailQuery.isLoading || detailQuery.isError) ? (
               <ReelCompactLoader
                 layout="inline"
                 size="sm"
-                active={detailQuery.isPending}
+                active={detailQuery.isLoading}
                 delayMs={150}
                 label="Loading season availability from Seerr…"
                 error={
@@ -173,11 +189,13 @@ export function SeerrRequestDialog({
                       size="custom"
                       type="button"
                       onClick={() =>
-                        setCustomSelection(
-                          selectedSeasons.length === requestableSeasons.length
-                            ? []
-                            : requestableSeasons.map((s) => s.seasonNumber)
-                        )
+                        setSelectionState({
+                          key: targetKey,
+                          seasons:
+                            selectedSeasons.length === requestableSeasons.length
+                              ? []
+                              : requestableSeasons.map((s) => s.seasonNumber)
+                        })
                       }
                       className="text-accent hover:underline cursor-pointer"
                     >

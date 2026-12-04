@@ -94,17 +94,15 @@ export function MusicMiniPlayer({ hidden = false }: { hidden?: boolean }) {
   const toggleMute = useMusicPlayerStore((s) => s.toggleMute);
   const setNowPlayingOpen = useMusicPlayerStore((s) => s.setNowPlayingOpen);
   const setQueueOpen = useMusicPlayerStore((s) => s.setQueueOpen);
+  const setTrackFavorite = useMusicPlayerStore((s) => s.setTrackFavorite);
 
-  const [favOverride, setFavOverride] = useState<{ id: string; value: boolean } | null>(null);
-  const [favBusy, setFavBusy] = useState(false);
+  const [favBusyTrackId, setFavBusyTrackId] = useState<string | null>(null);
 
   const track = currentIndex >= 0 ? (queue[currentIndex] ?? null) : null;
   const visible = !hidden && Boolean(track);
   const trackId = track?.Id ?? '';
-  const isFav =
-    favOverride && favOverride.id === trackId
-      ? favOverride.value
-      : Boolean(track?.UserData?.IsFavorite);
+  const isFav = Boolean(track?.UserData?.IsFavorite);
+  const favBusy = Boolean(trackId && favBusyTrackId === trackId);
   const art = track
     ? getItemImageUrl(server?.url, session?.accessToken, track, undefined, { maxWidth: 256 })
     : { url: null, blurhash: null };
@@ -227,21 +225,26 @@ export function MusicMiniPlayer({ hidden = false }: { hidden?: boolean }) {
                   aria-pressed={isFav}
                   onClick={async () => {
                     if (!api || !session?.user.Id || !track.Id || favBusy) return;
+                    const targetTrackId = track.Id;
+                    const prevFav = isFav;
                     const nextFav = !isFav;
-                    setFavBusy(true);
-                    setFavOverride({ id: track.Id, value: nextFav });
+                    const startScope = useMusicPlayerStore.getState().activeStorageKey;
+                    setFavBusyTrackId(targetTrackId);
+                    setTrackFavorite(targetTrackId, nextFav);
                     try {
-                      await toggleMusicFavorite(api, session.user.Id, track.Id, nextFav);
+                      await toggleMusicFavorite(api, session.user.Id, targetTrackId, nextFav);
                       void queryClient.invalidateQueries({ queryKey: musicQueryKeys.all });
                       notify(nextFav ? `Saved "${track.Name}" to Favorites` : 'Removed from Favorites', {
                         tone: 'success',
                         persistent: false
                       });
                     } catch {
-                      setFavOverride(null);
+                      if (useMusicPlayerStore.getState().activeStorageKey === startScope) {
+                        setTrackFavorite(targetTrackId, prevFav);
+                      }
                       notify('Unable to update Favorites right now.', { tone: 'error', persistent: false });
                     } finally {
-                      setFavBusy(false);
+                      setFavBusyTrackId((curr) => (curr === targetTrackId ? null : curr));
                     }
                   }}
                   className={cn(

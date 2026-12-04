@@ -149,6 +149,7 @@ function OrbitOnboardingForm({
   };
 
   const pickableItems = availableItems.filter((item) => Boolean(item.Id)).slice(0, 12);
+  const hasSeedChoices = availableGenres.length > 0 || pickableItems.length > 0;
 
   return (
     <>
@@ -352,6 +353,7 @@ function OrbitOnboardingForm({
           disabled={
             loading ||
             (mode === 'onboarding' &&
+              hasSeedChoices &&
               selectedGenres.length === 0 &&
               selectedItemIds.length === 0)
           }

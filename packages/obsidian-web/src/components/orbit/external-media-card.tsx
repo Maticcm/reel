@@ -36,8 +36,19 @@ export function ExternalMediaCard({
   onDismiss?: (item: SeerrExternalItem) => void;
 }) {
   const router = useRouter();
-  const [availability, setAvailability] = useState<SeerrAvailabilityState>(item.availability);
+  const [optimisticAvailability, setOptimisticAvailability] = useState<{
+    externalId: string;
+    base: SeerrAvailabilityState;
+    next: SeerrAvailabilityState;
+  } | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+
+  const availability =
+    optimisticAvailability &&
+    optimisticAvailability.externalId === item.externalId &&
+    optimisticAvailability.base === item.availability
+      ? optimisticAvailability.next
+      : item.availability;
 
   const badgeInfo = STATUS_BADGE_CONFIG[availability];
   const widthClass =
@@ -100,7 +111,7 @@ export function ExternalMediaCard({
           <div className="pointer-events-none absolute right-2 top-2 z-20">
             <Badge variant={badgeInfo.variant} className="text-[10px] px-1.5 py-0.5">
               {availability === 'downloading' && typeof item.downloadProgress === 'number'
-                ? `Downloading ${item.downloadProgress}%`
+                ? `Downloading ${Math.min(100, Math.max(0, Math.round(item.downloadProgress)))}%`
                 : badgeInfo.label}
             </Badge>
           </div>
@@ -179,7 +190,13 @@ export function ExternalMediaCard({
         title={item.title}
         releaseYear={item.releaseYear}
         overview={item.overview}
-        onRequested={(nextState) => setAvailability(nextState)}
+        onRequested={(nextState) =>
+          setOptimisticAvailability({
+            externalId: item.externalId,
+            base: item.availability,
+            next: nextState
+          })
+        }
       />
     </>
   );

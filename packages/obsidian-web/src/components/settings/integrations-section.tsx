@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import {
   CheckCircle2,
@@ -44,13 +44,33 @@ export function IntegrationsSection({
   const userId = session?.user.Id;
   const enabled = Boolean(serverUrl && session?.accessToken && userId);
 
-  const [checkingJf, setCheckingJf] = useState(false);
+  const [checkingServerUrl, setCheckingServerUrl] = useState<string | null>(null);
   const [jfProbeResult, setJfProbeResult] = useState<{
+    serverUrl: string;
     ok: boolean;
     message: string;
     latencyMs: number;
     version?: string;
   } | null>(null);
+  const mountedRef = useRef(true);
+  const activeServerUrlRef = useRef<string | undefined>(serverUrl);
+  const probeReqIdRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    activeServerUrlRef.current = serverUrl;
+    probeReqIdRef.current += 1;
+  }, [serverUrl]);
+
+  const checkingJf = Boolean(serverUrl && checkingServerUrl === serverUrl);
+  const activeJfProbeResult =
+    jfProbeResult && serverUrl && jfProbeResult.serverUrl === serverUrl ? jfProbeResult : null;
 
   const seerrStatusQuery = useQuery({
     queryKey: orbitQueryKeys.seerrStatus(serverUrl, userId),
@@ -67,27 +87,39 @@ export function IntegrationsSection({
   });
 
   const handleCheckJellyfin = async () => {
-    if (!serverUrl) return;
-    setCheckingJf(true);
+    const targetUrl = serverUrl;
+    if (!targetUrl) return;
+    const reqId = ++probeReqIdRef.current;
+    setCheckingServerUrl(targetUrl);
     const startedAt = performance.now();
     try {
-      const entry = await probeJellyfinServer(serverUrl);
+      const entry = await probeJellyfinServer(targetUrl);
+      if (!mountedRef.current || probeReqIdRef.current !== reqId || activeServerUrlRef.current !== targetUrl) {
+        return;
+      }
       const latencyMs = Math.max(1, Math.round(performance.now() - startedAt));
       setJfProbeResult({
+        serverUrl: targetUrl,
         ok: true,
         latencyMs,
         version: entry.version,
         message: `Reachable · Jellyfin v${entry.version}`
       });
     } catch (err) {
+      if (!mountedRef.current || probeReqIdRef.current !== reqId || activeServerUrlRef.current !== targetUrl) {
+        return;
+      }
       const latencyMs = Math.max(1, Math.round(performance.now() - startedAt));
       setJfProbeResult({
+        serverUrl: targetUrl,
         ok: false,
         latencyMs,
         message: err instanceof Error ? err.message : 'Unable to reach Jellyfin server.'
       });
     } finally {
-      setCheckingJf(false);
+      if (mountedRef.current && probeReqIdRef.current === reqId) {
+        setCheckingServerUrl((curr) => (curr === targetUrl ? null : curr));
+      }
     }
   };
 
@@ -100,16 +132,16 @@ export function IntegrationsSection({
         title="Jellyfin Media Server"
         description="Primary library, authentication, and playback streaming backend."
         action={
-          jfProbeResult ? (
-            <Badge variant={jfProbeResult.ok ? 'success' : 'error'}>
-              {jfProbeResult.ok ? (
+          activeJfProbeResult ? (
+            <Badge variant={activeJfProbeResult.ok ? 'success' : 'error'}>
+              {activeJfProbeResult.ok ? (
                 <CheckCircle2 className="size-3" aria-hidden="true" />
               ) : (
                 <ShieldAlert className="size-3" aria-hidden="true" />
               )}
               <span>
-                {jfProbeResult.ok
-                  ? `Connected · ${jfProbeResult.latencyMs}ms`
+                {activeJfProbeResult.ok
+                  ? `Connected · ${activeJfProbeResult.latencyMs}ms`
                   : 'Unreachable'}
               </span>
             </Badge>
@@ -134,7 +166,7 @@ export function IntegrationsSection({
           description="Reported by Jellyfin public system info."
           control={
             <span className="text-xs font-medium text-text-primary tabular-nums">
-              v{jfProbeResult?.version ?? server?.version ?? 'Unknown'}
+              v{activeJfProbeResult?.version ?? server?.version ?? 'Unknown'}
             </span>
           }
         />
@@ -142,8 +174,8 @@ export function IntegrationsSection({
         <SettingsRow
           label="Connectivity check"
           description={
-            jfProbeResult
-              ? jfProbeResult.message
+            activeJfProbeResult
+              ? activeJfProbeResult.message
               : 'Run a live health probe against your Jellyfin server without altering settings.'
           }
           control={
