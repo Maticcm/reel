@@ -13,13 +13,27 @@ import { useMusicPlayerStore } from '@/store/music-player-store';
 
 export function ObsidianAudioEngine() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const fadeTimerRef = useRef<number | null>(null);
   const retriedIdRef = useRef<string | null>(null);
   const lastProgressSentRef = useRef<number>(0);
   const startedTrackIdRef = useRef<string | null>(null);
+  const lastPlayNonceRef = useRef<number>(0);
   const lastSyncedTimeRef = useRef<number>(-1);
   const lastPositionUpdateRef = useRef<number>(0);
   const volumeRef = useRef<number>(0.9);
   const mutedRef = useRef<boolean>(false);
+
+  const stopFade = (restoreTargetVolume: boolean) => {
+    if (fadeTimerRef.current !== null) {
+      window.clearInterval(fadeTimerRef.current);
+      fadeTimerRef.current = null;
+    }
+    if (restoreTargetVolume && audioRef.current) {
+      audioRef.current.volume = mutedRef.current
+        ? 0
+        : Math.max(0, Math.min(1, volumeRef.current));
+    }
+  };
 
   const queue = useMusicPlayerStore((s) => s.queue);
   const currentIndex = useMusicPlayerStore((s) => s.currentIndex);
@@ -59,11 +73,15 @@ export function ObsidianAudioEngine() {
   useEffect(() => {
     volumeRef.current = volume;
     mutedRef.current = muted;
+    stopFade(false);
     const audio = audioRef.current;
     if (!audio) return;
     audio.volume = muted ? 0 : Math.max(0, Math.min(1, volume));
     audio.muted = muted;
   }, [volume, muted]);
+
+  // Clear fade timers if component unmounts
+  useEffect(() => () => stopFade(false), []);
 
   // Apply explicit seek requests
   useEffect(() => {
@@ -83,13 +101,16 @@ export function ObsidianAudioEngine() {
   useEffect(() => {
     const audio = audioRef.current;
     if (!audio) return;
-    let fadeTimer: number | null = null;
 
     if (!streamUrl || !trackId) {
+      stopFade(false);
       audio.pause();
       audio.removeAttribute('src');
-      audio.load();
+      delete audio.dataset.trackId;
+      retriedIdRef.current = null;
       startedTrackIdRef.current = null;
+      lastSyncedTimeRef.current = -1;
+      audio.load();
       return;
     }
 
@@ -99,32 +120,36 @@ export function ObsidianAudioEngine() {
     }
 
     if (audio.dataset.trackId !== trackId) {
+      stopFade(false);
       retriedIdRef.current = null;
       lastSyncedTimeRef.current = -1;
       audio.dataset.trackId = trackId;
       audio.src = streamUrl;
       audio.load();
 
-      if (crossfadeSeconds > 0) {
+      if (crossfadeSeconds > 0 && !mutedRef.current) {
         audio.volume = 0;
         const steps = 12;
         const stepMs = Math.max(40, Math.round((crossfadeSeconds * 500) / steps));
         let count = 0;
-        fadeTimer = window.setInterval(() => {
+        fadeTimerRef.current = window.setInterval(() => {
           count += 1;
           if (!audioRef.current) {
-            if (fadeTimer !== null) window.clearInterval(fadeTimer);
+            stopFade(false);
             return;
           }
-          const targetVol = mutedRef.current ? 0 : volumeRef.current;
+          const targetVol = mutedRef.current ? 0 : Math.max(0, Math.min(1, volumeRef.current));
           audioRef.current.volume = Math.min(targetVol, (targetVol * count) / steps);
-          if (count >= steps && fadeTimer !== null) {
-            window.clearInterval(fadeTimer);
-            fadeTimer = null;
+          if (count >= steps) {
+            stopFade(true);
           }
         }, stepMs);
+      } else {
+        audio.volume = mutedRef.current ? 0 : Math.max(0, Math.min(1, volumeRef.current));
       }
-    } else if (playNonce > 0 && pendingSeekSec === 0) {
+      lastPlayNonceRef.current = playNonce;
+    } else if (playNonce !== lastPlayNonceRef.current) {
+      lastPlayNonceRef.current = playNonce;
       try {
         audio.currentTime = 0;
       } catch {
@@ -137,15 +162,10 @@ export function ObsidianAudioEngine() {
         useMusicPlayerStore.getState().setAudioFlags({ buffering: false });
       });
     } else if (!playing) {
+      stopFade(true);
       audio.pause();
     }
-
-    return () => {
-      if (fadeTimer !== null) {
-        window.clearInterval(fadeTimer);
-      }
-    };
-  }, [streamUrl, trackId, playing, playNonce, crossfadeSeconds, pendingSeekSec]);
+  }, [streamUrl, trackId, playing, playNonce, crossfadeSeconds]);
 
   // Media Session API + hardware media-key support
   useEffect(() => {

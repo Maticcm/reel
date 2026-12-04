@@ -60,14 +60,15 @@ export function canPrefetchData(): boolean {
   return true;
 }
 
-function trackBoundedPrefetch(fn: () => Promise<unknown>): void {
-  if (activeDataPrefetches >= MAX_CONCURRENT_PREFETCH) return;
+function trackBoundedPrefetch(fn: () => Promise<unknown>): boolean {
+  if (activeDataPrefetches >= MAX_CONCURRENT_PREFETCH) return false;
   activeDataPrefetches += 1;
   void fn()
     .catch(() => undefined)
     .finally(() => {
       activeDataPrefetches = Math.max(0, activeDataPrefetches - 1);
     });
+  return true;
 }
 
 export interface PrefetchRouteParams {
@@ -83,19 +84,30 @@ export interface PrefetchRouteParams {
 type RouteDataParams = Omit<PrefetchRouteParams, 'router'>;
 type ScheduleData = (task: () => Promise<unknown>, optional?: boolean) => void;
 
+function decodeRouteSegment(value: string): string | null {
+  try { return decodeURIComponent(value); } catch { return null; }
+}
+
 export function prefetchRouteWithData(params: PrefetchRouteParams): void {
   const { href, router } = params;
-  if (!href || !href.startsWith('/')) return;
+  if (!href.startsWith('/') || href.startsWith('//')) return;
+  const key = JSON.stringify([params.serverUrl, params.userId, href]);
   const now = Date.now();
-  const prevAt = lastPrefetchByHref.get(href);
+  const prevAt = lastPrefetchByHref.get(key);
   if (prevAt && now - prevAt < PREFETCH_COOLDOWN_MS) return;
-  lastPrefetchByHref.set(href, now);
+  try { router.prefetch(href); } catch { /* Router mocks may not implement prefetch. */ }
+
+  if (canPrefetchData() && params.api && params.userId) {
+    let queued = false;
+    scheduleRouteData(params, (task) => { if (trackBoundedPrefetch(task)) queued = true; });
+    // Another visible card can consume both slots. A later hover or focus may retry.
+    if (!queued && activeDataPrefetches >= MAX_CONCURRENT_PREFETCH) return;
+  }
+  lastPrefetchByHref.set(key, now);
   if (lastPrefetchByHref.size > 160) {
     const oldest = lastPrefetchByHref.keys().next().value;
     if (oldest) lastPrefetchByHref.delete(oldest);
   }
-  try { router.prefetch(href); } catch { /* Router mocks may not implement prefetch. */ }
-  if (canPrefetchData()) scheduleRouteData(params, trackBoundedPrefetch);
 }
 
 /** Explicit navigation always prepares its essential data, even when speculative work is busy. */
@@ -103,21 +115,21 @@ export async function prepareRouteData(params: RouteDataParams): Promise<void> {
   const pending: Promise<unknown>[] = [];
   scheduleRouteData(params, (task, optional) => {
     if (!optional) pending.push(task());
-  }, true);
+  });
   // Failed queries stay in the query cache so the destination can render its own error state.
   await Promise.allSettled(pending);
 }
 
 function scheduleRouteData({ href, queryClient, api, serverUrl, userId, myListIds = [] }: RouteDataParams,
-  schedule: ScheduleData, reuseErrors = false): void {
+  schedule: ScheduleData): void {
   if (!queryClient || !api || !serverUrl || !userId) return;
-  // A completed hover/focus request may already have failed. Reuse that state
-  // during the click handoff rather than issuing the exact request again.
+  // Keep the destination's error state available for its explicit Retry action.
+  // Late hover or focus events can also arrive after preparation has settled.
   const prefetchQuery: QueryClient['prefetchQuery'] = (options) =>
-    reuseErrors && queryClient.getQueryState(options.queryKey)?.status === 'error'
+    queryClient.getQueryState(options.queryKey)?.status === 'error'
       ? Promise.resolve() : queryClient.prefetchQuery(options);
   const prefetchInfiniteQuery: QueryClient['prefetchInfiniteQuery'] = (options) =>
-    reuseErrors && queryClient.getQueryState(options.queryKey)?.status === 'error'
+    queryClient.getQueryState(options.queryKey)?.status === 'error'
       ? Promise.resolve() : queryClient.prefetchInfiniteQuery(options);
   const pathname = href.split('?')[0]?.split('#')[0] ?? href;
 
@@ -139,7 +151,9 @@ function scheduleRouteData({ href, queryClient, api, serverUrl, userId, myListId
   }
 
   if (pathname === '/movies' || pathname === '/series' || pathname.startsWith('/library/')) {
-    const parentId = pathname.startsWith('/library/') ? decodeURIComponent(pathname.slice('/library/'.length)) : undefined;
+    const libraryPath = pathname.startsWith('/library/');
+    const parentId = libraryPath ? decodeRouteSegment(pathname.slice('/library/'.length)) ?? undefined : undefined;
+    if (libraryPath && !parentId) return;
     const isSeries = pathname === '/series';
     const itemTypes = parentId ? [] : [isSeries ? BaseItemKind.Series : BaseItemKind.Movie];
     const typesKey = itemTypes.join(',');
@@ -324,7 +338,8 @@ function scheduleRouteData({ href, queryClient, api, serverUrl, userId, myListId
   if (pathname.startsWith('/music/genre/')) {
     const rawName = pathname.slice('/music/genre/'.length).split('/')[0];
     if (rawName) {
-      const genreName = decodeURIComponent(rawName);
+      const genreName = decodeRouteSegment(rawName);
+      if (!genreName) return;
       schedule(() =>
         prefetchQuery({
           queryKey: musicQueryKeys.genre(serverUrl, userId, genreName),

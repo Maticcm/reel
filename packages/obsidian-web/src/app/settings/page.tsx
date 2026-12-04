@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useSyncExternalStore } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
@@ -170,6 +170,15 @@ export default function SettingsPage() {
   const urlCategory = useSyncExternalStore(subscribePopState, readCategoryFromUrl, () => null);
   const [selectedCategory, setSelectedCategory] = useState<SettingsCategoryId | null>(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    const restoreFromHistory = () => {
+      setSelectedCategory(null);
+      setMobileDetailOpen(null);
+    };
+    window.addEventListener('popstate', restoreFromHistory);
+    return () => window.removeEventListener('popstate', restoreFromHistory);
+  }, []);
 
   const visibleCategories = SETTINGS_CATEGORIES.filter((cat) => !cat.adminOnly || isAdmin);
   const rawCategory = selectedCategory ?? urlCategory ?? 'general';

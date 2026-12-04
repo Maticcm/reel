@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { LogOut, Server, Shield, Trash2, UserCheck, Users } from 'lucide-react';
 import { getObsidianDeviceId } from '@/lib/jellyfin/client';
 import { notify } from '@/components/obsidian/toast-provider';
@@ -20,7 +19,6 @@ import { selectActiveServer, selectActiveSession, useAuthStore } from '@/store/a
 import { SettingsRow, SettingsSection, SettingsStatusBanner } from './settings-primitives';
 
 export function AccountSection() {
-  const router = useRouter();
   const server = useAuthStore(selectActiveServer);
   const session = useAuthStore(selectActiveSession);
   const servers = useAuthStore((s) => s.servers);
@@ -44,7 +42,6 @@ export function AccountSection() {
     try {
       await logout();
       setConfirmSignOutOpen(false);
-      router.replace('/login');
     } catch {
       setSignOutError('Unable to sign out cleanly. Try again.');
     } finally {
@@ -167,10 +164,7 @@ export function AccountSection() {
             <Button
               variant="secondary"
               size="sm"
-              onClick={() => {
-                switchUser();
-                router.push('/login');
-              }}
+              onClick={switchUser}
             >
               <Users className="size-3.5" aria-hidden="true" />
               <span>Switch profile or server</span>

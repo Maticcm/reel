@@ -32,6 +32,7 @@ import { useWatchlistStore } from '@/store/watchlist-store';
 import { LiquidGlassSurface } from '@/components/obsidian/liquid-glass';
 import { ReelLogo } from '@/components/brand/reel-logo';
 import { SpringTabs } from '@/components/obsidian/motion-primitives';
+import { useNavStateStore } from '@/store/nav-state-store';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -60,6 +61,7 @@ function resolveActiveNavId(pathname: string): string {
 
 export function FloatingNav() {
   const pathname = usePathname();
+  const renderedPath = useNavStateStore((state) => state.renderedPath) ?? pathname;
   const router = useRouter();
   const queryClient = useQueryClient();
   const [scrolled, setScrolled] = useState(false);
@@ -124,7 +126,7 @@ export function FloatingNav() {
     };
   }, []);
 
-  const activeNavId = resolveActiveNavId(pathname);
+  const activeNavId = resolveActiveNavId(renderedPath);
   const reducedMotion = useReducedMotion();
   const userInitials = (user?.Name ?? 'R').slice(0, 2).toUpperCase();
 
@@ -229,10 +231,7 @@ export function FloatingNav() {
                     <span>Settings</span>
                   </DropdownMenuItem>
                   <DropdownMenuItem
-                    onSelect={() => {
-                      switchUser();
-                      router.push('/login');
-                    }}
+                    onSelect={switchUser}
                   >
                     <Users className="size-4 text-text-secondary" aria-hidden="true" />
                     <span>Switch profile</span>
@@ -240,10 +239,7 @@ export function FloatingNav() {
                   <DropdownMenuSeparator className="my-1.5 h-px bg-white/10" />
                   <DropdownMenuItem
                     className="text-error data-[highlighted]:bg-error/18 data-[highlighted]:text-error"
-                    onSelect={async () => {
-                      await logout();
-                      router.push('/login');
-                    }}
+                    onSelect={() => void logout()}
                   >
                     <LogOut className="size-4" aria-hidden="true" />
                     <span>Sign out</span>

@@ -495,6 +495,7 @@ export async function triggerSystemUpdate(options?: {
   state.job.message = `Pulling latest ${status.build.branch} and rebuilding Reel…`;
 
   const runPipeline = async () => {
+    const pnpmCmd = process.platform === 'win32' ? 'pnpm.cmd' : 'pnpm';
     const steps: Array<{ cmd: string; args: string[]; label: string }> = [
       { cmd: 'git', args: ['fetch', 'origin', status.build.branch], label: 'Fetching origin' },
       {
@@ -502,9 +503,9 @@ export async function triggerSystemUpdate(options?: {
         args: ['pull', '--ff-only', 'origin', status.build.branch],
         label: 'Fast-forwarding repository'
       },
-      { cmd: 'pnpm', args: ['install', '--frozen-lockfile'], label: 'Syncing dependencies' },
-      { cmd: 'pnpm', args: ['run', 'build'], label: 'Building Next.js application' },
-      { cmd: 'pnpm', args: ['run', 'build:worker'], label: 'Building ORBIT worker' }
+      { cmd: pnpmCmd, args: ['install', '--frozen-lockfile'], label: 'Syncing dependencies' },
+      { cmd: pnpmCmd, args: ['run', 'build'], label: 'Building Next.js application' },
+      { cmd: pnpmCmd, args: ['run', 'build:worker'], label: 'Building ORBIT worker' }
     ];
 
     try {

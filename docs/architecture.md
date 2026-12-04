@@ -21,8 +21,8 @@ flowchart LR
 ## Core Subsystems (`packages/obsidian-web/src`)
 
 ### 1. App Router & Seamless Navigation (`app/`, `components/navigation/`, `store/nav-state-store.ts`)
-- Persistent shell keeps the floating glass navigation (`FloatingNav`), command palette (`CommandSearchModal`), and persistent audio engine (`AudioEngine` + `MiniPlayer`) mounted across route changes with zero layout reset or transition fade flicker.
-- Route warm-up and scroll restoration preserve browse context and instantaneous back/forward navigation.
+- The shell follows the route that has actually rendered. Navigation, ambient artwork, and the mini-player retain their identity in Cinema and become hidden and inert there. The audio engine stays independent of route rendering.
+- The App Router retains the revealed page while essential destination data is prepared. The shell reports pathname and query commits separately, restores browser-history scroll after the destination commits, and applies short motion to browsing and detail route changes. Session loss replaces protected content with a neutral handoff, and sign-in can return viewers to a pending internal destination.
 
 ### 2. Jellyfin Data & State Layer (`lib/jellyfin/`, `store/`)
 - **`lib/jellyfin/client.ts`**: Memoized `@jellyfin/sdk` API factory, persistent device IDs, unauthorized 401 session recovery, non-intrusive Quick Connect capability probing, and WebSocket (`socket.ts`) cache invalidation.

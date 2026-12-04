@@ -107,3 +107,74 @@ test('failed preparation reaches the destination error without retrying on mount
   expect(failures).toBe(1);
   await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible();
 });
+
+test('keeps the same chrome through the cinema route and restores it on exit', async ({ page }) => {
+  await installMediaFixture(page);
+  await page.goto('/item/film');
+  const chrome = page.getByRole('navigation', { name: 'Primary navigation' });
+  await expect(chrome).toBeVisible();
+  const shell = await chrome.elementHandle();
+
+  await page.getByTestId('media-actions').getByRole('link', { name: 'Resume', exact: true }).click();
+  await expect(page).toHaveURL(/\/watch\/film/);
+  await expect(chrome).toBeHidden();
+  await expect(page.locator('[data-reel-route="/watch/film"]')).toBeAttached();
+  await page.goBack();
+
+  await expect(chrome).toBeVisible();
+  expect(await shell!.evaluate((element) => element.isConnected && element === document.querySelector('[aria-label="Primary navigation"]'))).toBe(true);
+});
+
+test('restores scroll after query-only history changes without fading the page', async ({ page }) => {
+  await installMediaFixture(page);
+  await page.goto('/settings');
+  await expect(page.locator('[data-reel-route="/settings"]')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Primary navigation' })).toBeVisible();
+  await page.addStyleTag({ content: 'main { min-height: 2600px !important; }' });
+  await page.evaluate(async () => {
+    window.scrollTo(0, 420);
+    await new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    window.history.pushState(null, '', '/settings?section=playback');
+  });
+  await expect(page).toHaveURL('/settings?section=playback');
+  // Wait for the scoped search-params reporter to commit before scrolling the new entry.
+  await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  await page.evaluate(() => window.scrollTo(0, 80));
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(80);
+  await page.goBack();
+
+  await expect(page).toHaveURL('/settings');
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(420);
+  expect(await page.locator('[data-reel-route="/settings"]').evaluate((element) => element.getAnimations().length)).toBe(0);
+});
+
+test('a direct player link exits to its title within Reel', async ({ page }) => {
+  await installMediaFixture(page);
+  await page.goto('/series');
+  await expect(page.getByRole('heading', { name: 'Series', level: 1, exact: true })).toBeVisible();
+  await page.goto('/watch/film');
+  await page.getByRole('button', { name: 'Back to details', exact: true }).click();
+  await expect(page).toHaveURL('/item/film');
+  await expect(page.getByRole('heading', { name: movie.Name!, level: 1 })).toBeVisible();
+});
+
+test('reduced motion commits the destination without animating the route surface', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await installMediaFixture(page);
+  await page.goto('/item/film');
+  await expect(page.getByRole('heading', { name: movie.Name!, level: 1 })).toBeVisible();
+  await page.evaluate(() => {
+    const state = window as Window & { routeAnimations?: string[] };
+    state.routeAnimations = [];
+    const nativeAnimate = Element.prototype.animate;
+    Element.prototype.animate = function (...args) {
+      const path = this.getAttribute('data-reel-route');
+      if (path) state.routeAnimations?.push(path);
+      return nativeAnimate.apply(this, args);
+    };
+  });
+  await page.getByRole('navigation', { name: 'Primary navigation' })
+    .getByRole('link', { name: 'Movies', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Movies', level: 1, exact: true })).toBeVisible();
+  expect(await page.evaluate(() => (window as Window & { routeAnimations?: string[] }).routeAnimations)).toEqual([]);
+});

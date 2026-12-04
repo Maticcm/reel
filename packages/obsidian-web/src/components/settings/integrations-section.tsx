@@ -1,7 +1,6 @@
 'use client';
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
 import { useQuery } from '@tanstack/react-query';
 import {
   CheckCircle2,
@@ -37,7 +36,6 @@ export function IntegrationsSection({
   isAdmin: boolean;
   onNavigateSection: (category: SettingsCategoryId) => void;
 }) {
-  const router = useRouter();
   const server = useAuthStore(selectActiveServer);
   const session = useAuthStore(selectActiveSession);
   const switchUser = useAuthStore((s) => s.switchUser);
@@ -275,10 +273,7 @@ export function IntegrationsSection({
                 seerrUnauthorized ? (
                   <Button
                     size="sm"
-                    onClick={() => {
-                      switchUser();
-                      router.replace('/login');
-                    }}
+                    onClick={switchUser}
                   >
                     Sign in again
                   </Button>

@@ -1,8 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, type ReactNode } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useRouter } from 'next/navigation';
 import { ReelStartupScreen } from '@/components/brand/reel-loader';
+import { ReelLogo } from '@/components/brand/reel-logo';
 import { createJellyfinApi } from '@/lib/jellyfin/client';
 import {
   selectActiveServer,
@@ -11,7 +12,6 @@ import {
 } from '@/store/auth-store';
 
 export function useRequireAuth() {
-  const router = useRouter();
   const initialized = useAuthStore((s) => s.initialized);
   const server = useAuthStore(selectActiveServer);
   const session = useAuthStore(selectActiveSession);
@@ -25,12 +25,6 @@ export function useRequireAuth() {
   );
 
   const authenticated = Boolean(initialized && api && server && accessToken);
-
-  useEffect(() => {
-    if (initialized && !authenticated) {
-      router.replace('/login');
-    }
-  }, [initialized, authenticated, router]);
 
   return {
     initialized,
@@ -61,7 +55,8 @@ export function PageLoadingShell() {
   }
 
   return (
-    <div className="min-h-dvh w-full" aria-busy="true">
+    <div className="grid min-h-dvh w-full place-items-center bg-canvas text-text-primary" aria-busy="true">
+      <ReelLogo compact variant="splash" />
       <span className="sr-only" role="status">
         Redirecting to sign in…
       </span>

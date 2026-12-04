@@ -15,6 +15,7 @@ import { getUserAvatarUrl } from '@/lib/jellyfin/images';
 import { selectActiveServer, selectActiveSession, useAuthStore } from '@/store/auth-store';
 import { usePreferencesStore } from '@/store/preferences-store';
 import { useUiStore } from '@/store/ui-store';
+import { useNavStateStore } from '@/store/nav-state-store';
 import { captureLoginArrival, LoginCinema, loginScenes } from './login-cinema';
 import styles from './login.module.css';
 
@@ -115,7 +116,8 @@ export default function LoginPage() {
     if (!initialized || !signedIn || didNavigate.current) return;
     didNavigate.current = true;
     setLoginArrival(reducedMotion ? null : captureLoginArrival(backdropRef.current));
-    router.replace('/', { scroll: false });
+    const destination = useNavStateStore.getState().takeSignInReturn();
+    router.replace(destination);
   }, [initialized, signedIn, reducedMotion, router, setLoginArrival]);
 
   useEffect(() => {

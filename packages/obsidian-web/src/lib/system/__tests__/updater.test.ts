@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   UpdaterConfigError,
   UpdaterConflictError,
@@ -9,6 +9,7 @@ import {
   resetUpdaterStateForTests,
   triggerSystemUpdate
 } from '../updater';
+import { startServerRecoveryPolling } from '../update-client';
 
 describe('Reel system updater', () => {
   const originalEnv = { ...process.env };
@@ -118,5 +119,45 @@ describe('Reel system updater', () => {
     await expect(triggerSystemUpdate({ fetchImpl: fetchMock })).rejects.toBeInstanceOf(
       UpdaterConflictError
     );
+  });
+
+  describe('startServerRecoveryPolling (BH-13)', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it('waits until commitSha changes or downtime passes before recovering instead of reloading prematurely', async () => {
+      vi.useFakeTimers();
+
+      const onRecovered = vi.fn();
+      const onTimeout = vi.fn();
+      const onStatus = vi.fn();
+
+      // 15 consecutive healthy checks returning the old SHA should NOT falsely reload
+      const fetchMock = vi.fn(async () =>
+        new Response(JSON.stringify({ commitSha: '1111111' }), { status: 200 })
+      );
+      vi.stubGlobal('fetch', fetchMock);
+
+      const stop = startServerRecoveryPolling({
+        previousSha: '1111111',
+        onStatus,
+        onRecovered,
+        onTimeout
+      });
+
+      await vi.advanceTimersByTimeAsync(32_000);
+      expect(onStatus).toHaveBeenCalledTimes(15);
+      expect(onRecovered).not.toHaveBeenCalled();
+
+      // Next check observes the new commit SHA -> recovers immediately
+      fetchMock.mockResolvedValueOnce(
+        new Response(JSON.stringify({ commitSha: '2222222' }), { status: 200 })
+      );
+      await vi.advanceTimersByTimeAsync(2_100);
+      expect(onRecovered).toHaveBeenCalledWith('2222222');
+      stop();
+    });
   });
 });

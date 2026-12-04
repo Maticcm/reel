@@ -2,7 +2,6 @@
 
 import { useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
-import { useRouter } from 'next/navigation';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BaseItemKind, ItemFields, ItemSortBy, SortOrder } from '@jellyfin/sdk/lib/generated-client';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
@@ -53,7 +52,6 @@ const OrbitOnboardingDialog = dynamic(
 type OrbitStatusPayload = Awaited<ReturnType<typeof fetchOrbitStatus>>;
 
 export function PersonalizationSection() {
-  const router = useRouter();
   const queryClient = useQueryClient();
   const api = useAuthStore((s) => s.getApi());
   const server = useAuthStore(selectActiveServer);
@@ -305,10 +303,7 @@ export function PersonalizationSection() {
             isUnauthorized ? (
               <Button
                 size="sm"
-                onClick={() => {
-                  switchUser();
-                  router.replace('/login');
-                }}
+                onClick={switchUser}
               >
                 Sign in again
               </Button>

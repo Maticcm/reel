@@ -2,6 +2,7 @@
 
 import { create } from 'zustand';
 import type { BrowseSortId } from '@/lib/jellyfin/queries';
+import { isCinemaPath, isProtectedPath, isRouteReturnPath } from '@/lib/navigation/route-location';
 
 export type SearchTypeFilter = 'all' | 'Movie' | 'Series' | 'Episode' | 'Music';
 export type MyListCollectionTab = 'my-list' | 'favorites' | 'continue';
@@ -28,6 +29,11 @@ export const DEFAULT_BROWSE_FILTER_STATE: BrowseFilterState = {
 const MAX_SCROLL_ENTRIES = 50;
 
 export interface NavStateStore {
+  renderedPath: string | null;
+  renderedLocation: string | null;
+  preparingPath: string | null;
+  playerEnteredFromApp: boolean;
+  signInReturnPath: string | null;
   scrollPositions: Record<string, number>;
   scrollOrder: string[];
   browseStates: Record<string, BrowseFilterState>;
@@ -50,10 +56,20 @@ export interface NavStateStore {
   setSearchState: (patch: Partial<{ query: string; typeTab: SearchTypeFilter }>) => void;
   setMusicSearchQuery: (q: string) => void;
   setCommandSearchQuery: (q: string) => void;
+  commitRenderedPath: (path: string) => void;
+  commitRenderedLocation: (location: string) => void;
+  setPreparingPath: (path: string | null) => void;
+  rememberSignInReturn: (href: string) => void;
+  takeSignInReturn: () => string;
   resetNavigationState: () => void;
 }
 
 export const useNavStateStore = create<NavStateStore>((set, get) => ({
+  renderedPath: null,
+  renderedLocation: null,
+  preparingPath: null,
+  playerEnteredFromApp: false,
+  signInReturnPath: null,
   scrollPositions: {},
   scrollOrder: [],
   browseStates: {},
@@ -66,6 +82,9 @@ export const useNavStateStore = create<NavStateStore>((set, get) => ({
     if (!routeKey) return;
     const clampedY = Math.max(0, Math.round(y));
     set((state) => {
+      if (state.scrollPositions[routeKey] === clampedY && state.scrollOrder.at(-1) === routeKey) {
+        return state;
+      }
       const nextPositions = { ...state.scrollPositions, [routeKey]: clampedY };
       const nextOrder = state.scrollOrder.filter((k) => k !== routeKey);
       nextOrder.push(routeKey);
@@ -119,6 +138,36 @@ export const useNavStateStore = create<NavStateStore>((set, get) => ({
 
   setCommandSearchQuery: (q) => set({ commandSearchQuery: q }),
 
+  commitRenderedPath: (path) => set((state) => {
+    if (path === state.renderedPath) return state;
+    const previous = state.renderedPath;
+    return {
+      renderedPath: path,
+      preparingPath: null,
+      playerEnteredFromApp: isCinemaPath(path) && Boolean(previous && (
+        isCinemaPath(previous) ? state.playerEnteredFromApp : isProtectedPath(previous)
+      ))
+    };
+  }),
+
+  commitRenderedLocation: (location) => set((state) =>
+    state.renderedLocation === location ? state : { renderedLocation: location }
+  ),
+
+  setPreparingPath: (preparingPath) => set((state) =>
+    state.preparingPath === preparingPath ? state : { preparingPath }
+  ),
+
+  rememberSignInReturn: (href) => {
+    if (isRouteReturnPath(href)) set({ signInReturnPath: href });
+  },
+
+  takeSignInReturn: () => {
+    const href = get().signInReturnPath ?? '/';
+    set({ signInReturnPath: null });
+    return href;
+  },
+
   resetNavigationState: () =>
     set({
       scrollPositions: {},
@@ -127,6 +176,7 @@ export const useNavStateStore = create<NavStateStore>((set, get) => ({
       myListState: { tab: 'my-list', sort: 'added' },
       searchState: { query: '', typeTab: 'all' },
       musicSearchQuery: '',
-      commandSearchQuery: ''
+      commandSearchQuery: '',
+      signInReturnPath: null
     })
 }));

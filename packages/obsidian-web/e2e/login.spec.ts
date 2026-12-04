@@ -3,13 +3,14 @@ import { expect, test, type Page } from '@playwright/test';
 const server = 'https://login-fixture.example.test';
 const serverName = 'The Screening Room';
 
-async function installLoginFixture(page: Page, configured: boolean) {
+async function installLoginFixture(page: Page, configured: boolean, start = '/login') {
   await page.route('**/api/runtime-config', (route) => route.fulfill({
     json: { defaultServerUrls: configured ? [server] : [], allowServerSelection: true }
   }));
   const fixtures = {
     '/System/Info/Public': { Id: 'screening-room', ServerName: serverName, StartupWizardCompleted: true },
     '/Users/Public': [{ Id: 'viewer', Name: 'Alex' }],
+    '/Users/AuthenticateByName': { User: { Id: 'viewer', Name: 'Alex' }, AccessToken: 'login-fixture-token' },
     '/QuickConnect/Enabled': true,
     '/QuickConnect/Initiate': { Code: '576182', Secret: 'fixture-secret' },
     '/QuickConnect/Connect': { Authenticated: false }
@@ -18,8 +19,18 @@ async function installLoginFixture(page: Page, configured: boolean) {
     const pathname = new URL(route.request().url()).pathname;
     return route.fulfill({ json: fixtures[pathname as keyof typeof fixtures] ?? {} });
   });
-  await page.goto('/login');
+  await page.routeWebSocket('wss://login-fixture.example.test/**', () => {});
+  await page.goto(start);
 }
+
+test('resumes a protected deep link with its query after signing in', async ({ page }) => {
+  await installLoginFixture(page, true, '/search?q=The%20Screening%20Room');
+  await expect(page).toHaveURL('/login');
+  await page.getByLabel('Username').fill('Alex');
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+  await expect(page).toHaveURL((url) => url.pathname === '/search' && url.searchParams.get('q') === 'The Screening Room');
+  await expect(page.getByRole('heading', { name: 'Search', level: 1 })).toBeVisible();
+});
 
 test('switches sign-in methods and ignores a superseded Quick Connect reply', async ({ page }) => {
   await installLoginFixture(page, true);

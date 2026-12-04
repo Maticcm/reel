@@ -2,6 +2,7 @@
 
 import {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
@@ -10,7 +11,8 @@ import {
   type PointerEvent as ReactPointerEvent
 } from 'react';
 import { useRouter } from 'next/navigation';
-import { ImageType, MediaStreamType, PlayMethod } from '@jellyfin/sdk/lib/generated-client';
+import { QueryClientContext } from '@tanstack/react-query';
+import { ImageType, MediaStreamType, PlayMethod, type BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 import type Hls from 'hls.js';
 import type ASS from 'assjs';
 import type { PgsRenderer } from 'libpgs';
@@ -32,9 +34,11 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { getItemImageUrl } from '@/lib/jellyfin/images';
+import { mediaDetailKeys } from '@/lib/jellyfin/media-detail';
 import { formatClock, formatEndsAt, secondsToTicks, ticksToSeconds } from '@/lib/jellyfin/time';
 import { STREAMING_BITRATE_OPTIONS } from '@/lib/settings/registry';
 import { selectActiveServer, selectActiveSession, useAuthStore } from '@/store/auth-store';
+import { useNavStateStore } from '@/store/nav-state-store';
 import { usePlaybackStore } from '@/store/playback-store';
 import { buildCaptionAppearance, usePreferencesStore } from '@/store/preferences-store';
 import { resolveCaptionVisualStyle } from '@/lib/subtitles/caption-config';
@@ -87,6 +91,7 @@ export interface VideoPlayerProps {
 
 export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerProps) {
   const router = useRouter();
+  const queryClient = useContext(QueryClientContext);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
   const bottomDockRef = useRef<HTMLDivElement | null>(null);
@@ -420,13 +425,6 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
     window.addEventListener('resize', measureDock);
     return () => window.removeEventListener('resize', measureDock);
   }, []);
-
-  // Redirect to login if unauthenticated
-  useEffect(() => {
-    if (authInitialized && !authSession?.accessToken) {
-      router.replace('/login');
-    }
-  }, [authInitialized, authSession?.accessToken, router]);
 
   // Boot playback session on mount / itemId change
   useEffect(() => {
@@ -937,7 +935,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
     }
     const currentId = usePlaybackStore.getState().item?.Id ?? itemId;
     void stopPlayback(false);
-    if (window.history.length > 1) router.back();
+    if (useNavStateStore.getState().playerEnteredFromApp) router.back();
     else router.replace(`/item/${encodeURIComponent(currentId)}`);
   }, [stopPlayback, router, itemId]);
 
@@ -1122,10 +1120,13 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
   const endsAtLabel = formatEndsAt(secondsToTicks(durationSec), secondsToTicks(displayTimeSec));
   const aspectMeta = ASPECT_MODE_OPTIONS.find((opt) => opt.id === aspectMode);
 
+  const initialBackdropItem = queryClient?.getQueryData<BaseItemDto>(
+    mediaDetailKeys.item(authServer?.url, authSession?.user.Id, itemId)
+  );
   const backdropInfo = getItemImageUrl(
     authServer?.url,
     authSession?.accessToken,
-    item,
+    item?.Id === itemId ? item : initialBackdropItem ?? item,
     ImageType.Backdrop,
     { maxWidth: 480 }
   );
@@ -1353,7 +1354,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
       />
 
       {/* Ambient Backdrop during Initial Stream Preparation */}
-      {loading && backdropInfo.url ? (
+      {(loading || (!item && !error)) && backdropInfo.url ? (
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 z-[15] bg-black">
           <img
             src={backdropInfo.url}

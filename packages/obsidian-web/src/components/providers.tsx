@@ -20,6 +20,8 @@ import { useMusicPlayerStore } from '@/store/music-player-store';
 import { usePreferencesStore } from '@/store/preferences-store';
 import { useWatchlistStore } from '@/store/watchlist-store';
 import { useUiStore } from '@/store/ui-store';
+import { useNavStateStore } from '@/store/nav-state-store';
+import { isShellPath } from '@/lib/navigation/route-location';
 
 const CommandSearchModal = dynamic(
   () => import('@/components/search/command-search-modal').then((m) => m.CommandSearchModal),
@@ -48,6 +50,7 @@ const MusicQueueDrawer = dynamic(
 
 export function Providers({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const renderedPath = useNavStateStore((state) => state.renderedPath) ?? pathname;
   const [queryClient] = useState(() => createObsidianQueryClient());
 
   const initializeAuth = useAuthStore((s) => s.initialize);
@@ -123,7 +126,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     const handleGlobalKey = (event: KeyboardEvent) => {
-      if (pathname.startsWith('/watch/')) {
+      if (!activeUserId || !isShellPath(renderedPath)) {
         return;
       }
 
@@ -144,7 +147,7 @@ export function Providers({ children }: { children: ReactNode }) {
 
     window.addEventListener('keydown', handleGlobalKey);
     return () => window.removeEventListener('keydown', handleGlobalKey);
-  }, [pathname, setCommandSearchOpen]);
+  }, [activeUserId, renderedPath, setCommandSearchOpen]);
 
   useEffect(() => {
     document.documentElement.dataset.reelReduceMotion = String(reduceMotionOverride);
@@ -154,16 +157,18 @@ export function Providers({ children }: { children: ReactNode }) {
     setGlassQuality(glassQuality === 'high' ? 'auto' : 'low');
   }, [glassQuality]);
 
-  const hideChrome =
-    pathname.startsWith('/login') || pathname.startsWith('/watch/') || pathname.startsWith('/dev/');
+  const hideChrome = !activeUserId || !isShellPath(renderedPath);
 
   return (
     <QueryClientProvider client={queryClient}>
       <MotionConfig reducedMotion={reduceMotionOverride ? 'always' : 'user'}>
         <TooltipProvider delayDuration={300}>
           <NavigationRuntime />
-          {!hideChrome ? <ReelAmbientBackdrop /> : null}
-          {!hideChrome ? <FloatingNav /> : null}
+          <div className={hideChrome ? 'contents invisible' : 'contents'} inert={hideChrome} aria-hidden={hideChrome || undefined}>
+            <ReelAmbientBackdrop />
+            {activeUserId ? <FloatingNav /> : null}
+            {activeUserId && hasActiveMusic ? <MusicMiniPlayer /> : null}
+          </div>
           <main
             id="obsidian-main"
             tabIndex={-1}
@@ -179,11 +184,10 @@ export function Providers({ children }: { children: ReactNode }) {
           </main>
           <PwaRegister />
           {hasActiveMusic ? <ObsidianAudioEngine /> : null}
-          {!hideChrome && hasActiveMusic ? <MusicMiniPlayer /> : null}
-          {nowPlayingOpen ? <NowPlayingOverlay /> : null}
-          {queueOpen ? <MusicQueueDrawer /> : null}
-          {commandSearchOpen ? <CommandSearchModal /> : null}
-          {hasQuickInfo ? <MediaInfoSheet /> : null}
+          {activeUserId && nowPlayingOpen ? <NowPlayingOverlay /> : null}
+          {activeUserId && queueOpen ? <MusicQueueDrawer /> : null}
+          {activeUserId && commandSearchOpen ? <CommandSearchModal /> : null}
+          {activeUserId && hasQuickInfo ? <MediaInfoSheet /> : null}
           <ToastViewport />
         </TooltipProvider>
       </MotionConfig>

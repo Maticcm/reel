@@ -9,6 +9,7 @@ import {
 } from '@/lib/jellyfin/music-cache';
 import { musicQueryKeys } from '@/lib/jellyfin/music-queries';
 import { canPrefetchData, clearPrefetchHistory } from '@/lib/navigation/prefetch';
+import { isRouteReturnPath, routeLocationKey } from '@/lib/navigation/route-location';
 import { orbitQueryKeys } from '@/orbit/client/orbit-client';
 import { useNavStateStore } from '@/store/nav-state-store';
 
@@ -19,6 +20,14 @@ afterEach(() => {
 });
 
 describe('Seamless navigation store, cache previews & prefetch guards', () => {
+  it('only resumes internal protected routes and normalizes query history keys', () => {
+    expect(isRouteReturnPath('/item/film?version=theatrical#details')).toBe(true);
+    expect(isRouteReturnPath('/login')).toBe(false);
+    expect(isRouteReturnPath('https://example.test/movies')).toBe(false);
+    expect(isRouteReturnPath('//example.test/movies')).toBe(false);
+    expect(routeLocationKey('/search', '?q=Night%20Crossing')).toBe('/search?q=Night+Crossing');
+  });
+
   it('persists scroll positions (capped at 50), browse filters, and resets cleanly on sign-out', () => {
     const store = useNavStateStore.getState();
 

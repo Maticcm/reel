@@ -842,7 +842,7 @@ test('full Obsidian E2E: Apple TV login, Movies/Series non-looping loads, Liquid
   // Player + Full-bleed viewport + Aspect Ratio + Settings menu + MediaSegments Skip Intro trigger
   await page.goto('/watch/movie-1');
   await expect(page.getByRole('heading', { name: 'Meridian Protocol', level: 1 })).toBeVisible();
-  await expect(page.locator('[data-slot="reel-ambient-backdrop"]')).toHaveCount(0);
+  await expect(page.locator('[data-slot="reel-ambient-backdrop"]')).toBeHidden();
   await expect(page.getByRole('slider', { name: 'Seek timeline' })).toBeVisible();
 
   const playerDesktopBox = await page.locator('[data-slot="obsidian-player-root"]').boundingBox();
