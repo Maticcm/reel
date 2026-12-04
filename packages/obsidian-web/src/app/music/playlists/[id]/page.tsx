@@ -3,6 +3,7 @@
 import { use, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import { ArrowDown, ArrowLeft, ArrowUp, ListMusic, Play, Shuffle } from 'lucide-react';
 import { AuthGuard } from '@/components/auth/auth-guard';
 import { MusicSubnav } from '@/components/music/music-subnav';
@@ -75,13 +76,28 @@ function PlaylistDetailContent({ playlistId }: { playlistId: string }) {
 
   const data = detailQuery.data;
   if (!data) {
+    const error = detailQuery.error;
+    const missing = isAxiosError(error) && error.response?.status === 404;
     return (
       <div className="mx-auto max-w-[1400px] px-4 pt-24 pb-16 sm:px-6 lg:px-10 space-y-4">
         <Link href="/music/playlists" className="inline-flex items-center gap-2 text-sm text-text-secondary hover:text-text-primary">
           <ArrowLeft className="size-4" aria-hidden="true" />
           <span>Back to Playlists</span>
         </Link>
-        <p className="text-text-muted">Playlist not found.</p>
+        {detailQuery.isError && !missing ? (
+          <div className="space-y-3">
+            <p role="alert" className="text-text-muted">Unable to load playlist.</p>
+            <Button
+              variant="secondary"
+              onClick={() => void detailQuery.refetch()}
+              disabled={detailQuery.isFetching}
+            >
+              Retry
+            </Button>
+          </div>
+        ) : (
+          <p className="text-text-muted">Playlist not found.</p>
+        )}
       </div>
     );
   }

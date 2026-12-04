@@ -504,6 +504,46 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
 }
 
 test.describe('Obsidian Music & Persistent Audio Engine', () => {
+  test('recovers a playlist after a temporary Jellyfin failure', async ({ page }) => {
+    const mock = await startMockJellyfinMusicServer();
+    let playlistUnavailable = true;
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.route(`${mock.url}/Playlists/pl-initial/Items?**`, async (route) => {
+        if (playlistUnavailable && route.request().method() === 'GET') {
+          await route.fulfill({
+            status: 503,
+            headers: { 'Access-Control-Allow-Origin': '*' },
+            json: { message: 'Temporary outage' }
+          });
+        } else {
+          await route.fallback();
+        }
+      });
+
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music/playlists/pl-initial');
+
+      const error = page.getByRole('alert').filter({ hasText: 'Unable to load playlist' });
+      await expect(error).toBeVisible({ timeout: 5_000 });
+      playlistUnavailable = false;
+      await page.getByRole('button', { name: 'Retry', exact: true }).click();
+      await expect(page.getByRole('heading', { name: 'Late Night Focus' })).toBeVisible();
+      await expect(page.getByText('Telemetry One', { exact: true })).toBeVisible();
+
+      await page.goto('/music/playlists/unavailable-playlist');
+      await expect(page.getByText('Playlist not found.')).toBeVisible();
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('supports ORBIT music discovery, multi-disc albums, uninterrupted cross-route playback, now playing, queue & playlists', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     try {
