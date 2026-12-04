@@ -186,7 +186,7 @@ export function NowPlayingOverlay() {
             <div className="w-full max-w-md space-y-5">
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0 flex-1">
-                  <h1 className="text-2xl sm:text-3xl font-bold text-text-primary truncate">
+                  <h1 className="text-2xl sm:text-3xl font-bold text-text-primary wrap-anywhere">
                     {track.Name}
                   </h1>
                   <div className="mt-1 flex flex-wrap items-center gap-1.5 text-sm text-text-secondary">

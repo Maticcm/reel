@@ -51,7 +51,7 @@ interface MockMusicEnv {
   close: () => Promise<void>;
 }
 
-async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
+async function startMockJellyfinMusicServer(firstTrackName = 'Telemetry One'): Promise<MockMusicEnv> {
   const wavBuffer = createTestWav(6);
   const sockets = new Set<Socket>();
 
@@ -111,7 +111,7 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
   const tracks: Array<Record<string, unknown>> = [
     {
       Id: 'track-d1-1',
-      Name: 'Telemetry One',
+      Name: firstTrackName,
       Type: 'Audio',
       MediaType: 'Audio',
       ParentId: 'album-double',
@@ -504,6 +504,32 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
 }
 
 test.describe('Obsidian Music & Persistent Audio Engine', () => {
+  test('shows the full Now Playing track title at 320 pixels', async ({ page }) => {
+    const trackTitle = 'Telemetry One — RecordingFromTheFarSideOfTheObservatory (Extended Mix)';
+    const mock = await startMockJellyfinMusicServer(trackTitle);
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.setViewportSize({ width: 320, height: 568 });
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music/album/album-double');
+      await page.getByRole('button', { name: 'Play ' + trackTitle, exact: true }).click();
+      await page.getByRole('button', { name: 'Open Now Playing', exact: true }).click();
+      const heading = page.getByRole('heading', { name: trackTitle, exact: true });
+      await expect(heading).toBeVisible();
+      await expect.poll(() => heading.evaluate((el) => el.scrollWidth - el.clientWidth))
+        .toBeLessThanOrEqual(1);
+    } finally {
+      await mock.close();
+    }
+  });
+
+
   test('recovers a playlist after a temporary Jellyfin failure', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     let playlistUnavailable = true;
