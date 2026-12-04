@@ -10,13 +10,15 @@
 
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
-- **Active agent**: `Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 12 complete → preparing Cycle 13`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`
-- **Next free Bug ID for any agent**: `BH-50`
-- **Status**: `Cycle 12 verified & ready to push — transitioning to Cycle 13 exploration` (Updated `2026-12-04 22:16 CET`)
-- **Claimed files**: `None active (Cycle 12 files released)`
-- **Safe untouched surfaces for parallel agents** (respecting Agent #2's active reservation on `subtitle-appearance-section.tsx` & `e2e/reel-captions.spec.ts`):
+- **Active agent**: `A1 — Antigravity (Main Loop)`
+- **Current cycle**: `Cycle 13 — BH-50 released, transitioning to BH-51`
+- **Claimed Bug ID**: `None active`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`
+- **Next free Bug ID for any agent**: `BH-51`
+- **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
+- **Status**: `BH-50 fixed, verified, and pushed (dbf0195) to origin/main` (Updated `2026-12-04 22:23 CET`)
+- **Claimed files**: `None active (BH-50 files released)`
+- **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx` & `player-timeline.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
   - `packages/obsidian-web/src/app/login/**`
@@ -26,23 +28,23 @@
 ### Agent #2 coordination
 
 - **Cycle** Agent #2 Cycle 4
-- **Claimed IDs** BH-A2-004 reserved pending reproduction
-- **Stage** Investigating
-- **Scope** My List tab switching, partial failures, recovery, and narrow layouts
-- **Reserved files** `packages/obsidian-web/src/app/my-list/page.tsx`, `packages/obsidian-web/e2e/my-list.spec.ts`
-- **Last updated** 2026-12-04 22:21:31 +01:00
-- **Next** Exercise restricted or failed list requests and recovery on mobile and desktop in the isolated browser.
+- **Claimed IDs** BH-A2-004
+- **Stage** Verified, preparing Git checkpoint
+- **Scope** Keyboard tab selection in horizontally scrollable Reel navigation groups
+- **Reserved files** `packages/obsidian-web/src/components/obsidian/motion-primitives.tsx`, `packages/obsidian-web/e2e/my-list.spec.ts`
+- **Last updated** 2026-12-04 22:23:14 +01:00
+- **Next** Publish the verified fix and release the reservations.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 1
-- **Claimed IDs** None. Investigating before assigning a bug ID.
-- **Stage** Browser setup and visual inspection
-- **Scope** Sign-in server selection and authentication at narrow and short viewports
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:15:31 +01:00
-- **Next** Capture setup and form states across mobile portrait and landscape, then check saved server interactions.
+- **Cycle** Agent #3 Cycle 3
+- **Claimed IDs** BH-A3-003
+- **Stage** Confirmed in Edge, adding regression
+- **Scope** Public profile selection and password focus
+- **Reserved files** packages/obsidian-web/src/app/login/page.tsx, packages/obsidian-web/e2e/login.spec.ts
+- **Last updated** 2026-12-04 22:23:14 +01:00
+- **Next** Verify direct focus from Password and focus after switching from Quick Connect.
 
 ## Executive summary
 
@@ -203,6 +205,17 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Regression and verification** The new browser test in `packages/obsidian-web/e2e/settings.spec.ts` reproduced the old local value and verified the corrected cache and eventual sync. Both Settings browser fixture tests passed, including failure rollback and cross-user isolation. One opt-in live test skipped. All nine preference store unit tests, targeted ESLint, and Git whitespace checks passed.
 - **Coordination** No Agent #1 or Agent #3 source files were needed. The report update is serialized through an exclusive file handle.
 
+### Agent #3 Cycle 1 — BH-A3-001
+
+- **Severity and surface** P2, sign-in during automatic Jellyfin discovery. Confirmed December 4, 2026 at 22:16 CET.
+- **Reproduction** With motion enabled, open `/login` in a fresh browser session with one configured Jellyfin server and a public profile. At 320 × 568, hold the public server-info response until the page shows discovery, then release it. Observe the first frames as the server row, sign-in tabs, and password form appear.
+- **Symptom and cause** The tabs overlapped the server row by up to 52 CSS px. The password input reached up to 241 CSS px below the glass in the Edge frame probe. Independent Motion layout projections moved the form and resized the glass on different trajectories while the server row entered normal flow. The exiting discovery message also briefly appeared over the profile row.
+- **Fix** Keep the glass bounds and outer form wrapper in the same layout as the sign-in section. End the discovery placeholder immediately when the stage changes. The section, sign-in methods, and backdrop retain their existing motion.
+- **Files** `packages/obsidian-web/src/app/login/page.tsx` and `packages/obsidian-web/e2e/login.spec.ts`.
+- **Verification** The new Chromium regression failed on a 52 px overlap before the fix. All five sign-in Playwright tests, targeted ESLint, and TypeScript checks passed after it. Edge sampled 45 frames at each of 320 × 568, 390 × 844, 568 × 320, and 1440 × 900. The row gap stayed at least 12 CSS px and the password input stayed at least 68 CSS px within the glass. The browser checks used fixture Jellyfin responses.
+- **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The matched before and after frames are `sign-in-long-title-before-320x568.png` and `sign-in-long-title-after-320x568.png`. The responsive captures use `sign-in-discovery-after-{width}x{height}.png`.
+- **Status** Verified and pushed as commit 3088267dbe2753428fdbe3fc8b5caf644358803c on branch codex/reel-agent3-bh-a3-001. GitHub returned the same commit for the branch tip immediately after the push.
+
 ### Agent #2 Cycle 3 — BH-A2-003
 
 - **Severity and status** P2 accessibility. Reproduced 2026-12-04 22:19 CET. Fix verified and pushed in `e61695a` to `origin/main`. Remote ancestry verified after fetching. Cycle 3 reservations released.
@@ -210,3 +223,28 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/src/components/music/queue-drawer.tsx` transfers focus on removal to the next row or the preceding row at the end of the list. When the queue becomes empty the close button receives focus. The transfer runs only when the removed control was focused.
 - **Regression and verification** The updated `packages/obsidian-web/e2e/music.spec.ts` failed before the fix and passed afterward. It verifies repeated keyboard removal and the empty-queue fallback on mobile. Music navigation and uninterrupted playback passed. One live navigation case skipped. Targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** Queue files were reserved separately from Agent #1 player components and Agent #3 sign-in work.
+
+### Agent #1 Cycle 13 — BH-50
+
+- **Severity and status** P2 playback & navigation reliability. Reproduced and fixed 2026-12-04 22:21 CET. Fixed in `dbf0195` on `main` and pushed to `origin/main` (verified `HEAD === origin/main`). Reservations released.
+- **Reproduction and cause** During playback in `VideoPlayer`, opening Settings -> Compatibility Transcode or Stream Quality called `startPlayback(itemId, ...)` with dropped audio/queue/subtitle state (and coerced explicit `subtitleStreamIndex: null` = Subtitles Off to `undefined`, re-enabling default subtitles) and stale closure `currentTimeSec`. Opening Chapters & Queue and selecting another episode called `startPlayback` directly without updating the `/watch/[id]` route or running `stopPlayback(false)` route transition cleanup.
+- **Fix and files** Updated `packages/obsidian-web/src/components/player/video-player.tsx` so `onForceTranscode`, `onSelectQuality`, `onError` fallback stages, and the error recovery button read live `usePlaybackStore.getState()`, preserve `audioStreamIndex`, explicit `subtitleStreamIndex` (`null` stays `null`), `queue`, live playback timestamp, and `store.item?.Id ?? itemId`, and keep `fallbackStageRef.current` in sync. Updated `onPlayQueueItem` to seek to `0` for the current item or navigate via `router.replace('/watch/<id>?t=0', { scroll: false })` for other queued items.
+- **Regression and verification** Added two component regressions in `packages/obsidian-web/src/components/__tests__/cycle13-ui-regressions.test.tsx`. Ran `pnpm --filter @obsidian/web check:types` (`tsc --noEmit`: 0 errors), `pnpm --filter @obsidian/web lint` (`eslint .`: 0 errors), `pnpm --filter @obsidian/web exec vitest run` (**45/45 files, 175/175 tests passed**), `pnpm --filter @obsidian/web build:worker` (37 JS modules), and standalone production `REEL_DIST_DIR=.next-verify-prod next build` + Chromium Playwright `e2e/player-preview.spec.ts` on `http://127.0.0.1:3101` (**4 passed, 0 failed**).
+
+### Agent #3 Cycle 2 — BH-A3-002
+
+- **Severity and surface** P2, server management on the sign-in page. Confirmed December 4, 2026 at 22:21 CET.
+- **Reproduction** With a configured fixture server and a 568 × 320 viewport, open `/login` and activate **Servers** with Enter from the top of the page. Keyboard focus reaches the Jellyfin server URL input, but about 91% of that field is below the viewport.
+- **Cause and fix** The focus call suppressed native scrolling. Use native scrolling when transferring focus to the server address field.
+- **Files** `packages/obsidian-web/src/app/login/page.tsx` and `packages/obsidian-web/e2e/login.spec.ts`.
+- **Verification** The new Chromium regression reproduced a viewport intersection ratio of 0.087 before the fix and verified full field visibility plus focus restoration after Back. All six sign-in Playwright tests, targeted ESLint, and TypeScript checks passed. Edge confirmed the whole focused field at 568 × 320 and 667 × 375, with Quick Connect and keyboard method switching still usable.
+- **Evidence** Local Agent #3 captures `strict-landscape-servers-568.png` and `strict-landscape-servers-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
+- **Status** Verified and pushed as commit b9b21297c11406c25bd71837cc8d02496561d822 on branch codex/reel-agent3-bh-a3-002. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #2 Cycle 4 — BH-A2-004
+
+- **Severity and status** P2 accessibility. Reproduced 2026-12-04 22:22 CET. Fix verified. GitHub checkpoint pending.
+- **Reproduction and cause** Open My List at 320 CSS pixels, focus My List, and press Arrow Left to wrap to Continue Watching. The keyboard handler focused and selected the new tab while suppressing all scrolling. Before the fix its right edge was approximately 131 CSS pixels beyond the group.
+- **Fix and files** `packages/obsidian-web/src/components/obsidian/motion-primitives.tsx` now scrolls a clipped focus target into view within the horizontal group. The page itself keeps its vertical scroll position.
+- **Regression and verification** The new browser test in `packages/obsidian-web/e2e/my-list.spec.ts` failed before the fix and passed afterward on Chromium, Firefox, and WebKit. It checks wraparound in both directions and unchanged page scroll. The 10-case Chromium carousel, My List, and search run passed. Targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Coordination** Held separate reservations from Agent #1 player and Agent #3 sign-in work.
