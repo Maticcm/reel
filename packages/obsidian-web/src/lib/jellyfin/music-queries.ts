@@ -18,6 +18,7 @@ import { getLyricApi } from '@jellyfin/sdk/lib/utils/api/lyric-api';
 import { getPlaylistApi } from '@jellyfin/sdk/lib/utils/api/playlist-api';
 import { getUserDataApi } from '@jellyfin/sdk/lib/utils/api/user-data-api';
 import { getUserViewApi } from '@jellyfin/sdk/lib/utils/api/user-view-api';
+import { isSymbolOnlySearch, matchesLiteralSymbolQuery } from './search';
 
 const MUSIC_ITEM_FIELDS: ItemFields[] = [
   ItemFields.Genres,
@@ -583,11 +584,17 @@ export async function fetchMusicSearch(
     )
   ]);
 
+  const symbolOnly = isSymbolOnlySearch(clean);
+  const filterItems = (items: BaseItemDto[]) =>
+    symbolOnly ? items.filter((item) => matchesLiteralSymbolQuery(item, clean)) : items;
+
   return {
-    tracks: tracksRes.data.Items ?? [],
-    albums: albumsRes.data.Items ?? [],
-    artists: artistsRes?.data.Items ?? [],
-    playlists: (playlistsRes.data.Items ?? []).filter((p) => !p.MediaType || p.MediaType === MediaType.Audio)
+    tracks: filterItems(tracksRes.data.Items ?? []),
+    albums: filterItems(albumsRes.data.Items ?? []),
+    artists: filterItems(artistsRes?.data.Items ?? []),
+    playlists: filterItems(
+      (playlistsRes.data.Items ?? []).filter((p) => !p.MediaType || p.MediaType === MediaType.Audio)
+    )
   };
 }
 

@@ -57,12 +57,42 @@ export function editDistance(a: string, b: string): number {
   }
   return row[b.length]!;
 }
+export function isSymbolOnlySearch(query: string): boolean {
+  const trimmed = query.trim();
+  return Boolean(trimmed) && normalizeSearch(trimmed) === '';
+}
+
+export function matchesLiteralSymbolQuery(item: BaseItemDto, query: string): boolean {
+  const needle = query.trim().toLocaleLowerCase();
+  if (!needle) return false;
+  const fields = [
+    item.Name,
+    item.OriginalTitle,
+    item.SeriesName,
+    item.Album,
+    item.AlbumArtist,
+    ...(item.Artists ?? [])
+  ];
+  return fields.some(
+    (value) => typeof value === 'string' && value.toLocaleLowerCase().includes(needle)
+  );
+}
+
 // Text tiers are separated by 100 points. Every preference and quality signal combined
 // is capped below 20, so a favorite can never displace a stronger title match.
 export function titleRelevance(title: string | null | undefined, query: string): number {
   const name = normalizeSearch(title ?? '');
   const q = normalizeSearch(query);
-  if (!name || !q) return 0;
+  if (!q) {
+    const rawQuery = query.trim().toLocaleLowerCase();
+    const rawTitle = (title ?? '').trim().toLocaleLowerCase();
+    if (!rawQuery || !rawTitle) return 0;
+    if (rawTitle === rawQuery) return 700;
+    if (rawTitle.startsWith(rawQuery)) return 600;
+    if (rawTitle.includes(rawQuery)) return 400;
+    return 0;
+  }
+  if (!name) return 0;
   if (name === q) return 700;
   if (name.startsWith(q)) return 600;
   if (name.split(' ').some((word) => word === q)) return 500;
@@ -199,6 +229,17 @@ export async function fetchSearchPage(
       : getLibraryApi(api).getItems(parameters, { signal });
   const { data } = await request(args);
   const primary = data.Items ?? [];
+
+  if (isSymbolOnlySearch(query)) {
+    const matchedPrimary = primary.filter((item) => matchesLiteralSymbolQuery(item, query));
+    return {
+      items: rankSearchItems(matchedPrimary, query),
+      total: matchedPrimary.length,
+      next: undefined,
+      fuzzy: false
+    };
+  }
+
   let alternatives: BaseItemDto[] = [];
   // Jellyfin does substring search, not typo correction. Only empty first pages get
   // one bounded candidate request; never scan or download the user's library.
