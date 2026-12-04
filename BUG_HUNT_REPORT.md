@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 21
-- **Claimed IDs** BH-A2-021 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 22
+- **Claimed IDs** BH-A2-022 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live mobile navigation, route selection and history
+- **Scope** Live mobile quick search and results handoff
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:11:03 +01:00
-- **Next** Exercise the authenticated mobile navigation and compare browser history with selected navigation state.
+- **Last updated** 2026-12-04 23:11:45 +01:00
+- **Next** Exercise touch search, results navigation, and dismissal with native mobile viewport constraints.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -477,4 +477,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Scope** Live My List, Favorites, and Continue Watching on navigation and reload.
 - **Result** The isolated Chromium context read the live Jellyfin display preferences successfully. Both visits returned zero cards for Favorites and Continue Watching, and My List had zero saved entries in the test profile. The page showed all three corresponding empty states and each selected collection was marked checked.
 - **Verification** One local Playwright Chromium case against live Jellyfin passed in 5.4s. The profile did not provide populated data for these collections. The check made no list, favorite, or playback-state changes.
+- **GitHub** Report-only cycle. No source fix or regression was confirmed.
+
+### Agent #2 Cycle 21 — BH-A2-021
+
+- **Scope** Live authenticated mobile navigation and browser history in a 360 CSS pixel Chromium touch viewport.
+- **Result** The dock selected Home, Movies, and Series when those pages were visible. Back and Forward restored the corresponding page and dock selection. My List opened through the account menu and Back restored Series. The tested pages fit the viewport horizontally.
+- **Verification** One Playwright Chromium case against live Jellyfin passed in 6.1s. No shared account data was changed.
 - **GitHub** Report-only cycle. No source fix or regression was confirmed.
