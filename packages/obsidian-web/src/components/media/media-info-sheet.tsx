@@ -11,10 +11,17 @@ import {
   SheetTitle
 } from '@/components/ui/sheet';
 
-function formatBitrate(bps?: number | null): string {
-  if (!bps || bps <= 0) return '—';
+function formatBitrate(bps?: number | null): string | null {
+  if (typeof bps !== 'number' || !Number.isFinite(bps) || bps <= 0) return null;
   const mbps = bps / 1_000_000;
-  return mbps >= 1 ? `${mbps.toFixed(1)} Mbps` : `${Math.round(bps / 1000)} kbps`;
+  return mbps >= 1 ? `${mbps.toFixed(1)} Mbps` : `${Math.max(1, Math.round(bps / 1000))} kbps`;
+}
+
+function formatFileSize(bytes?: number | null): string {
+  if (typeof bytes !== 'number' || !Number.isFinite(bytes) || bytes <= 0) return '—';
+  if (bytes >= 1_073_741_824) return `${(bytes / 1_073_741_824).toFixed(2)} GB`;
+  if (bytes >= 1_048_576) return `${(bytes / 1_048_576).toFixed(1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
 
 export function MediaInfoSheet() {
@@ -48,13 +55,11 @@ export function MediaInfoSheet() {
                 </dd>
                 <dt className="text-text-muted">Bitrate</dt>
                 <dd className="text-right font-medium text-text-primary">
-                  {formatBitrate(source?.Bitrate)}
+                  {formatBitrate(source?.Bitrate) ?? '—'}
                 </dd>
                 <dt className="text-text-muted">Size</dt>
                 <dd className="text-right font-medium text-text-primary">
-                  {source?.Size
-                    ? `${(source.Size / 1_073_741_824).toFixed(2)} GB`
-                    : '—'}
+                  {formatFileSize(source?.Size)}
                 </dd>
               </dl>
             </section>
