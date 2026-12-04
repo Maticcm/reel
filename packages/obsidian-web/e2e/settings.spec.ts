@@ -4,10 +4,51 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import type { AddressInfo, Socket } from 'node:net';
 import { expect, test, type Page } from '@playwright/test';
+import { fulfillMedia, installMediaFixture, MEDIA_SERVER } from './fixtures/media-detail';
 
 const TEST_USER = process.env.OBSIDIAN_TEST_USER ?? 'test';
 const TEST_PASS = process.env.OBSIDIAN_TEST_PASS ?? 'test';
 const VISUAL_DIR = path.resolve(import.meta.dirname, '../test-results/visual-settings');
+
+test('keeps the newest local setting when an older Jellyfin save finishes', async ({ page }) => {
+  await installMediaFixture(page);
+  const firstSave = Promise.withResolvers<void>();
+  const secondSave = Promise.withResolvers<void>();
+  let savesStarted = 0;
+  await page.route(`${MEDIA_SERVER}/DisplayPreferences/**`, async (route) => {
+    if (route.request().method() !== 'POST') {
+      await route.fallback();
+      return;
+    }
+    savesStarted += 1;
+    await (savesStarted === 1 ? firstSave.promise : secondSave.promise);
+    await fulfillMedia(route, { status: 204 });
+  });
+
+  try {
+    await page.goto('/settings');
+    const techBadges = page.locator('#pref-tech-badges');
+    await expect(techBadges).toHaveAttribute('aria-checked', 'true');
+    await techBadges.click();
+    await expect.poll(() => savesStarted).toBe(1);
+    await techBadges.click();
+    await expect(techBadges).toHaveAttribute('aria-checked', 'true');
+
+    firstSave.resolve();
+    await expect.poll(() => savesStarted).toBe(2);
+    const savedLocally = await page.evaluate((server) => {
+      const key = `obsidian.prefs.v2::${encodeURIComponent(server)}::fixture-user`;
+      return JSON.parse(localStorage.getItem(key)!).showTechBadges;
+    }, MEDIA_SERVER);
+    expect(savedLocally).toBe(true);
+
+    secondSave.resolve();
+    await expect(page.getByRole('status').filter({ hasText: /^Synced ·/ }).first()).toBeVisible();
+  } finally {
+    firstSave.resolve();
+    secondSave.resolve();
+  }
+});
 
 function makeSvg(title: string, accent: string): string {
   return `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="720" viewBox="0 0 480 720">

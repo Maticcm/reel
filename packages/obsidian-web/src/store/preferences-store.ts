@@ -554,7 +554,8 @@ export const usePreferencesStore = create<PreferencesStoreState>((set, get) => (
         if (sessionVersion === preferenceSessionVersion) {
           cachedServerDto = dto;
           lastSavedPrefs = persisted;
-          writeLocalPrefs(scopeKey, persisted);
+          // A newer edit can already be visible while this save is in flight.
+          writeLocalPrefs(scopeKey, extractPrefs(get()));
           set({
             loadedFromServer: true,
             lastSavedAt: Date.now(),
