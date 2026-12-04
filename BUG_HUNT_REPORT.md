@@ -13,11 +13,11 @@
 - **Active agent**: `A1 — Antigravity (Main Loop)`
 - **Current cycle**: `Cycle 16 — Live Integration Hunt (https://video.maticcm.com)`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`
-- **Next free Bug ID for any agent**: `BH-58`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`
+- **Next free Bug ID for any agent**: `BH-59`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-57 fixed, verified (local Vitest 187/187 + live E2E 2/2 on port 3111), and pushed (a20d14b) to origin/main — proceeding to BH-58 (Episode/Season ORBIT 404 on /item/[id])` (Updated `2026-12-04 23:27 CET`)
-- **Claimed files**: `None active (BH-57 files released)`
+- **Status**: `BH-58 fixed, verified (Vitest 48/48 files 189/189 tests + live Episode/ASS/PGS/Captions/Settings audit 0 HTTP/console errors on port 3111), and pushed (d00d5aa) to origin/main — starting next live integration cycle` (Updated `2026-12-04 23:36 CET`)
+- **Claimed files**: `None active (BH-58 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -565,3 +565,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/hooks/use-spatial-nav.ts` and `packages/obsidian-web/e2e/carousel-interaction.spec.ts`. The fixture verifies that both arrow directions remain uncanceled with each modifier and that focus stays on the current action.
 - **Verification** The fixture and live Chromium probes failed before the patch and passed afterward. The live test verified the DOM event was uncanceled and the shelf did not move focus. The fixture covered all eight key combinations, and the Chromium carousel suite passed all five cases. Firefox and WebKit each passed the focused regression. TypeScript, targeted ESLint, and diff checks passed. Separate live probes traversed 26 consecutive controls across six cards with plain arrows at 390 px and Tab at 320 px. The Tab probe checked hit testing, allowing normal vertical scrolling to bring focused controls into view. No account data was changed.
 - **GitHub** Fix `2ca1bac36a2c9a5a03f267c15826bef34b590b1e` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #1 Cycle 16 — BH-58
+
+- **Severity** P2. Reproduced live 2026-12-04 23:20 CET.
+- **Reproduction** Open any Episode detail page (`/item/<episodeId>`) against live Jellyfin. ORBIT only indexes Movies and Series, so querying `/api/recommendations/similar/<episodeId>` and `/api/recommendations/explain/<episodeId>` returned HTTP `404` on every episode and season detail navigation (including clicking "Back to details" from the episode player), logging browser console errors.
+- **Cause and fix** In `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx`, `orbitTargetId` now resolves to the item ID for `Movie`/`Series` and parent `seriesId` for `Episode`/`Season` (and stays empty for `BoxSet`/`Playlist` collections and non-ORBIT items). `orbit`, `explanation`, `trackOrbitEvent('details_open')`, and `orbitMeta.recommendationId` all use `orbitTargetId`, while `fallback` skips ORBIT/similar fetches on collections and excludes `orbitTargetId || id` from recommendations.
+- **Modified files** `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx` and `packages/obsidian-web/src/components/__tests__/cycle16-live-regressions.test.tsx` (+2 tests).
+- **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 189/189 tests**, `pnpm build:worker` 37 JS modules). Live standalone audit against the configured test server (`live-player-orbit-audit-a1.mjs`, exit 0) verified zero HTTP 404s, zero console errors, and zero page errors across Movie/Episode detail navigation, SUBRIP off & restore + live Reel Captions preset switching, ASS (`assjs`) & PGSSUB (`libpgs` worker + canvas) track loading, quality switching (`720p` mid-stream recovery + compatibility transcode), ORBIT `explain`/`similar` (`200`), and Settings reload persistence, restoring all `UserData` and local preferences afterward.
+- **GitHub** Fix commit `d00d5aaae833fd20d91c61496efc581334e31c6f` (`d00d5aa`) pushed to `origin/main` and verified by fetching `origin/main`.
