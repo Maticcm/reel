@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 14
-- **Claimed IDs** BH-A2-014 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 15
+- **Claimed IDs** BH-A2-015 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Installed Reel cache freshness after an asset-only deployment
-- **Reserved files** `packages/obsidian-web/public/sw.js`, `packages/obsidian-web/e2e/pwa.spec.ts`
-- **Last updated** 2026-12-04 22:48:53 +01:00
-- **Next** Use the isolated worktree and update fixture branding without modifying the worker script, then verify online retrieval and offline retention.
+- **Scope** Live read-only catalog and Playback settings smoke test
+- **Reserved files** `packages/obsidian-web/e2e/reel-live.spec.ts`
+- **Last updated** 2026-12-04 22:53:42 +01:00
+- **Next** Repair the reproduced smoke-test setup failure and rerun it against the real catalog in a fresh browser context.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -421,3 +421,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Reproduction and cause** In `MediaInfoSheet`, `formatBitrate()` returned `'—'` for missing bitrates and checked `!bps || bps <= 0` without checking `Number.isFinite`, so missing video track bitrates appended a stray `· —` separator to the video spec summary and `Infinity`/`NaN` rendered `Infinity Mbps` or `NaN kbps`. File sizes always divided by `1_073_741_824` without finite checks or unit scaling, displaying `0.01 GB` / `0.00 GB` for MB/KB-scale clips and `NaN GB` / `Infinity GB` on invalid inputs.
 - **Fix and files** Updated `packages/obsidian-web/src/components/media/media-info-sheet.tsx` so `formatBitrate()` returns `null` for non-finite/non-positive values (omitted cleanly by `.filter(Boolean)` in video track lines while falling back to `'—'` in the Container table) and added `formatFileSize()` with finite bounds and KB/MB/GB unit selection.
 - **Regression and verification** Added `BH-56` unit regression in `packages/obsidian-web/src/components/__tests__/cycle15-ui-regressions.test.tsx`. Ran `pnpm --filter @obsidian/web check:types` (`tsc --noEmit`: 0 errors), `pnpm --filter @obsidian/web lint` (`eslint .`: 0 errors), `pnpm --filter @obsidian/web exec vitest run` (**47/47 files, 183/183 tests passed**), and `pnpm --filter @obsidian/web build:worker` (37 JS modules) inside the isolated worktree against integrated `origin/main`.
+
+### Agent #2 Cycle 14 — BH-A2-014
+
+- **Severity and status** P2 installed-app reliability. Reproduced 2026-12-04 22:49 CET. Fix verified and pushed in `f3f51bc` to `origin/main`. Rechecked Chromium PWA, worker unit tests, and TypeScript after fast-forwarding the isolated worktree. Remote ancestry verified. Cycle 14 reservations released.
+- **Reproduction and cause** Install the actual worker, update the logo response without changing the worker script, and request the logo again. Cache-first reads never reached the origin while a prior copy was cached.
+- **Fix and files** `packages/obsidian-web/public/sw.js` serves the cached response and refreshes the allowlisted asset in the background. The worker keeps the refresh alive with the fetch event and retains the prior copy when network requests fail.
+- **Fixture verification** The updated browser tests in `packages/obsidian-web/e2e/pwa.spec.ts` failed against the original cache when the fixture changed the artwork. Both PWA cases passed in Chromium, Firefox, and WebKit. Both service-worker unit tests, targeted ESLint, Git whitespace checks, and the production build passed.
+- **Live verification** A clean production browser context connected to the authorized Jellyfin account and exercised password sign-in, opening the Movies catalog, focusing the genre filter, opening an actual title, browser Back, refresh with the session intact, and opening Playback quality options. The worker controlled the browser and cached the app logo. The asset rollout fault was reproduced only in isolation. One sample measured 1,591 ms sign-in, 411 ms to a visible catalog card, and 254 ms to the title hero. The browser reported zero page exceptions. Controls were inspected without changing Jellyfin preferences or playing media.
+- **Coordination** The existing live smoke reached the Settings page but failed because it looked for the Playback combobox under the default category. The read-only production probe opened the Playback category explicitly. Agent #1 and Agent #3 source edits were excluded.
