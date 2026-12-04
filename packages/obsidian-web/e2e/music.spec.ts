@@ -504,6 +504,37 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
 }
 
 test.describe('Obsidian Music & Persistent Audio Engine', () => {
+  test('wraps a long unbroken query inside the Music Search no-match message', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music/search');
+
+      const query = 'BehindTheScenesDeluxeAnniversarySoundtrackDigitalRemasterBonusTrackDiscThree';
+      await page.getByRole('textbox', { name: 'Search music library' }).fill(query);
+      const message = page.getByText(/^No music matches/);
+      await expect(message).toContainText(query);
+      expect(await message.evaluate((element) => {
+        const text = document.createRange();
+        text.selectNodeContents(element);
+        const box = element.getBoundingClientRect();
+        return Array.from(text.getClientRects()).every(({ left, right }) =>
+          left >= box.left - 1 && right <= box.right + 1
+        );
+      })).toBe(true);
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('recovers a playlist after a temporary Jellyfin failure', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     let playlistUnavailable = true;

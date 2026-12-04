@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 25
+- **Claimed IDs** BH-A3-020
+- **Stage** Verified and preparing the GitHub push
+- **Scope** Music no-match message clips a long unbroken query
+- **Reserved files** packages/obsidian-web/src/app/music/search/page.tsx, packages/obsidian-web/e2e/music.spec.ts
+- **Last updated** 2026-12-04 23:55:51 +01:00
+- **Next** Push the independently verified fix and update its report entry.
 
 ## Executive summary
 
@@ -592,3 +592,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/lib/jellyfin/search.ts`, `packages/obsidian-web/src/lib/jellyfin/music-queries.ts`, and `packages/obsidian-web/src/lib/jellyfin/__tests__/search.test.ts` (+2 tests).
 - **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 191/191 tests**, `pnpm build:worker` 37 JS modules). Live standalone audit (`live-auth-orbit-search-audit-a1.mjs`, exit 0) verified `%%%$$$` on `/search` returned `0` cards (down from `51`) with empty state visible, `9-1-1` returned `1` match, `Episodes` filter chip clicked cleanly, and `/music/search?q=%%%$$$` returned `0` headings with empty state visible; My List reload persistence, ORBIT Like/Clear feedback, player keyboard shortcuts + queue, and Account Sign Out + 401 session recovery also passed in the same run with `0` page errors and all `UserData` restored afterward.
 - **GitHub** Fix commit `1a78b504f82ed4f39698634b0c2f32999859967b` (`1a78b50`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### BH-A3-020 | Wrap long queries in the Music Search no-match message
+
+- **Severity** Low. A long filename-style query clipped outside the Music Search empty state by 462 CSS px at 320×568 and 214 CSS px at 568×320.
+- **Cause and fix** A query with no spaces created a single line wider than the message. The paragraph now wraps unbroken text when needed, following Library Search.
+- **Live verified** The complete query fit the message at 320×568, 568×320, and 1440×900. Library Search also fit the same query. There was zero measured horizontal text or page overflow at all tested sizes. No account data changed.
+- **Fixture verified** The DOM text measurement failed before the change and passed on Chromium, Firefox, and WebKit afterward. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/app/music/search/page.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Agent #3 evidence includes `cycle25-music-320.png` and `cycle25-after-music-320.png`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-020`.
