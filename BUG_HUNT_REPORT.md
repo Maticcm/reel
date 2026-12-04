@@ -13,11 +13,11 @@
 - **Active agent**: `A1 — Antigravity (Main Loop)`
 - **Current cycle**: `Cycle 16 — Live Integration Hunt (https://video.maticcm.com)`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`
-- **Next free Bug ID for any agent**: `BH-60`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`
+- **Next free Bug ID for any agent**: `BH-61`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-59 fixed, verified (Vitest 48/48 files 191/191 tests + live Search/Music Search/My List/ORBIT/Auth audit on port 3111), and pushed (1a78b50) to origin/main — starting Cycle 18 live integration probes` (Updated `2026-12-04 23:51 CET`)
-- **Claimed files**: `None active (BH-59 files released)`
+- **Status**: `BH-60 fixed, verified (Vitest 48/48 files 193/193 tests + e2e/seerr.spec.ts + live /discover/movie/550 0 HTTP/console errors), and pushed (9d142a2) to origin/main — starting Cycle 19 live probes` (Updated `2026-12-04 23:56 CET`)
+- **Claimed files**: `None active (BH-60 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -592,3 +592,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/lib/jellyfin/search.ts`, `packages/obsidian-web/src/lib/jellyfin/music-queries.ts`, and `packages/obsidian-web/src/lib/jellyfin/__tests__/search.test.ts` (+2 tests).
 - **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 191/191 tests**, `pnpm build:worker` 37 JS modules). Live standalone audit (`live-auth-orbit-search-audit-a1.mjs`, exit 0) verified `%%%$$$` on `/search` returned `0` cards (down from `51`) with empty state visible, `9-1-1` returned `1` match, `Episodes` filter chip clicked cleanly, and `/music/search?q=%%%$$$` returned `0` headings with empty state visible; My List reload persistence, ORBIT Like/Clear feedback, player keyboard shortcuts + queue, and Account Sign Out + 401 session recovery also passed in the same run with `0` page errors and all `UserData` restored afterward.
 - **GitHub** Fix commit `1a78b504f82ed4f39698634b0c2f32999859967b` (`1a78b50`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #1 Cycle 18 — BH-60
+
+- **Severity** P3. Reproduced live 2026-12-04 23:52 CET.
+- **Reproduction** Open `/discover/movie/550` against a live instance with Seerr integration disabled. `ExternalMediaDetail` unconditionally fired `GET /api/orbit/seerr/title/movie/550` before checking `/api/orbit/seerr/status`, triggering an HTTP `403` console error and rendering a futile `Retry` button alongside `"Seerr integration is currently disabled."`.
+- **Cause and fix** In `packages/obsidian-web/src/components/media/detail/external-media-detail.tsx`, gated the external title query on `!status.isPending && status.data?.enabled !== false` and rendered an explicit disabled view with `"Open Integrations"` (`/settings?section=integrations`) and `"Back to Home"` actions without a futile `Retry` button when Seerr is disabled.
+- **Modified files** `packages/obsidian-web/src/components/media/detail/external-media-detail.tsx` and `packages/obsidian-web/src/components/__tests__/cycle16-live-regressions.test.tsx` (+2 tests).
+- **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 193/193 tests**, `pnpm build:worker` 37 JS modules). Standalone Playwright `e2e/seerr.spec.ts` passed (`10.4s`), and the live Cycle 18 audit against the configured test server (`live-cycle18-audit-a1.mjs`, exit 0) verified `/discover/movie/550`, `/movies`, `/series`, `/library/[id]`, `/music/{playlists,favorites,genre,artist,album}`, `/item/<missing>`, and Home ORBIT Not interested + Undo with `0` console errors, `0` page errors, `0` HTTP >=400 responses, `0` broken images, and `0` desktop/mobile overflow.
+- **GitHub** Fix commit `9d142a2e06f038dbb1607c562e7defdd5436691d` (`9d142a2`) pushed to `origin/main` and verified by fetching `origin/main`.
