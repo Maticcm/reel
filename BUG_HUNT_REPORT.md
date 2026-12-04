@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 17
-- **Claimed IDs** BH-A3-016
-- **Stage** Verified and preparing the GitHub push
-- **Scope** Movies grid scroll jump when sorted results arrive asynchronously
-- **Reserved files** packages/obsidian-web/src/components/media/browse-library-view.tsx, packages/obsidian-web/e2e/navigation-ready.spec.ts
-- **Last updated** 2026-12-04 23:33:48 +01:00
-- **Next** Push the independently verified fix and update its report entry.
+- **Cycle** Agent #3 Cycle 18
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live My List layout, empty states, and keyboard navigation
+- **Reserved files** None
+- **Last updated** 2026-12-04 23:34:07 +01:00
+- **Next** Open My List at narrow and desktop sizes and check layout and keyboard access with the live account.
 
 ## Executive summary
 
@@ -547,4 +547,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** A gated live sort at 1440×900 twice jumped to 0 px before the change, while a temporary CSS override held at 620 px. With the source fix, sorted results and browser Back both kept 620 px at 390×844, 1024×768, 1280×720, 1440×900, 1920×1080, and 2560×1440. A–Z remained selected on every return. No account data was changed.
 - **Fixture verified** The new Chromium regression failed at 244 px before the patch and passed at 620 px afterward. All 10 Chromium navigation tests passed. Targeted ESLint, TypeScript, the production build, and the staged diff check passed.
 - **Evidence** Agent #3 evidence directory contains the desktop fixture failure under `BH-A3-016-before` and the live return screenshot `BH-A3-016-live-desktop-after-back.png`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-016`.
+- **Status** Verified and pushed as commit f73b9562bea1cce31d3bf6d84f37e9c0756f47a2 on branch codex/reel-agent3-bh-a3-016. GitHub returned the same commit for the branch tip immediately after the push.
