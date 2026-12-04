@@ -222,34 +222,40 @@ export function MediaDetailPage({ id }: { id: string }) {
     children.data?.pages.flatMap((page) => page.Items ?? []) ?? [],
     id
   );
+  const orbitTargetId =
+    item?.Type === BaseItemKind.Movie || item?.Type === BaseItemKind.Series
+      ? (item.Id ?? '')
+      : (episode || season) && seriesId
+        ? seriesId
+        : '';
   const orbit = useQuery({
-    queryKey: orbitQueryKeys.similar(serverUrl, userId, id),
-    enabled: Boolean(authenticated && item?.Id && !canonicalHref && !audio),
-    queryFn: ({ signal }) => fetchOrbitSimilar(id, 16, signal),
+    queryKey: orbitQueryKeys.similar(serverUrl, userId, orbitTargetId),
+    enabled: Boolean(authenticated && orbitTargetId && !canonicalHref && !audio),
+    queryFn: ({ signal }) => fetchOrbitSimilar(orbitTargetId, 16, signal),
     retry: 0
   });
   const explanation = useQuery({
-    queryKey: orbitQueryKeys.explain(serverUrl, userId, id),
-    enabled: Boolean(authenticated && item?.Id && !canonicalHref && !audio),
-    queryFn: ({ signal }) => fetchOrbitExplanation(id, signal),
+    queryKey: orbitQueryKeys.explain(serverUrl, userId, orbitTargetId),
+    enabled: Boolean(authenticated && orbitTargetId && !canonicalHref && !audio),
+    queryFn: ({ signal }) => fetchOrbitExplanation(orbitTargetId, signal),
     retry: 0
   });
   const fallback = useQuery({
-    queryKey: ['obsidian', 'media-detail', serverUrl, userId, 'similar', id],
+    queryKey: ['obsidian', 'media-detail', serverUrl, userId, 'similar', orbitTargetId || id],
     enabled: Boolean(
       authenticated &&
       api &&
       item?.Id &&
       !canonicalHref &&
       !audio &&
-      orbit.isFetched &&
-      !orbit.data?.items.length
+      !collection &&
+      (!orbitTargetId || (orbit.isFetched && !orbit.data?.items.length))
     ),
     queryFn: async ({ signal }) =>
       (
         await getLibraryApi(api!).getSimilarItems(
           {
-            itemId: id,
+            itemId: orbitTargetId || id,
             userId: userId!,
             limit: 16,
             fields: [ItemFields.Overview, ItemFields.MediaSources]
@@ -261,9 +267,9 @@ export function MediaDetailPage({ id }: { id: string }) {
   });
 
   useEffect(() => {
-    if (authenticated && rawItem?.Id && !canonicalHref && !audio)
-      trackOrbitEvent({ eventType: 'details_open', itemId: id });
-  }, [authenticated, rawItem?.Id, id, canonicalHref, audio]);
+    if (authenticated && orbitTargetId && !canonicalHref && !audio)
+      trackOrbitEvent({ eventType: 'details_open', itemId: orbitTargetId });
+  }, [authenticated, orbitTargetId, canonicalHref, audio]);
   useEffect(() => {
     if (rawItem?.Name) document.title = `${rawItem.Name} | Reel`;
   }, [rawItem?.Name]);
@@ -365,8 +371,10 @@ export function MediaDetailPage({ id }: { id: string }) {
   const title = season ? (item.Name ?? 'Season') : (item.Name ?? 'Untitled');
   const date = episode ? formatMediaDate(item.PremiereDate) : '';
   const recommendations = uniqueItems(
-    orbit.data?.items.map((entry) => entry.item) ?? fallback.data ?? [],
-    id
+    orbit.data?.items.length
+      ? orbit.data.items.map((entry) => entry.item)
+      : (fallback.data ?? []),
+    orbitTargetId || id
   ).filter((entry) => !entry.IsPlaceHolder && entry.LocationType !== 'Virtual');
   const seasonProgress = visibleEpisodes.length
     ? Math.round(
@@ -740,13 +748,13 @@ export function MediaDetailPage({ id }: { id: string }) {
             title="More Like This"
             items={recommendations}
             orbitMeta={
-              orbit.data?.items.length
+              orbit.data?.items.length && orbitTargetId
                 ? {
-                    recommendationId: `orbit-sim-${id}`,
+                    recommendationId: `orbit-sim-${orbitTargetId}`,
                     shelfId: 'because_you_watched',
                     entriesById: new Map(
                       orbit.data.items
-                        .filter((entry) => entry.item.Id && entry.item.Id !== id)
+                        .filter((entry) => entry.item.Id && entry.item.Id !== orbitTargetId)
                         .map((entry) => [entry.item.Id!, entry])
                     )
                   }
