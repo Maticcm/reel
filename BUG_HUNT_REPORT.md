@@ -39,12 +39,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 5
-- **Claimed IDs** None
-- **Stage** Starting settings visual inspection
-- **Scope** Responsive Settings navigation, panel layout, and keyboard focus
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:27:04 +01:00
-- **Next** Open fixture-backed Settings in Edge at 320 × 568, 568 × 320, and 1440 × 900. Check Account, General, and Playback navigation for overflow and focus visibility.
+- **Claimed IDs** BH-A3-005
+- **Stage** Verified, preparing isolated Git commit
+- **Scope** Mobile Settings focus handoff
+- **Reserved files** packages/obsidian-web/src/app/settings/page.tsx, packages/obsidian-web/e2e/settings.spec.ts
+- **Last updated** 2026-12-04 22:29:42 +01:00
+- **Next** Publish the keyboard focus fix, then audit lower Settings controls against fixed navigation at short heights.
 
 ## Executive summary
 
@@ -283,3 +283,13 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Verification** Edge recorded up to 29 CSS px of code and password-field overlap before the fix and no overlapping frames afterward at 568 × 320, 320 × 568, and 1440 × 900. The new Chromium regression reproduced concurrent visible panes before the fix. All nine sign-in Playwright tests, targeted ESLint, and TypeScript checks passed after it.
 - **Evidence** Local Agent #3 captures `crossfade-before-568.png` and `crossfade-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
 - **Status** Verified and pushed as commit 8863201bfc0d563a1008454582710d3523a454bb on branch codex/reel-agent3-bh-a3-004. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 5 — BH-A3-005
+
+- **Severity and surface** P2, keyboard navigation in mobile Settings. Confirmed December 4, 2026 at 22:28 CET.
+- **Reproduction** At 320 × 568 or 568 × 320, focus Playback in the Settings category list and press Enter. Focus lands on the document body when the list unmounts. Focus is lost again when activating **All Settings**.
+- **Cause and fix** Mobile Settings replaced the active control without transferring focus to the new view. Focus the category heading on entry and restore focus to the originating list button or profile shortcut on return. A direct category URL falls back to that category's button.
+- **Files** `packages/obsidian-web/src/app/settings/page.tsx` and `packages/obsidian-web/e2e/settings.spec.ts`.
+- **Verification** The Chromium regression failed on the missing Playback heading focus before the fix and passed for both Playback and the Account shortcut afterward. Three Settings tests passed and the opt-in live server test skipped. Targeted ESLint and TypeScript passed. Edge confirmed visible heading and trigger focus at 320 × 568 and 568 × 320, and that keyboard focus stayed on the category button at 768 × 1024 and 1440 × 900. Screen-reader output was not tested.
+- **Evidence** Local Agent #3 captures `settings-playback-320.png`, `settings-playback-after-320.png`, `settings-back-568.png`, and `settings-back-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-005`.
