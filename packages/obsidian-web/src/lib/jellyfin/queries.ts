@@ -164,6 +164,7 @@ export const obsidianQueryKeys = {
 };
 
 export interface HomeShelvesPayload {
+  hasUnavailableShelves: boolean;
   libraries: BaseItemDto[];
   resumeItems: BaseItemDto[];
   nextUpItems: BaseItemDto[];
@@ -184,13 +185,7 @@ export async function fetchHomeShelves(
   const viewApi = getUserViewApi(api);
   const requestOpts = signal ? { signal } : undefined;
 
-  const [
-    viewsRes,
-    resumeRes,
-    nextUpRes,
-    moviesRes,
-    seriesRes
-  ] = await Promise.allSettled([
+  const shelves = await Promise.allSettled([
     viewApi.getUserViews({ userId }, requestOpts),
     libraryApi.getResumeItems({ userId, limit: 14, fields: CARD_MEDIA_FIELDS }, requestOpts),
     showApi.getNextUp({ userId, limit: 14, fields: CARD_MEDIA_FIELDS }, requestOpts),
@@ -214,19 +209,13 @@ export async function fetchHomeShelves(
     )
   ]);
 
-  const allFailed = [
-    viewsRes,
-    resumeRes,
-    nextUpRes,
-    moviesRes,
-    seriesRes
-  ].every((res) => res.status === 'rejected');
-
-  if (allFailed) {
+  if (shelves.every((result) => result.status === 'rejected')) {
     throw new Error('Unable to reach your Jellyfin library.');
   }
 
+  const [viewsRes, resumeRes, nextUpRes, moviesRes, seriesRes] = shelves;
   return {
+    hasUnavailableShelves: shelves.some((result) => result.status === 'rejected'),
     libraries: viewsRes.status === 'fulfilled' ? (viewsRes.value.data.Items ?? []) : [],
     resumeItems: resumeRes.status === 'fulfilled' ? (resumeRes.value.data.Items ?? []) : [],
     nextUpItems: nextUpRes.status === 'fulfilled' ? (nextUpRes.value.data.Items ?? []) : [],

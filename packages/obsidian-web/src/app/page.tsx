@@ -48,6 +48,7 @@ import { useWatchlistStore } from '@/store/watchlist-store';
 import { usePreferencesStore } from '@/store/preferences-store';
 
 const EMPTY_HOME: HomeShelvesPayload = {
+  hasUnavailableShelves: false,
   libraries: [],
   resumeItems: [],
   nextUpItems: [],
@@ -317,18 +318,21 @@ export default function HomePage() {
       <HeroBillboard items={heroItems} loading={loading} />
 
       <div className="relative z-10 -mt-6 space-y-2 pb-12">
-        {homeQuery.isError ? (
+        {(homeQuery.isError || data.hasUnavailableShelves) ? (
           <div className="mx-auto max-w-[1680px] 2xl:max-w-[1920px] px-4 sm:px-8 lg:px-12">
             <div
               role="alert"
               className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-panel)] border border-error/40 bg-error/12 px-5 py-4 text-sm text-error"
             >
               <span>
-                Unable to load your Jellyfin home shelves. Check your connection and retry.
+                {homeQuery.isError
+                  ? 'Unable to load your Jellyfin home shelves. Check your connection and retry.'
+                  : 'Some Jellyfin home shelves could not load. Retry to load them.'}
               </span>
               <Button
                 variant="secondary"
                 size="sm"
+                loading={homeQuery.isFetching}
                 onClick={() => void homeQuery.refetch()}
               >
                 Retry
