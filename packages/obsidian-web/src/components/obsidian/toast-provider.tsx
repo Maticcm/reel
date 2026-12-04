@@ -65,7 +65,9 @@ export function notify(
 
 function ToastCard({ toast, onDismiss }: { toast: ToastEntry; onDismiss: (id: string) => void }) {
   const reduced = useReducedMotion();
-  const [paused, setPaused] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const [focusWithin, setFocusWithin] = useState(false);
+  const paused = hovered || focusWithin;
   const remainingRef = useRef(4500);
 
   useEffect(() => {
@@ -111,12 +113,12 @@ function ToastCard({ toast, onDismiss }: { toast: ToastEntry; onDismiss: (id: st
           ? { duration: 0.1 }
           : { type: 'spring', stiffness: 440, damping: 32, mass: 0.8 }
       }
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-      onFocusCapture={() => setPaused(true)}
+      onMouseEnter={() => setHovered(true)}
+      onMouseLeave={() => setHovered(false)}
+      onFocusCapture={() => setFocusWithin(true)}
       onBlurCapture={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          setPaused(false);
+          setFocusWithin(false);
         }
       }}
       className={cn(
