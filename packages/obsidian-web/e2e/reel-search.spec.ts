@@ -311,6 +311,34 @@ test('returns keyboard focus to the launcher when quick search closes', async ({
   }
 });
 
+test('quick search remains above a tablet keyboard that shrinks the visual viewport', async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 1024 });
+  await fixture(page);
+  await page.goto('/search');
+  await page.keyboard.press('Control+k');
+
+  const dialog = page.getByRole('dialog', { name: 'Search your library' });
+  const input = dialog.getByRole('combobox', { name: 'Search library' });
+  await input.fill('Moana');
+  await expect(dialog.getByRole('option')).toHaveCount(8);
+
+  const visibleHeight = 420;
+  const visibleTop = 24;
+  await page.evaluate(({ visibleHeight, visibleTop }) => {
+    const viewport = window.visualViewport!;
+    Object.defineProperties(viewport, {
+      height: { configurable: true, value: visibleHeight },
+      offsetTop: { configurable: true, value: visibleTop }
+    });
+    viewport.dispatchEvent(new Event('resize'));
+  }, { visibleHeight, visibleTop });
+
+  await expect.poll(async () => {
+    const bounds = await dialog.boundingBox();
+    return bounds !== null && bounds.y >= visibleTop && bounds.y + bounds.height <= visibleTop + visibleHeight;
+  }).toBe(true);
+});
+
 test('search controls stay aligned across devices and quick search fits a short keyboard viewport', async ({ page }) => {
   await fixture(page);
   await page.goto('/search');

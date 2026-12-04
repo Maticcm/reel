@@ -38,12 +38,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Claimed IDs** BH-A3-009
+- **Stage** Verified, preparing Git commit
+- **Scope** Global search with a reduced visual viewport
+- **Reserved files** packages/obsidian-web/src/app/globals.css, packages/obsidian-web/e2e/reel-search.spec.ts
+- **Last updated** 2026-12-04 22:49:15 +01:00
+- **Next** Publish the search dialog fix, then test playback menus on short landscape viewports.
 
 ## Executive summary
 
@@ -406,3 +406,13 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx` resolves the series parent independently, uses a matching season number when there is no explicit season, and preserves season membership for list entries missing SeriesId.
 - **Regression and verification** The updated browser tests in `packages/obsidian-web/e2e/reel-media-pages.spec.ts` verify series and season links, the current episode marker, season membership, and clicking through to Season 1, with and without SeriesId. The original implementation failed on the wrong season link. Five focused Chromium cases and four Firefox and WebKit sparse-metadata cases passed. Targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** Agent #1 and Agent #3 source edits were excluded.
+
+### Agent #3 Cycle 8 — BH-A3-009
+
+- **Severity and surface** P2, global search with a reduced visual viewport. Confirmed December 4, 2026 at 22:47 CET.
+- **Reproduction** In Edge with a 768 × 1024 layout viewport, open global search and enter a title. Reduce the visual viewport height to 420 px while retaining the layout viewport dimensions, as a tablet keyboard can do. The input and part of the close button fall below the visible area.
+- **Cause and fix** The dialog size used the visual viewport, while its vertical center still used the layout viewport. Compute the center from the visual viewport height and top offset. The existing top-aligned rules still apply at narrow or short layout viewports.
+- **Files** `packages/obsidian-web/src/app/globals.css` and `packages/obsidian-web/e2e/reel-search.spec.ts`.
+- **Verification** The Chromium regression failed before the fix and all seven search tests passed after it. Targeted ESLint and TypeScript passed. Edge measured the 768 × 1024 dialog bottom moving from y=658 to y=356 within the 420 px visible area. The dialog also fit at 844 × 600 with a 300 px visible height and at 390 × 844 with a 270 px visible height. The 1440 × 900 desktop position matched the baseline. These checks simulated viewport geometry in the browser. Physical tablet keyboards were outside this check.
+- **Evidence** Local Agent #3 captures `search-visual-viewport-before-768.png` and `search-visual-viewport-after-768.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-009`.
