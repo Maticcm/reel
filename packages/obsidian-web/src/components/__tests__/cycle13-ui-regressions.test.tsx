@@ -1,4 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { Suspense, type ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { PlayMethod } from '@jellyfin/sdk/lib/generated-client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -6,7 +8,8 @@ const mockedFns = vi.hoisted(() => ({
   routerPush: vi.fn(),
   routerReplace: vi.fn(),
   routerBack: vi.fn(),
-  updatePreferences: vi.fn().mockResolvedValue(undefined)
+  updatePreferences: vi.fn().mockResolvedValue(undefined),
+  fetchMusicGenreDetail: vi.fn()
 }));
 
 vi.mock('next/dynamic', () => ({
@@ -19,8 +22,19 @@ vi.mock('next/navigation', () => ({
     replace: mockedFns.routerReplace,
     back: mockedFns.routerBack,
     prefetch: vi.fn()
-  })
+  }),
+  usePathname: () => '/music/genre/Synthwave'
 }));
+
+vi.mock('@/lib/jellyfin/music-queries', async () => {
+  const actual = await vi.importActual<typeof import('@/lib/jellyfin/music-queries')>(
+    '@/lib/jellyfin/music-queries'
+  );
+  return {
+    ...actual,
+    fetchMusicGenreDetail: mockedFns.fetchMusicGenreDetail
+  };
+});
 
 vi.mock('@/store/preferences-store', async () => {
   const actual = await vi.importActual<typeof import('@/store/preferences-store')>(
@@ -41,9 +55,19 @@ vi.mock('@/store/preferences-store', async () => {
   };
 });
 
+import MusicGenrePage from '@/app/music/genre/[name]/page';
 import { VideoPlayer } from '@/components/player/video-player';
 import { useAuthStore } from '@/store/auth-store';
 import { usePlaybackStore } from '@/store/playback-store';
+
+function renderWithQuery(ui: ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false }
+    }
+  });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
 
 function seedAuth() {
   const serverUrl = 'https://jf-c13.local';
@@ -80,7 +104,7 @@ function seedAuth() {
   });
 }
 
-describe('Cycle 13 UI and player regressions (BH-50)', () => {
+describe('Cycle 13 UI and player regressions (BH-50..BH-51)', () => {
   beforeEach(() => {
     window.localStorage.clear();
     vi.clearAllMocks();
@@ -258,5 +282,53 @@ describe('Cycle 13 UI and player regressions (BH-50)', () => {
     expect(mockedFns.routerReplace).toHaveBeenCalledTimes(1);
     expect(startPlaybackMock).not.toHaveBeenCalled();
     expect(currentTimeValue).toBe(0);
+  });
+
+  it('BH-51: MusicGenrePage handles malformed percent-encoding without crashing and renders Retry error + empty states', async () => {
+    mockedFns.fetchMusicGenreDetail.mockResolvedValue({
+      albums: [],
+      tracks: []
+    });
+
+    await act(async () => {
+      renderWithQuery(
+        <Suspense fallback={<div>Loading route</div>}>
+          <MusicGenrePage params={Promise.resolve({ name: '100%Rock%ZZ' })} />
+        </Suspense>
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 1, name: '100%Rock%ZZ' })).toBeInTheDocument();
+    });
+    expect(screen.getByText('No albums or songs found in this genre.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Browse Music' })).toHaveAttribute('href', '/music');
+
+    // Now test error recovery via Retry button
+    mockedFns.fetchMusicGenreDetail
+      .mockRejectedValueOnce(new Error('Genre index offline'))
+      .mockResolvedValueOnce({
+        albums: [{ Id: 'alb-1', Name: 'Neon Waves', Type: 'MusicAlbum' }],
+        tracks: []
+      });
+
+    await act(async () => {
+      renderWithQuery(
+        <Suspense fallback={<div>Loading route</div>}>
+          <MusicGenrePage params={Promise.resolve({ name: 'Synthwave' })} />
+        </Suspense>
+      );
+    });
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent('Genre index offline');
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { level: 2, name: 'Albums' })).toBeInTheDocument();
+    });
+    expect(screen.getByText('Neon Waves')).toBeInTheDocument();
   });
 });

@@ -16,17 +16,25 @@ import { selectActiveServer, selectActiveSession, useAuthStore } from '@/store/a
 import { useMusicPlayerStore } from '@/store/music-player-store';
 import { usePreferencesStore } from '@/store/preferences-store';
 
+function safeDecodeGenre(raw: string): string {
+  try {
+    return decodeURIComponent(raw);
+  } catch {
+    return raw;
+  }
+}
+
 export default function MusicGenrePage({
   params
 }: {
   params: Promise<{ name: string }>;
 }) {
   const { name } = use(params);
-  const genreName = decodeURIComponent(name);
+  const genreName = safeDecodeGenre(name);
 
   return (
     <AuthGuard>
-      <MusicGenreContent genreName={genreName} />
+      <MusicGenreContent key={genreName} genreName={genreName} />
     </AuthGuard>
   );
 }
@@ -97,6 +105,60 @@ function MusicGenreContent({ genreName }: { genreName: string }) {
 
       {genreQuery.isLoading ? (
         <Skeleton className="h-64 w-full rounded-[var(--radius-panel)]" />
+      ) : null}
+
+      {!genreQuery.isLoading && genreQuery.isError ? (
+        <LiquidGlassSurface
+          tier="subtle"
+          glassQuality={glassQuality}
+          role="alert"
+          className="rounded-[var(--radius-panel)] border border-error/30 p-6 sm:p-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold text-text-primary">
+              Unable to load {genreName}
+            </h2>
+            <p className="text-sm text-text-secondary">
+              {genreQuery.error instanceof Error
+                ? genreQuery.error.message
+                : 'Unable to load this music genre right now.'}
+            </p>
+          </div>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void genreQuery.refetch()}
+          >
+            Retry
+          </Button>
+        </LiquidGlassSurface>
+      ) : null}
+
+      {!genreQuery.isLoading &&
+      !genreQuery.isError &&
+      data &&
+      data.albums.length === 0 &&
+      data.tracks.length === 0 ? (
+        <LiquidGlassSurface
+          tier="subtle"
+          glassQuality={glassQuality}
+          className="rounded-[var(--radius-panel)] p-6 sm:p-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+        >
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold text-text-primary">
+              No albums or songs found in this genre.
+            </h2>
+            <p className="text-sm text-text-secondary">
+              Nothing in your music library matches &ldquo;{genreName}&rdquo; yet.
+            </p>
+          </div>
+          <Link
+            href="/music"
+            className="inline-flex h-9 items-center justify-center rounded-[var(--radius-button)] border border-white/15 bg-white/8 px-4 text-xs font-medium text-text-primary hover:bg-white/15"
+          >
+            Browse Music
+          </Link>
+        </LiquidGlassSurface>
       ) : null}
 
       {data && data.albums.length > 0 ? (
