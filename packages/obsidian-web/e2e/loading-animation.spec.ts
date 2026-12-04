@@ -6,6 +6,7 @@ import type { AddressInfo, Socket } from 'node:net';
 import { expect, test } from '@playwright/test';
 
 const VISUAL_DIR = path.join('test-results', 'visual-loading');
+const videoFixture = fs.readFileSync(new URL('./fixtures/player-preview.mp4', import.meta.url));
 
 function createWavBuffer(durationSec = 20, sampleRate = 8000): Buffer {
   const numSamples = durationSec * sampleRate;
@@ -222,8 +223,8 @@ async function startMockJellyfinServer(): Promise<MockController> {
           return;
         }
         if (p.includes('/Videos/')) {
-          res.writeHead(200, { 'Content-Type': 'video/mp4' });
-          res.end(Buffer.alloc(0));
+          res.writeHead(200, { 'Content-Type': 'video/mp4', 'Content-Length': videoFixture.length });
+          res.end(videoFixture);
           return;
         }
         if (p.includes('/Images/')) {
@@ -625,7 +626,7 @@ test.describe('Reel Signature Loading Animation ("The Infinite Reel")', () => {
       const seerrSubmitHold = new Promise<void>((resolve) => {
         releaseSeerrSubmit = resolve;
       });
-      let seerrDetailAttempts = 0;
+      let allowSeerrRetry = false;
       await page.route('**/api/orbit/seerr/**', async (route) => {
         const url = new URL(route.request().url());
         if (url.pathname === '/api/orbit/seerr/status') {
@@ -637,8 +638,7 @@ test.describe('Reel Signature Loading Animation ("The Infinite Reel")', () => {
           return;
         }
         if (url.pathname === '/api/orbit/seerr/title/tv/5002') {
-          seerrDetailAttempts += 1;
-          if (seerrDetailAttempts === 1) {
+          if (!allowSeerrRetry) {
             await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'Seerr unreachable' }) });
             return;
           }
@@ -674,7 +674,7 @@ test.describe('Reel Signature Loading Animation ("The Infinite Reel")', () => {
       // 1. Login submission button preserves exact dimensions with ReelButtonLoader
       await page.setViewportSize({ width: 1440, height: 900 });
       await page.goto('/login');
-      await expect(page.getByRole('heading', { name: /Sign in to MockReelVault/i })).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByRole('heading', { name: /MockReelVault/i })).toBeVisible({ timeout: 10_000 });
 
       const signInBtn = page.locator('form button[type="submit"]');
       const idleBtnBox = await signInBtn.boundingBox();
@@ -718,6 +718,7 @@ test.describe('Reel Signature Loading Animation ("The Infinite Reel")', () => {
       await page.getByRole('button', { name: 'Request Starlight Relay' }).click();
       await expect(page.getByRole('dialog')).toBeVisible();
       await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Unable to load season availability from Seerr');
+      allowSeerrRetry = true;
       await page.getByRole('dialog').getByRole('button', { name: 'Retry' }).click();
       const seerrSeasonLoader = page.getByRole('dialog').locator('[data-variant="compact"]');
       await expect(seerrSeasonLoader).toBeVisible({ timeout: 3000 });
@@ -813,24 +814,30 @@ test.describe('Reel Signature Loading Animation ("The Infinite Reel")', () => {
       releasePlayback();
       mock.setPlaybackInfoHold(null);
       await expect(videoInit).toBeHidden({ timeout: 5000 });
-      await page.waitForTimeout(250);
+      const video = page.locator('video');
+      await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime > 0 && v.readyState >= 3)).toBe(true);
 
-      // Brief micro-stall (<200ms) must NOT flash buffering indicator
-      await page.evaluate(() => {
-        document.querySelector('video')?.dispatchEvent(new Event('waiting'));
+      const stallVideo = () => video.evaluate((v: HTMLVideoElement) => {
+        const time = v.currentTime;
+        Object.defineProperty(v, 'currentTime', { configurable: true, get: () => time });
+        Object.defineProperty(v, 'readyState', { configurable: true, get: () => HTMLMediaElement.HAVE_CURRENT_DATA });
+        v.dispatchEvent(new Event('timeupdate'));
+        v.dispatchEvent(new Event('waiting'));
       });
-      await page.waitForTimeout(160);
-      await page.evaluate(() => {
-        document.querySelector('video')?.dispatchEvent(new Event('playing'));
+      const resumeVideo = () => video.evaluate((v) => {
+        Reflect.deleteProperty(v, 'currentTime');
+        Reflect.deleteProperty(v, 'readyState');
+        v.dispatchEvent(new Event('playing'));
       });
-      await page.waitForTimeout(150);
-      expect(await page.getByTestId('video-buffering-indicator').count()).toBe(0);
 
-      // Sustained stall (>350ms) displays sleek upper-center pill above timeline without blocking controls
-      await page.evaluate(() => {
-        document.querySelector('video')?.dispatchEvent(new Event('waiting'));
-      });
       const videoBuf = page.getByTestId('video-buffering-indicator');
+      await stallVideo();
+      await page.waitForTimeout(160);
+      await resumeVideo();
+      await page.waitForTimeout(250);
+      await expect(videoBuf).toHaveCount(0);
+
+      await stallVideo();
       await expect(videoBuf).toBeVisible({ timeout: 3000 });
       await expect(videoBuf.locator('[data-variant="buffering"]')).toBeVisible();
       const bufBox = await videoBuf.locator('div').first().boundingBox();
@@ -838,9 +845,7 @@ test.describe('Reel Signature Loading Animation ("The Infinite Reel")', () => {
       expect((bufBox?.y ?? 0) + (bufBox?.height ?? 0)).toBeLessThan(timelineBox?.y ?? 999);
       await page.screenshot({ path: path.join(VISUAL_DIR, 'video-buffering.png') });
 
-      await page.evaluate(() => {
-        document.querySelector('video')?.dispatchEvent(new Event('playing'));
-      });
+      await resumeVideo();
       await expect(videoBuf).toBeHidden({ timeout: 3000 });
 
       // 7. Mobile invisible internal route transitions (zero startup loader & zero overflow)

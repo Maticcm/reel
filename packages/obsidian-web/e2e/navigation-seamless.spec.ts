@@ -247,6 +247,7 @@ test.describe('Reel Seamless Invisible Page Transitions', () => {
   test('rapid desktop & mobile navigation has zero document reloads, persistent shell identity, preserved state/scroll, and no animation flashes', async ({
     page
   }) => {
+    test.skip(!process.env.REEL_LIVE_SERVER_URL, 'Opt in and configure a dedicated Jellyfin test server for live navigation.');
     test.setTimeout(90_000);
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
@@ -461,7 +462,7 @@ test.describe('Reel Seamless Invisible Page Transitions', () => {
       await page.goto('/login');
       await page.getByLabel('Username').fill('navigator');
       await page.locator('#obsidian-password').fill('nav123');
-      await expect(page.getByRole('heading', { name: /Sign in to MockNavVault/i })).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByRole('heading', { name: /MockNavVault/i })).toBeVisible({ timeout: 10_000 });
       await page.getByRole('button', { name: /sign in/i }).click();
       await page.waitForURL((u) => u.pathname === '/', { timeout: 15_000 });
 

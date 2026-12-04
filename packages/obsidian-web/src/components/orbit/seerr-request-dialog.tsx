@@ -22,6 +22,7 @@ import {
 } from '@/orbit/client/orbit-client';
 import type { SeerrAvailabilityState, SeerrMediaType, SeerrSeasonInfo } from '@/orbit/seerr/types';
 import { cn } from '@/lib/utils';
+import { selectActiveServer, selectActiveSession, useAuthStore } from '@/store/auth-store';
 
 export function SeerrRequestDialog({
   open,
@@ -45,14 +46,16 @@ export function SeerrRequestDialog({
   onRequested?: (nextState: SeerrAvailabilityState) => void;
 }) {
   const queryClient = useQueryClient();
+  const server = useAuthStore(selectActiveServer);
+  const session = useAuthStore(selectActiveSession);
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [customSelection, setCustomSelection] = useState<number[] | null>(null);
 
   const detailQuery = useQuery({
-    queryKey: ['obsidian', 'orbit', 'seerr', 'dialog-detail', mediaType, tmdbId],
+    queryKey: orbitQueryKeys.seerrTitle(server?.url, session?.user.Id, mediaType, tmdbId),
     enabled: Boolean(
-      open && mediaType === 'tv' && (!initialSeasons || initialSeasons.length === 0)
+      open && server && session && mediaType === 'tv' && (!initialSeasons || initialSeasons.length === 0)
     ),
     queryFn: ({ signal }) => fetchSeerrTitleDetail(mediaType, tmdbId, signal),
     retry: 0

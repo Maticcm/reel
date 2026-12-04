@@ -479,7 +479,7 @@ test('Project ORBIT multi-user E2E: personalization, feedback, playback, Not Int
     }
     await page.getByLabel('Jellyfin server URL').fill(jfUrl);
     await page.getByRole('button', { name: 'Connect' }).click();
-    await expect(page.getByRole('heading', { name: /Sign in to ORBIT MultiUser Server/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /ORBIT MultiUser Server/i })).toBeVisible();
 
     // 1. Login as Alice (has watched Sci-Fi/Thriller seeds + access to Classified Admin Archive)
     await page.getByRole('button', { name: 'Alice' }).click();

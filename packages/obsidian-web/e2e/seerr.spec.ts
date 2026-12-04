@@ -448,7 +448,7 @@ test('ORBIT x Seerr E2E: disabled by default, admin config, external discovery, 
     }
     await page.getByLabel('Jellyfin server URL').fill(jfUrl);
     await page.getByRole('button', { name: 'Connect' }).click();
-    await expect(page.getByRole('heading', { name: /Sign in to Obsidian Seerr Test JF/i })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Obsidian Seerr Test JF/i })).toBeVisible();
 
     // 1. Non-admin Bob sees Seerr disabled by default and receives 403 on admin config route
     await page.getByRole('button', { name: 'Bob' }).click();

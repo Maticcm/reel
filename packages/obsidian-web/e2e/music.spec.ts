@@ -522,7 +522,7 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
       await expect(userBox).toBeVisible({ timeout: 10_000 });
       await userBox.fill('listener');
       await passBox.fill('pass123');
-      await expect(page.getByRole('heading', { name: /Sign in to MockMusic/i })).toBeVisible({ timeout: 10_000 });
+      await expect(page.getByRole('heading', { name: /MockMusic/i })).toBeVisible({ timeout: 10_000 });
       await page.getByRole('button', { name: /sign in/i }).click();
       await page.waitForURL('**/');
 

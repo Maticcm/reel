@@ -330,6 +330,7 @@ test.describe('Reel Settings Complete Audit E2E', () => {
   test('Live non-admin user (test/test): all categories, persistence across reload/navigation/re-login, rapid toggles, slow network, reduced motion & responsive mobile/tablet/desktop visual audit', async ({
     page
   }) => {
+    test.skip(!process.env.REEL_LIVE_SERVER_URL, 'Opt in and configure a dedicated Jellyfin test server for live preference changes.');
     test.setTimeout(150_000);
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];
@@ -632,7 +633,7 @@ test.describe('Reel Settings Complete Audit E2E', () => {
       }
       await page.getByLabel('Jellyfin server URL').fill(jfUrl);
       await page.getByRole('button', { name: 'Connect' }).click();
-      await expect(page.getByRole('heading', { name: /Sign in to Reel Mock Server/i })).toBeVisible();
+      await expect(page.getByRole('heading', { name: /Reel Mock Server/i })).toBeVisible();
 
       // 1. Login as Admin Alice -> set custom preferences
       await page.getByRole('button', { name: 'Alice' }).click();

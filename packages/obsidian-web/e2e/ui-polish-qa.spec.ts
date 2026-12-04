@@ -36,6 +36,7 @@ test.describe('Reel Premium UI/UX Polish QA', () => {
   test('desktop, tablet, mobile, reduced-motion, and slow-network interaction polish across navigation, carousels, search, music, and settings', async ({
     page
   }) => {
+    test.skip(!process.env.REEL_LIVE_SERVER_URL, 'Opt in and configure a dedicated Jellyfin test server for the live UI audit.');
     test.setTimeout(120_000);
     const consoleErrors: string[] = [];
     const pageErrors: string[] = [];

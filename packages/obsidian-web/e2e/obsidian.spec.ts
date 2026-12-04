@@ -662,6 +662,7 @@ async function installMockJellyfinServer(page: Page) {
 test('live runtime config connects to configured Jellyfin server without errors or horizontal overflow', async ({
   page
 }) => {
+  test.skip(!process.env.REEL_LIVE_SERVER_URL, 'Opt in and configure a dedicated Jellyfin test server for the live runtime check.');
   const errors: string[] = [];
   const consoleErrors: string[] = [];
   page.on('pageerror', (err) => errors.push(err.message));

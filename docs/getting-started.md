@@ -81,3 +81,5 @@ pnpm --filter @obsidian/web exec playwright test e2e/reel-captions.spec.ts
 ```
 
 > **Note:** Several suites (`playwright.media.config.ts`, `reel-captions.spec.ts`) run against deterministic local H.264/AAC & subtitle fixtures so they do not require a live Jellyfin server.
+
+The default browser run uses fixtures and skips the live Jellyfin scenarios. To run the live scenarios, set `REEL_LIVE_SERVER_URL` for Playwright and configure the running Reel app's `REEL_DEFAULT_SERVER_URLS` to point to that same dedicated Jellyfin test server. Set `OBSIDIAN_TEST_USER` and `OBSIDIAN_TEST_PASS` for suites that accept configurable credentials. The live settings audit changes preferences on the test account.

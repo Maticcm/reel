@@ -1,0 +1,78 @@
+import { expect, test, type Page } from '@playwright/test';
+
+const server = 'https://login-fixture.example.test';
+const serverName = 'The Screening Room';
+
+async function installLoginFixture(page: Page, configured: boolean) {
+  await page.route('**/api/runtime-config', (route) => route.fulfill({
+    json: { defaultServerUrls: configured ? [server] : [], allowServerSelection: true }
+  }));
+  const fixtures = {
+    '/System/Info/Public': { Id: 'screening-room', ServerName: serverName, StartupWizardCompleted: true },
+    '/Users/Public': [{ Id: 'viewer', Name: 'Alex' }],
+    '/QuickConnect/Enabled': true,
+    '/QuickConnect/Initiate': { Code: '576182', Secret: 'fixture-secret' },
+    '/QuickConnect/Connect': { Authenticated: false }
+  };
+  await page.route(`${server}/**`, (route) => {
+    const pathname = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: fixtures[pathname as keyof typeof fixtures] ?? {} });
+  });
+  await page.goto('/login');
+}
+
+test('switches sign-in methods and ignores a superseded Quick Connect reply', async ({ page }) => {
+  await installLoginFixture(page, true);
+  const quickOption = page.getByRole('radio', { name: 'Quick Connect' });
+  const passwordOption = page.getByRole('radio', { name: 'Password' });
+
+  let releaseRequest!: () => void;
+  const held = new Promise<void>((resolve) => { releaseRequest = resolve; });
+  await page.route(`${server}/QuickConnect/Initiate`, async (route) => {
+    await held;
+    await route.fulfill({ status: 401, json: {} });
+  }, { times: 1 });
+
+  try {
+    const initialRequest = page.waitForRequest((request) => request.url() === `${server}/QuickConnect/Initiate`);
+    await quickOption.click();
+    await initialRequest;
+    await expect(quickOption).toBeChecked();
+    await page.keyboard.press('ArrowLeft');
+    await expect(passwordOption).toBeChecked();
+  } finally {
+    releaseRequest();
+  }
+
+  await quickOption.click();
+  await expect(page.getByText('576182', { exact: true })).toBeVisible();
+  await expect(page.locator('#login-error')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Alex' }).click();
+  await expect(page.getByRole('textbox', { name: 'Username' })).toHaveValue('Alex');
+  await expect(page.locator('input[name=password]')).toBeFocused();
+});
+
+test.describe('mobile sign-in', () => {
+  test.use({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
+
+  test('connects a server and restores keyboard focus when leaving server management', async ({ page }) => {
+    await installLoginFixture(page, false);
+    await expect(page.getByRole('heading', { name: 'Connect to Jellyfin' })).toBeVisible();
+    const address = page.getByLabel('Jellyfin server URL');
+    const connect = page.getByRole('button', { name: 'Connect', exact: true });
+
+    await connect.click();
+    await expect(page.locator('#login-error')).toHaveText('Enter your Jellyfin server address.');
+    await expect(address).toBeFocused();
+    await address.fill(server);
+    await connect.click();
+
+    await expect(page.getByRole('heading', { name: serverName })).toBeVisible();
+    const servers = page.getByRole('button', { name: 'Servers', exact: true });
+    await servers.click();
+    await expect(address).toBeFocused();
+    await page.getByRole('button', { name: 'Back', exact: true }).click();
+    await expect(servers).toBeFocused();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+});
