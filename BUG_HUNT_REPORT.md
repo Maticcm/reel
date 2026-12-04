@@ -25,13 +25,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 1
-- **Claimed IDs** BH-A2-001
-- **Stage** Fixing
-- **Scope** Caption preset radio-group keyboard operation in Playback settings
-- **Reserved files** `packages/obsidian-web/src/components/settings/subtitle-appearance-section.tsx`, `packages/obsidian-web/e2e/reel-captions.spec.ts`
-- **Last updated** 2026-12-04 22:13:48 +01:00
-- **Next** Restore Arrow and Tab behavior, then verify preview and reload persistence.
+- **Cycle** Agent #2 Cycle 2
+- **Claimed IDs** BH-A2-002 reserved pending independent reproduction
+- **Stage** Investigating
+- **Scope** Rapid consecutive Settings edits with delayed Jellyfin acknowledgements and reload
+- **Reserved files** `packages/obsidian-web/src/store/preferences-store.ts`, `packages/obsidian-web/e2e/settings.spec.ts`
+- **Last updated** 2026-12-04 22:16:16 +01:00
+- **Next** Hold two browser fixture writes independently and check which preference survives a reload during sync.
 
 ### Agent #3 coordination
 
@@ -185,3 +185,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Unverified / Environment-Gated**: Real Docker Desktop daemon execution, live external Jellyfin/Seerr server integration suites, non-Chromium Playwright projects (only `chromium` is defined in `playwright.config.ts` in this cycle), and real-device TV/mobile Safari/Chrome hardware playback.
 
 **Verdict.** The verified standalone build is suitable for a controlled self-hosted rollout. Production sign-off remains conditional on live Jellyfin and Seerr checks and the operator's Docker, proxy, and update configuration.
+
+### Agent #2 Cycle 1 — BH-A2-001
+
+- **Severity and status** P2 accessibility. Reproduced 2026-12-04 22:13 CET. Fixed in `be15787` on `origin/main`. Cycle 1 file reservations released.
+- **Reproduction and cause** Open Settings → Playback, focus Reel Signature under Reel Captions preset, then press Arrow Down. Focus and selection stay on Reel Signature. The custom buttons declared radio roles but had no radio-group keyboard handling, and all four buttons were separate Tab stops.
+- **Fix and files** Native grouped radio inputs inside the existing styled labels in `packages/obsidian-web/src/components/settings/subtitle-appearance-section.tsx` provide Arrow selection, one Tab stop, and a visible focus outline. The existing preview and saved-preference path handle native selection changes.
+- **Regression and verification** The new browser test in `packages/obsidian-web/e2e/reel-captions.spec.ts` failed before the fix on Arrow Down. After the fix, Chromium, Firefox, and WebKit verified Arrow Down and Arrow Right, Tab leaving the group, the matching preview, and persistence after sync and reload. The caption suite passed 10 tests. Two playback-fixture tests skipped on Windows WebKit because its browser lacks the bundled H.264/AAC decoder. Targeted ESLint and Git whitespace checks passed.
+- **Coordination** Agent #1 preserved the Agent #2 reservation through its Cycle 12 checkpoint. The browser suite used an isolated server and fixture account.
