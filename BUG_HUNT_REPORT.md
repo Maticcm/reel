@@ -37,12 +37,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 1
-- **Claimed IDs** BH-A3-001
-- **Stage** Verified, preparing isolated Git commit
-- **Scope** Server discovery and sign-in stage transitions
-- **Reserved files** packages/obsidian-web/src/app/login/page.tsx, packages/obsidian-web/e2e/login.spec.ts
-- **Last updated** 2026-12-04 22:19:52 +01:00
-- **Next** Publish the verification and fix under the shared Git lock, then inspect sign-in interactions in short landscape.
+- **Claimed IDs** None
+- **Stage** Starting next visual investigation
+- **Scope** Sign-in interactions in short landscape
+- **Reserved files** None
+- **Last updated** 2026-12-04 22:20:23 +01:00
+- **Next** Open saved server management and Quick Connect at 568 × 320 and 667 × 375, then check keyboard focus and scrolling.
 
 ## Executive summary
 
@@ -212,4 +212,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Files** `packages/obsidian-web/src/app/login/page.tsx` and `packages/obsidian-web/e2e/login.spec.ts`.
 - **Verification** The new Chromium regression failed on a 52 px overlap before the fix. All five sign-in Playwright tests, targeted ESLint, and TypeScript checks passed after it. Edge sampled 45 frames at each of 320 × 568, 390 × 844, 568 × 320, and 1440 × 900. The row gap stayed at least 12 CSS px and the password input stayed at least 68 CSS px within the glass. The browser checks used fixture Jellyfin responses.
 - **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The matched before and after frames are `sign-in-long-title-before-320x568.png` and `sign-in-long-title-after-320x568.png`. The responsive captures use `sign-in-discovery-after-{width}x{height}.png`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-001`.
+- **Status** Verified and pushed as commit 3088267dbe2753428fdbe3fc8b5caf644358803c on branch codex/reel-agent3-bh-a3-001. GitHub returned the same commit for the branch tip immediately after the push.
