@@ -170,6 +170,7 @@ describe('Cycle 12 UI, playback, and search regressions (BH-46..BH-49)', () => {
     expect(screen.getByRole('button', { name: 'Retry loading more' })).toBeInTheDocument();
     expect(screen.getAllByRole('link', { name: 'Loaded Film 1' }).length).toBeGreaterThan(0);
     expect(screen.queryByText('Unable to load Movies')).not.toBeInTheDocument();
+    expect(screen.getByText('72 titles in your library')).toBeInTheDocument();
   });
 
   it('BH-47: HomePage keeps Seerr requests locked when disabled/pending and rolls back failed ORBIT feedback overrides', async () => {

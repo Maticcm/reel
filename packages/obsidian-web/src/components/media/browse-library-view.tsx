@@ -145,6 +145,7 @@ export function BrowseLibraryView({ title, includeItemTypes, parentId }: BrowseL
 
   const totalCount = catalogQuery.data?.pages[0]?.totalCount ?? items.length;
   const initialLoading = catalogQuery.isPending;
+  const catalogUnavailable = catalogQuery.isError && items.length === 0;
   const isUpdatingFilter = catalogQuery.isFetching && catalogQuery.isPlaceholderData;
   const showUpdatingFilter = useDelayedLoading(isUpdatingFilter, 180);
   const hasMore = Boolean(catalogQuery.hasNextPage);
@@ -195,7 +196,7 @@ export function BrowseLibraryView({ title, includeItemTypes, parentId }: BrowseL
             <span>
               {initialLoading
                 ? 'Loading titles…'
-                : catalogQuery.isError
+                : catalogUnavailable
                   ? 'Unable to load catalog'
                   : `${totalCount} ${totalCount === 1 ? 'title' : 'titles'} in your library`}
             </span>
@@ -382,7 +383,7 @@ export function BrowseLibraryView({ title, includeItemTypes, parentId }: BrowseL
             <Skeleton key={idx} className="aspect-[2/3] w-full" />
           ))}
         </div>
-      ) : catalogQuery.isError && items.length === 0 ? (
+      ) : catalogUnavailable ? (
         <div
           role="alert"
           className="mt-14 flex flex-col items-center justify-center rounded-[var(--radius-panel)] border border-error/35 bg-error/10 px-6 py-12 text-center"
