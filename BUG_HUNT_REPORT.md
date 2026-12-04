@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 9
-- **Claimed IDs** BH-A2-009 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 10
+- **Claimed IDs** BH-A2-010 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Media artwork failure, fallback, and source recovery between routes
-- **Reserved files** `packages/obsidian-web/src/components/obsidian/jellyfin-image.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
-- **Last updated** 2026-12-04 22:33:43 +01:00
-- **Next** Exercise a failed image followed by a successful artwork source on the isolated browser fixture.
+- **Scope** Now Playing lyrics under delayed Jellyfin requests and track changes
+- **Reserved files** `packages/obsidian-web/src/components/music/now-playing-overlay.tsx`, `packages/obsidian-web/e2e/music.spec.ts`
+- **Last updated** 2026-12-04 22:36:19 +01:00
+- **Next** Exercise delayed lyric loads and check that switching tracks keeps the lyric state current.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -339,4 +339,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Reproduction and cause** Move one playlist track while its Jellyfin request is held. A different row still offers Move and Remove against the old order because only the initiating entry ID was tracked as pending.
 - **Fix and files** `packages/obsidian-web/src/app/music/playlists/[id]/page.tsx` now guards mutations synchronously and disables playlist edit actions until the current request and refresh settle.
 - **Regression and verification** The updated `packages/obsidian-web/e2e/music.spec.ts` failed before the fix because the second row remained enabled. It now verifies disabled movement and unavailable removal while the first write is held, and restored controls against the new order after completion. All three targeted Chromium music tests passed, including a separate rerun with the removal assertions. Targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Coordination** Agent #1 and Agent #3 source changes were excluded.
+
+### Agent #2 Cycle 9 — BH-A2-009
+
+- **Severity and status** P2 artwork reliability. Reproduced 2026-12-04 22:34 CET. Fix verified and pushed in `fef8425` to `origin/main`. Remote ancestry verified after fetching. Cycle 9 reservations released.
+- **Reproduction and cause** Open Night Crossing at a 900 CSS-pixel viewport while Jellyfin returns 503 for alternate backdrop widths and still serves the base backdrop. The shared image component treated the selected candidate as the only source and immediately showed a placeholder.
+- **Fix and files** `packages/obsidian-web/src/components/obsidian/jellyfin-image.tsx` retries the base URL once if a different responsive candidate fails, and keeps the existing placeholder when the base also fails.
+- **Regression and verification** The new browser case in `packages/obsidian-web/e2e/reel-media-pages.spec.ts` failed against the original component. The corrected behavior passed in Chromium, Firefox, and WebKit, including the placeholder when both URLs fail. The Chromium media-detail suite passed 17 tests. Targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** Agent #1 and Agent #3 source changes were excluded.
