@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 19
+- **Claimed IDs** BH-A3-017
+- **Stage** Verified and preparing the GitHub push
+- **Scope** Landscape Series genre picker conceals its focused input
+- **Reserved files** packages/obsidian-web/src/components/ui/combobox.tsx, packages/obsidian-web/e2e/catalog-genres.spec.ts
+- **Last updated** 2026-12-04 23:42:21 +01:00
+- **Next** Push the independently verified fix and update its report entry.
 
 ## Executive summary
 
@@ -574,3 +574,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx` and `packages/obsidian-web/src/components/__tests__/cycle16-live-regressions.test.tsx` (+2 tests).
 - **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 189/189 tests**, `pnpm build:worker` 37 JS modules). Live standalone audit against the configured test server (`live-player-orbit-audit-a1.mjs`, exit 0) verified zero HTTP 404s, zero console errors, and zero page errors across Movie/Episode detail navigation, SUBRIP off & restore + live Reel Captions preset switching, ASS (`assjs`) & PGSSUB (`libpgs` worker + canvas) track loading, quality switching (`720p` mid-stream recovery + compatibility transcode), ORBIT `explain`/`similar` (`200`), and Settings reload persistence, restoring all `UserData` and local preferences afterward.
 - **GitHub** Fix commit `d00d5aaae833fd20d91c61496efc581334e31c6f` (`d00d5aa`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### BH-A3-017 | Keep focused genre search visible in landscape
+
+- **Severity** Medium. In Series at 568×320, pressing End in the Genre search moved the parent popup 172 px and hid the focused search field.
+- **Cause and fix** The list and the popup both scrolled, and keyboard navigation moved both ancestors to reveal the active option. The combobox now limits its height to the available space and scrolls only the list. At heights up to 360 px, the heading remains available to screen readers while its visible space goes to the options.
+- **Live verified** End kept the search and active option visible with zero popup scroll at 320×568, 568×320, 768×1024, and 1440×900. Escape restored focus to Genre and Refine at all sizes. No account data changed.
+- **Fixture verified** The new End and Home regression failed on the hidden search input before the patch. The three genre tests passed on Chromium, Firefox, and WebKit. All four tests in the existing UI regression suite, targeted ESLint, production build with TypeScript, and staged whitespace checks passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/ui/combobox.tsx` and `packages/obsidian-web/e2e/catalog-genres.spec.ts`. The Agent #3 evidence directory contains `cycle19-series-genre-end-568.png` and `cycle19-series-after-genre-end-568.png`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-017`.

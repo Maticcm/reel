@@ -64,10 +64,16 @@ export function Combobox({
             : (active + (event.key === 'ArrowDown' ? 1 : -1) + enabled.length) %
               enabled.length;
       setActive(next);
-      if (enabled[next])
-        document
-          .getElementById(`${listId}-${options.indexOf(enabled[next]!)}`)
-          ?.scrollIntoView({ block: 'nearest' });
+      const option = document.getElementById(`${listId}-${options.indexOf(enabled[next]!)}`);
+      const list = option?.parentElement;
+      if (option && list) {
+        const optionBottom = option.offsetTop + option.offsetHeight;
+        if (option.offsetTop < list.scrollTop) {
+          list.scrollTop = option.offsetTop;
+        } else if (optionBottom > list.scrollTop + list.clientHeight) {
+          list.scrollTop = optionBottom - list.clientHeight;
+        }
+      }
     } else if (event.key === 'Enter' && activeOption) {
       event.preventDefault();
       choose(activeOption);
@@ -99,10 +105,15 @@ export function Combobox({
         </span>
         <ChevronDown className="size-4 shrink-0 text-text-secondary" aria-hidden="true" />
       </PopoverTrigger>
-      <PopoverContent className="w-[var(--radix-popover-trigger-width)] min-w-52 p-1.5">
-        {heading && <p className="px-3 py-2 text-xs font-medium text-text-secondary">{heading}</p>}
+      <PopoverContent className="flex max-h-[min(70dvh,var(--radix-popover-content-available-height))] w-[var(--radix-popover-trigger-width)] min-w-52 flex-col overflow-y-hidden p-1.5">
+        {heading && (
+          <p className="shrink-0 px-3 py-2 text-xs font-medium text-text-secondary [@media(max-height:360px)]:sr-only">
+            {heading}
+          </p>
+        )}
         <Input
           role="combobox"
+          className="shrink-0"
           aria-label={`Search ${label.toLocaleLowerCase()}`}
           aria-expanded={open}
           aria-controls={listId}
@@ -122,7 +133,7 @@ export function Combobox({
           id={listId}
           role="listbox"
           aria-label={label}
-          className="mt-1 max-h-64 overflow-y-auto overscroll-contain"
+          className="relative mt-1 min-h-0 max-h-64 overflow-y-auto overscroll-contain"
         >
           {filtered.map((option) => (
             <div
