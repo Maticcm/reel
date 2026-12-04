@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 17
+- **Claimed IDs** BH-A3-016
+- **Stage** Verified and preparing the GitHub push
+- **Scope** Movies grid scroll jump when sorted results arrive asynchronously
+- **Reserved files** packages/obsidian-web/src/components/media/browse-library-view.tsx, packages/obsidian-web/e2e/navigation-ready.spec.ts
+- **Last updated** 2026-12-04 23:33:48 +01:00
+- **Next** Push the independently verified fix and update its report entry.
 
 ## Executive summary
 
@@ -538,3 +538,13 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Result** The browser blocked one poster's responsive requests. Reel retried and displayed the allowed base image. With both sources blocked, the fallback retained the card's dimensions and the detail link's accessible name. After removing the fault and returning from detail, the real poster loaded at the same size.
 - **Verification** One Playwright Chromium case against live Jellyfin passed in 8.0s. Request failures were confined to the browser. The probe made no shared account or catalog changes.
 - **GitHub** Report-only cycle. No source fix or regression was confirmed.
+
+### BH-A3-016 | Keep Movies in place when sorted results arrive
+
+- **Severity** Medium. In live Chromium, scrolling the old Movies results while A–Z was loading could jump the catalog from 620 px to 0 px. Opening a title immediately afterward made Back return to 0 px.
+- **Cause** The browser chose a visible card as a scroll anchor. When the delayed server response reordered that card, the browser scrolled to follow it while Movies was still the active route. The route correctly saved the position it received.
+- **Fix** Exclude the catalog card grid from scroll anchoring in `packages/obsidian-web/src/components/media/browse-library-view.tsx`. Add a delayed-sort regression to `packages/obsidian-web/e2e/navigation-ready.spec.ts`.
+- **Live verified** A gated live sort at 1440×900 twice jumped to 0 px before the change, while a temporary CSS override held at 620 px. With the source fix, sorted results and browser Back both kept 620 px at 390×844, 1024×768, 1280×720, 1440×900, 1920×1080, and 2560×1440. A–Z remained selected on every return. No account data was changed.
+- **Fixture verified** The new Chromium regression failed at 244 px before the patch and passed at 620 px afterward. All 10 Chromium navigation tests passed. Targeted ESLint, TypeScript, the production build, and the staged diff check passed.
+- **Evidence** Agent #3 evidence directory contains the desktop fixture failure under `BH-A3-016-before` and the live return screenshot `BH-A3-016-live-desktop-after-back.png`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-016`.

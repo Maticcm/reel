@@ -148,6 +148,47 @@ test('restores scroll after query-only history changes without fading the page',
   expect(await page.locator('[data-reel-route="/settings"]').evaluate((element) => element.getAnimations().length)).toBe(0);
 });
 
+test('keeps the catalog at the same scroll position when a delayed sort moves visible cards', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const fixture = await installMediaFixture(page);
+  const items = Array.from({ length: 36 }, (_, index) => {
+    const item = { ...movie, Id: `sort-film-${index}`, Name: `Film ${index}` };
+    fixture.records.set(item.Id, item);
+    return item;
+  });
+  const sortedItems = [...items.slice(6), ...items.slice(0, 6)];
+  const sortRequested = Promise.withResolvers<void>();
+  const releaseSort = Promise.withResolvers<void>();
+  await page.route(`${MEDIA_SERVER}/Items?**`, async (route) => {
+    const isAlphabetical = new URL(route.request().url()).searchParams.get('sortBy')?.startsWith('SortName');
+    if (isAlphabetical) {
+      sortRequested.resolve();
+      await releaseSort.promise;
+    }
+    await fulfillMedia(route, {
+      json: { Items: isAlphabetical ? sortedItems : items, TotalRecordCount: items.length }
+    });
+  });
+
+  await page.goto('/movies');
+  const firstCard = page.locator('article').getByRole('link', { name: /^Film / }).first();
+  const scrollY = () => page.evaluate(() => window.scrollY);
+  try {
+    await expect(firstCard).toHaveAttribute('href', '/item/sort-film-0');
+    await page.getByRole('radio', { name: 'A–Z' }).click();
+    await sortRequested.promise;
+    await page.evaluate(() => window.scrollTo({ top: 620, behavior: 'instant' }));
+    await expect.poll(scrollY).toBe(620);
+    releaseSort.resolve();
+
+    await expect(firstCard).toHaveAttribute('href', '/item/sort-film-6');
+    await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+    expect(await scrollY()).toBe(620);
+  } finally {
+    releaseSort.resolve();
+  }
+});
+
 test('restores a distinct scroll position for each visit to the same catalog', async ({ page }) => {
   await installMediaFixture(page);
   await page.goto('/movies');
