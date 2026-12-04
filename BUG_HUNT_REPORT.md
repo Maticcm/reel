@@ -36,13 +36,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 2
-- **Claimed IDs** BH-A3-002
-- **Stage** Verified, preparing isolated Git commit
-- **Scope** Server management address focus in short landscape
-- **Reserved files** packages/obsidian-web/src/app/login/page.tsx, packages/obsidian-web/e2e/login.spec.ts
-- **Last updated** 2026-12-04 22:22:20 +01:00
-- **Next** Publish the keyboard focus fix and resume checking offscreen focus in sign-in.
+- **Cycle** Agent #3 Cycle 3
+- **Claimed IDs** None
+- **Stage** Starting profile focus inspection
+- **Scope** Sign-in profile selection and password focus
+- **Reserved files** None
+- **Last updated** 2026-12-04 22:22:43 +01:00
+- **Next** Select a public profile in Password and Quick Connect at short heights, then inspect the focused password field.
 
 ## Executive summary
 
@@ -222,4 +222,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Files** `packages/obsidian-web/src/app/login/page.tsx` and `packages/obsidian-web/e2e/login.spec.ts`.
 - **Verification** The new Chromium regression reproduced a viewport intersection ratio of 0.087 before the fix and verified full field visibility plus focus restoration after Back. All six sign-in Playwright tests, targeted ESLint, and TypeScript checks passed. Edge confirmed the whole focused field at 568 × 320 and 667 × 375, with Quick Connect and keyboard method switching still usable.
 - **Evidence** Local Agent #3 captures `strict-landscape-servers-568.png` and `strict-landscape-servers-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-002`.
+- **Status** Verified and pushed as commit b9b21297c11406c25bd71837cc8d02496561d822 on branch codex/reel-agent3-bh-a3-002. GitHub returned the same commit for the branch tip immediately after the push.
