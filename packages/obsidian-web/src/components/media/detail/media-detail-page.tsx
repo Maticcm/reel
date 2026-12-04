@@ -83,16 +83,17 @@ export function MediaDetailPage({ id }: { id: string }) {
     !season &&
     !canonicalHref
   );
-  const seasonId = season ? id : episode ? (item.SeasonId ?? item.ParentId ?? '') : '';
-  const parentSeason = useQuery({
-    ...detailItemOptions(api, serverUrl, userId, seasonId),
-    enabled: Boolean(authenticated && episode && seasonId && !item?.SeriesId)
+  const episodeParentId = episode ? (item.SeasonId ?? item.ParentId ?? '') : '';
+  const episodeParent = useQuery({
+    ...detailItemOptions(api, serverUrl, userId, episodeParentId),
+    enabled: Boolean(authenticated && episode && episodeParentId && !item?.SeriesId)
   });
+  const parentSeriesId = episodeParent.data?.Type === 'Series'
+    ? episodeParent.data.Id
+    : (episodeParent.data?.SeriesId ?? episodeParent.data?.ParentId);
   const seriesId = series
     ? id
-    : (item?.SeriesId ??
-      (season ? item?.ParentId : (parentSeason.data?.SeriesId ?? parentSeason.data?.ParentId)) ??
-      '');
+    : (item?.SeriesId ?? (season ? item?.ParentId : parentSeriesId) ?? '');
   const seasonsQuery = useQuery({
     queryKey: mediaDetailKeys.seasons(serverUrl, userId, seriesId),
     enabled: Boolean(authenticated && api && userId && seriesId),
@@ -114,13 +115,17 @@ export function MediaDetailPage({ id }: { id: string }) {
   });
   const seasons = seasonsQuery.data ?? [];
   const requestedSeason = params.get('season');
+  const knownEpisodeSeason = episodeParentId !== seriesId ? episodeParentId : '';
   const activeSeason = season
     ? item
     : episode
-      ? seasons.find((entry) => entry.Id === seasonId)
+      ? seasons.find((entry) => knownEpisodeSeason
+        ? entry.Id === knownEpisodeSeason
+        : typeof item.ParentIndexNumber === 'number' && entry.IndexNumber === item.ParentIndexNumber)
       : (seasons.find((entry) => entry.Id === requestedSeason) ??
         seasons.find((entry) => (entry.IndexNumber ?? 1) > 0) ??
         seasons[0]);
+  const seasonId = episode ? (activeSeason?.Id ?? knownEpisodeSeason) : '';
   const episodeScope = season ? id : episode ? seasonId : activeSeason?.Id;
   const episodesEnabled = Boolean(
     authenticated && api && userId && seriesId && (episodeScope || seasonsQuery.isFetched)
@@ -151,7 +156,7 @@ export function MediaDetailPage({ id }: { id: string }) {
     staleTime: 60_000
   });
   const allEpisodes = (episodesQuery.data ?? []).map((entry) =>
-    withUserData(entry, overrides[entry.Id ?? ''])
+    withUserData(entry.SeriesId ? entry : { ...entry, SeriesId: seriesId }, overrides[entry.Id ?? ''])
   );
   const visibleEpisodes = activeSeason?.Id
     ? allEpisodes.filter((entry) => belongsToSeason(entry, activeSeason, Boolean(episodeScope)))

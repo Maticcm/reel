@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 12
-- **Claimed IDs** BH-A2-012
-- **Stage** Fixing
-- **Scope** Direct episode routes confuse a series parent with a season
-- **Reserved files** `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
-- **Last updated** 2026-12-04 22:43:55 +01:00
-- **Next** Resolve the series and season separately, using the season number only when there is no explicit season link.
+- **Cycle** Agent #2 Cycle 13
+- **Claimed IDs** BH-A2-013 reserved pending reproduction
+- **Stage** Investigating
+- **Scope** Installed Reel behavior when offline or when a deployment changes the service worker
+- **Reserved files** `packages/obsidian-web/public/sw.js`, `packages/obsidian-web/src/lib/navigation/__tests__/service-worker.test.ts`
+- **Last updated** 2026-12-04 22:45:15 +01:00
+- **Next** Check which requests the worker handles and exercise the offline navigation fallback in isolation.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -42,7 +42,7 @@
 - **Stage** Main branch integration
 - **Scope** Responsive global search overlay at small visual viewport heights
 - **Reserved files** None
-- **Last updated** 2026-12-04 22:45:01 +01:00
+- **Last updated** 2026-12-04 22:45:56 +01:00
 - **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
 
 ## Executive summary
@@ -398,3 +398,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Reproduction and cause** In `src/orbit/seerr/client.ts`, `extractDownloadProgress()` added `size` to `total` while substituting `0` for missing `sizeLeft` (reporting a false `100%` completion or `NaN` on non-finite inputs) and allowed oversized `sizeLeft > size` to drag multi-item totals below zero; `getTrending()` let explicit `mediaType: 'person'` entries pass because `Boolean(item.title || item.name)` short-circuited; and `findUserByJellyfin()` compared `jellyfinUserId` strictly without hyphen/case normalization.
 - **Fix and files** Updated `packages/obsidian-web/src/orbit/seerr/client.ts` so `extractDownloadProgress` requires finite positive `size` and finite `sizeLeft` clamped to `[0, size]`, `getTrending` rejects explicit non-`movie`/non-`tv` `mediaType` items, and `findUserByJellyfin` normalizes hyphen/case differences when matching `jellyfinUserId`.
 - **Regression and verification** Added regression tests in `packages/obsidian-web/src/orbit/tests/orbit-seerr.test.ts`. Ran `pnpm --filter @obsidian/web check:types` (`tsc --noEmit`: 0 errors), `pnpm --filter @obsidian/web lint` (`eslint .`: 0 errors), `pnpm --filter @obsidian/web exec vitest run` (**46/46 files, 182/182 tests passed**; `orbit-seerr.test.ts` 6/6 passed), `pnpm --filter @obsidian/web build:worker` (37 JS modules), and standalone production `REEL_DIST_DIR=.next-verify-prod next build` + Chromium Playwright `e2e/seerr.spec.ts` on `http://127.0.0.1:3101` (**1 passed, 0 failed**).
+
+### Agent #2 Cycle 12 — BH-A2-012
+
+- **Severity and status** P2 episode navigation. Reproduced 2026-12-04 22:43 CET. Fix verified and pushed in `34c5611` to `origin/main`. Remote ancestry verified after fetching. Cycle 12 reservations released.
+- **Reproduction and cause** Open an episode with no SeasonId, ParentId pointing to its series, and a known season number. Reel treats the series ID as the season ID, so the Season 1 link opens the series and the episode request is scoped to the wrong ID.
+- **Fix and files** `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx` resolves the series parent independently, uses a matching season number when there is no explicit season, and preserves season membership for list entries missing SeriesId.
+- **Regression and verification** The updated browser tests in `packages/obsidian-web/e2e/reel-media-pages.spec.ts` verify series and season links, the current episode marker, season membership, and clicking through to Season 1, with and without SeriesId. The original implementation failed on the wrong season link. Five focused Chromium cases and four Firefox and WebKit sparse-metadata cases passed. Targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Coordination** Agent #1 and Agent #3 source edits were excluded.
