@@ -127,6 +127,21 @@ test('scrolls the focused server address into view in short landscape', async ({
   await expect(servers).toBeInViewport({ ratio: 1 });
 });
 
+for (const method of ['Password', 'Quick Connect']) {
+  test(`scrolls the focused password into view after selecting a profile from ${method}`, async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await installLoginFixture(page, true);
+
+    await page.getByRole('radio', { name: method, exact: true }).click();
+    await page.getByRole('button', { name: 'Alex' }).click();
+
+    await expect(page.getByRole('textbox', { name: 'Username' })).toHaveValue('Alex');
+    const password = page.locator('input[name="password"]');
+    await expect(password).toBeFocused();
+    await expect(password).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test('keeps the glass and form aligned during mobile server discovery', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });

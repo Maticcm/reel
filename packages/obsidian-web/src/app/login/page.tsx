@@ -142,7 +142,7 @@ export default function LoginPage() {
     if (showServers && managingServers) serverInputRef.current?.focus();
     if (stage === 'password' && focusPasswordOnMount.current) {
       focusPasswordOnMount.current = false;
-      passwordInputRef.current?.focus({ preventScroll: true });
+      passwordInputRef.current?.focus();
     }
   }, [managingServers, showServers, stage]);
 
@@ -220,7 +220,7 @@ export default function LoginPage() {
     setUsername(name);
     if (method === 'password') {
       resetError();
-      passwordInputRef.current?.focus({ preventScroll: true });
+      passwordInputRef.current?.focus();
     } else {
       focusPasswordOnMount.current = true;
       changeMethod('password');

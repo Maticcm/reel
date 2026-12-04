@@ -37,12 +37,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 3
-- **Claimed IDs** None
-- **Stage** Starting profile focus inspection
+- **Claimed IDs** BH-A3-003
+- **Stage** Verified, preparing isolated Git commit
 - **Scope** Sign-in profile selection and password focus
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:22:43 +01:00
-- **Next** Select a public profile in Password and Quick Connect at short heights, then inspect the focused password field.
+- **Reserved files** packages/obsidian-web/src/app/login/page.tsx, packages/obsidian-web/e2e/login.spec.ts
+- **Last updated** 2026-12-04 22:24:24 +01:00
+- **Next** Publish the fix and inspect the visual handoff between sign-in methods.
 
 ## Executive summary
 
@@ -223,3 +223,13 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Verification** The new Chromium regression reproduced a viewport intersection ratio of 0.087 before the fix and verified full field visibility plus focus restoration after Back. All six sign-in Playwright tests, targeted ESLint, and TypeScript checks passed. Edge confirmed the whole focused field at 568 × 320 and 667 × 375, with Quick Connect and keyboard method switching still usable.
 - **Evidence** Local Agent #3 captures `strict-landscape-servers-568.png` and `strict-landscape-servers-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
 - **Status** Verified and pushed as commit b9b21297c11406c25bd71837cc8d02496561d822 on branch codex/reel-agent3-bh-a3-002. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 3 — BH-A3-003
+
+- **Severity and surface** P2, password focus after selecting a public profile. Confirmed December 4, 2026 at 22:23 CET.
+- **Reproduction** At 568 × 320 or 667 × 375, open a configured fixture server on `/login` and select the public profile under Password or Quick Connect. The username fills and the password field gains focus, but the field stays entirely below the viewport.
+- **Cause and fix** Both password-focus paths suppressed native scrolling. Use native scrolling on direct focus and on focus after switching from Quick Connect.
+- **Files** `packages/obsidian-web/src/app/login/page.tsx` and `packages/obsidian-web/e2e/login.spec.ts`.
+- **Verification** Both new Chromium regressions failed with zero viewport intersection before the fix. All eight sign-in Playwright tests, targeted ESLint, and TypeScript checks passed after it. Edge showed the full focused password field at 568 × 320, 667 × 375, and 320 × 568 from both methods.
+- **Evidence** Local Agent #3 captures `profile-focus-before-{true,false}.png` and `profile-focus-after-{true,false}.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The true suffix denotes Quick Connect.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-003`.
