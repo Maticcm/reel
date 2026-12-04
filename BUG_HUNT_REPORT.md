@@ -37,12 +37,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 1
-- **Claimed IDs** None. Investigating before assigning a bug ID.
-- **Stage** Browser setup and visual inspection
-- **Scope** Sign-in server selection and authentication at narrow and short viewports
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:15:31 +01:00
-- **Next** Capture setup and form states across mobile portrait and landscape, then check saved server interactions.
+- **Claimed IDs** BH-A3-001
+- **Stage** Verified, preparing isolated Git commit
+- **Scope** Server discovery and sign-in stage transitions
+- **Reserved files** packages/obsidian-web/src/app/login/page.tsx, packages/obsidian-web/e2e/login.spec.ts
+- **Last updated** 2026-12-04 22:19:52 +01:00
+- **Next** Publish the verification and fix under the shared Git lock, then inspect sign-in interactions in short landscape.
 
 ## Executive summary
 
@@ -202,3 +202,14 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Cause and fix** A successful response wrote its request snapshot to local storage despite a newer edit already being visible. `packages/obsidian-web/src/store/preferences-store.ts` now writes the latest in-memory preferences to the local cache while retaining the acknowledged snapshot for server rollback.
 - **Regression and verification** The new browser test in `packages/obsidian-web/e2e/settings.spec.ts` reproduced the old local value and verified the corrected cache and eventual sync. Both Settings browser fixture tests passed, including failure rollback and cross-user isolation. One opt-in live test skipped. All nine preference store unit tests, targeted ESLint, and Git whitespace checks passed.
 - **Coordination** No Agent #1 or Agent #3 source files were needed. The report update is serialized through an exclusive file handle.
+
+### Agent #3 Cycle 1 — BH-A3-001
+
+- **Severity and surface** P2, sign-in during automatic Jellyfin discovery. Confirmed December 4, 2026 at 22:16 CET.
+- **Reproduction** With motion enabled, open `/login` in a fresh browser session with one configured Jellyfin server and a public profile. At 320 × 568, hold the public server-info response until the page shows discovery, then release it. Observe the first frames as the server row, sign-in tabs, and password form appear.
+- **Symptom and cause** The tabs overlapped the server row by up to 52 CSS px. The password input reached up to 241 CSS px below the glass in the Edge frame probe. Independent Motion layout projections moved the form and resized the glass on different trajectories while the server row entered normal flow. The exiting discovery message also briefly appeared over the profile row.
+- **Fix** Keep the glass bounds and outer form wrapper in the same layout as the sign-in section. End the discovery placeholder immediately when the stage changes. The section, sign-in methods, and backdrop retain their existing motion.
+- **Files** `packages/obsidian-web/src/app/login/page.tsx` and `packages/obsidian-web/e2e/login.spec.ts`.
+- **Verification** The new Chromium regression failed on a 52 px overlap before the fix. All five sign-in Playwright tests, targeted ESLint, and TypeScript checks passed after it. Edge sampled 45 frames at each of 320 × 568, 390 × 844, 568 × 320, and 1440 × 900. The row gap stayed at least 12 CSS px and the password input stayed at least 68 CSS px within the glass. The browser checks used fixture Jellyfin responses.
+- **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The matched before and after frames are `sign-in-long-title-before-320x568.png` and `sign-in-long-title-after-320x568.png`. The responsive captures use `sign-in-discovery-after-{width}x{height}.png`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-001`.

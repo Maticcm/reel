@@ -230,7 +230,9 @@ export default function LoginPage() {
   const panelMotion = {
     initial: reducedMotion ? false : { opacity: 0, y: 7 },
     animate: { opacity: 1, y: 0 },
-    exit: { opacity: 0, y: reducedMotion ? 0 : -5 },
+    exit: stage === 'setup'
+      ? { opacity: 0, transition: { duration: 0 } }
+      : { opacity: 0, y: reducedMotion ? 0 : -5 },
     transition: { ...panelFade, duration: reducedMotion ? 0 : panelFade.duration }
   };
 
@@ -257,12 +259,10 @@ export default function LoginPage() {
             transition={{ layout: panelSpring, scale: panelSpring, y: panelSpring, opacity: { duration: 0.23 } }}
             className={styles.content}
           >
-            <motion.div
+            <div
               ref={glassRef}
               aria-hidden="true"
               className={styles.panelSurface}
-              layout={!reducedMotion}
-              transition={{ layout: panelSpring }}
               style={{ borderRadius: 'var(--login-radius)' }}
             />
             <header className={styles.header}>
@@ -293,12 +293,7 @@ export default function LoginPage() {
               </div>
             ) : null}
 
-            <motion.div
-              id="reel-login-panel"
-              className={styles.panel}
-              layout={reducedMotion ? false : 'position'}
-              transition={{ layout: panelSpring }}
-            >
+            <div id="reel-login-panel" className={styles.panel}>
               {combinedError ? (
                 <div id="login-error" role="alert" className={styles.error}>
                   {combinedError}
@@ -493,7 +488,7 @@ export default function LoginPage() {
                   </LoginPanel>
                 </AnimatePresence>
               </div>
-            </motion.div>
+            </div>
 
             {activeServer?.branding?.LoginDisclaimer && showSignIn ? (
               <p className={styles.disclaimer}>{activeServer.branding.LoginDisclaimer}</p>
