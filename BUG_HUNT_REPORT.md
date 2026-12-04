@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 30
-- **Claimed IDs** BH-A2-030 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 31
+- **Claimed IDs** BH-A2-031 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live Home shelf navigation and keyboard focus
+- **Scope** Live Home recovery after a single shelf request fails
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:30:37 +01:00
-- **Next** Exercise keyboard focus and horizontal shelf navigation against the live Home catalog without writing account state.
+- **Last updated** 2026-12-04 23:33:59 +01:00
+- **Next** Interrupt one Home shelf request locally in the browser, then check availability of the other live shelves and recovery on return.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -556,3 +556,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/media/detail/media-sections.tsx` and `packages/obsidian-web/e2e/reel-media-pages.spec.ts`. The regression checks focus geometry across a ten-person strip and on reverse traversal.
 - **Verification** The fixture and live Chromium probes reproduced clipping before the patch. Afterward the live run kept 12 sequentially focused links and outlines visible and Enter opened the selected cast results. The Chromium media-page suite passed all 21 cases and the final focused retest passed. Firefox passed Tab and Shift+Tab. WebKit passed geometry with programmatic focus because the installed runner skipped links during Tab traversal. TypeScript, targeted ESLint, and diff checks passed. After fast-forwarding over the other agent's playback fix, the Chromium suite passed 21/21 again, the live 12-link probe passed in 6.3s, and TypeScript passed.
 - **GitHub** Fix `8a182e2cd6bd0371a5642cd491992955d616e9b2` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 30 — BH-A2-030
+
+- **Severity** P3. Reproduced 2026-12-04 23:32 CET.
+- **Reproduction** On Home, focus a card in Recently Added Movies, press Right to focus its first action, then press Alt+Left. Reel cancels this browser shortcut and moves focus horizontally in the shelf. An isolated Chromium browser against live Jellyfin observed the canceled keyboard event before the patch.
+- **Cause and fix** The shelf key handler only checked the arrow key. It now leaves Alt, Control, Meta, and Shift combinations available to the browser or other controls. Plain arrows retain shelf focus navigation.
+- **Modified files** `packages/obsidian-web/src/hooks/use-spatial-nav.ts` and `packages/obsidian-web/e2e/carousel-interaction.spec.ts`. The fixture verifies that both arrow directions remain uncanceled with each modifier and that focus stays on the current action.
+- **Verification** The fixture and live Chromium probes failed before the patch and passed afterward. The live test verified the DOM event was uncanceled and the shelf did not move focus. The fixture covered all eight key combinations, and the Chromium carousel suite passed all five cases. Firefox and WebKit each passed the focused regression. TypeScript, targeted ESLint, and diff checks passed. Separate live probes traversed 26 consecutive controls across six cards with plain arrows at 390 px and Tab at 320 px. The Tab probe checked hit testing, allowing normal vertical scrolling to bring focused controls into view. No account data was changed.
+- **GitHub** Fix `2ca1bac36a2c9a5a03f267c15826bef34b590b1e` pushed to `origin/main` and verified by fetching the remote branch.
