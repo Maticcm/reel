@@ -211,6 +211,30 @@ test('direct season and episode URLs resolve context and actual accessible order
   ).toHaveAttribute('href', '/item/season-one');
 });
 
+test('loads every episode when Jellyfin caps the response below the requested page size', async ({ page }) => {
+  const { records } = await installMediaFixture(page);
+  const episodes = [records.get('episode-one')!, records.get('episode-two')!];
+  const requestedOffsets: number[] = [];
+  await page.route(`${MEDIA_SERVER}/Shows/show/Episodes?**`, async (route) => {
+    const url = new URL(route.request().url());
+    if (route.request().method() !== 'GET' || url.searchParams.get('seasonId') !== 'season-one') {
+      await route.fallback();
+      return;
+    }
+    const offset = Number(url.searchParams.get('startIndex') ?? 0);
+    requestedOffsets.push(offset);
+    await fulfillMedia(route, {
+      json: { Items: episodes.slice(offset, offset + 1), TotalRecordCount: episodes.length }
+    });
+  });
+
+  await visitDetail(page, '/item/season-one');
+  const list = page.getByRole('list', { name: 'Episode list' });
+  await expect(list.getByTestId('episode-episode-one')).toBeVisible();
+  await expect(list.getByTestId('episode-episode-two')).toBeVisible({ timeout: 2_000 });
+  expect(requestedOffsets).toEqual([0, 1]);
+});
+
 test('missing metadata and optional service failures do not block a title; retries recover', async ({
   page
 }) => {
