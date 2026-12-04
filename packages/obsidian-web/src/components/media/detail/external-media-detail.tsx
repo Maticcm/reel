@@ -30,12 +30,33 @@ export function ExternalMediaDetail({ rawType, rawId }: { rawType: string; rawId
   const [requestOpen, setRequestOpen] = useState(false);
   const key = orbitQueryKeys.seerrTitle(server?.url, session?.user.Id, mediaType, tmdbId);
   const status = useQuery({ queryKey: orbitQueryKeys.seerrStatus(server?.url, session?.user.Id), enabled: Boolean(authenticated && valid), queryFn: ({ signal }) => fetchSeerrStatus(signal), retry: 0 });
-  const detail = useQuery({ queryKey: key, enabled: Boolean(authenticated && valid), queryFn: ({ signal }) => fetchSeerrTitleDetail(mediaType, tmdbId, signal), placeholderData: authenticated ? getCachedExternalPreview(client, server?.url, session?.user.Id, mediaType, tmdbId) : undefined, retry: 0, refetchOnWindowFocus: true,
+  const seerrDisabled = status.data?.enabled === false;
+  const detailEnabled = Boolean(authenticated && valid && !status.isPending && !seerrDisabled);
+  const detail = useQuery({ queryKey: key, enabled: detailEnabled, queryFn: ({ signal }) => fetchSeerrTitleDetail(mediaType, tmdbId, signal), placeholderData: authenticated ? getCachedExternalPreview(client, server?.url, session?.user.Id, mediaType, tmdbId) : undefined, retry: 0, refetchOnWindowFocus: true,
     refetchInterval: (query) => ['pending_approval', 'requested', 'downloading', 'available_soon'].includes(query.state.data?.availability ?? '') ? 15_000 : false });
   const feedback = useMutation({ mutationFn: () => submitOrbitFeedback(detail.data!.externalId, 'not_interested'), onSuccess: () => { void client.invalidateQueries({ queryKey: orbitQueryKeys.root }); notify(`Hidden "${detail.data?.title}" from external recommendations`, { tone: 'info' }); }, onError: () => notify('Unable to save recommendation feedback. Try again.', { tone: 'error' }) });
   useEffect(() => { if (detail.data?.title) document.title = `${detail.data.title} | Reel`; }, [detail.data?.title]);
   if (!valid) return <div className="reel-detail-container pt-32"><h1 className="reel-detail-heading">External title unavailable</h1><p className="mt-3 text-text-secondary">This discovery link is invalid.</p><Button asChild variant="secondary" className="mt-6"><Link href="/">Back to Home</Link></Button></div>;
-  if (!initialized || !authenticated || detail.isPending) return <DetailPending />;
+  if (!initialized || !authenticated || status.isPending) return <DetailPending />;
+  if (seerrDisabled) {
+    return (
+      <div className="reel-detail-container min-h-[60dvh] pt-32">
+        <h1 className="reel-detail-heading">External title unavailable</h1>
+        <p className="mt-3 max-w-lg text-text-secondary">
+          Seerr integration is currently disabled.
+        </p>
+        <div className="mt-6 flex gap-3">
+          <Button asChild>
+            <Link href="/settings?section=integrations">Open Integrations</Link>
+          </Button>
+          <Button asChild variant="secondary">
+            <Link href="/">Back to Home</Link>
+          </Button>
+        </div>
+      </div>
+    );
+  }
+  if (detail.isPending) return <DetailPending />;
   if (detail.isError || !detail.data) return <div className="reel-detail-container min-h-[60dvh] pt-32"><h1 className="reel-detail-heading">External title unavailable</h1><p className="mt-3 max-w-lg text-text-secondary">{detail.error instanceof Error ? detail.error.message : 'Seerr metadata could not be loaded for this title.'}</p><div className="mt-6 flex gap-3"><Button onClick={() => void detail.refetch()}>Retry</Button><Button asChild variant="secondary"><Link href="/">Back to Home</Link></Button></div></div>;
   const item = detail.data;
   const canRequest = status.data?.enabled === true && status.data.canRequest === true;

@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   getResumeItems: vi.fn(),
   fetchOrbitSimilar: vi.fn(),
   fetchOrbitExplanation: vi.fn(),
+  fetchSeerrStatus: vi.fn(),
+  fetchSeerrTitleDetail: vi.fn(),
   trackOrbitEvent: vi.fn()
 }));
 
@@ -52,11 +54,14 @@ vi.mock('@/orbit/client/orbit-client', async () => {
     ...actual,
     fetchOrbitSimilar: mocks.fetchOrbitSimilar,
     fetchOrbitExplanation: mocks.fetchOrbitExplanation,
+    fetchSeerrStatus: mocks.fetchSeerrStatus,
+    fetchSeerrTitleDetail: mocks.fetchSeerrTitleDetail,
     trackOrbitEvent: mocks.trackOrbitEvent,
     useOrbitImpression: () => () => {}
   };
 });
 
+import { ExternalMediaDetail } from '@/components/media/detail/external-media-detail';
 import { MediaDetailPage } from '@/components/media/detail/media-detail-page';
 import { useAuthStore } from '@/store/auth-store';
 import { useWatchlistStore } from '@/store/watchlist-store';
@@ -223,5 +228,72 @@ describe('Cycle 16 live integration regressions (BH-58)', () => {
     expect(mocks.fetchOrbitExplanation).not.toHaveBeenCalled();
     expect(mocks.getSimilarItems).not.toHaveBeenCalled();
     expect(mocks.trackOrbitEvent).not.toHaveBeenCalled();
+  });
+
+  it('BH-60: gates /discover title fetches when Seerr is disabled and avoids futile Retry actions', async () => {
+    mocks.fetchSeerrStatus.mockResolvedValue({
+      enabled: false,
+      externalRecsEnabled: false,
+      mixInExistingShelves: false,
+      canRequest: false,
+      requestPolicy: 'mapped_user_only',
+      healthy: false,
+      lastHealthCheckedAt: null,
+      lastError: null
+    });
+
+    renderWithQuery(<ExternalMediaDetail rawType="movie" rawId="550" />);
+
+    expect(
+      await screen.findByText('Seerr integration is currently disabled.')
+    ).toBeInTheDocument();
+    expect(mocks.fetchSeerrTitleDetail).not.toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: 'Open Integrations' })).toHaveAttribute(
+      'href',
+      '/settings?section=integrations'
+    );
+    expect(screen.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '/');
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
+  });
+
+  it('BH-60: loads Seerr title metadata once status confirms Seerr is enabled', async () => {
+    mocks.fetchSeerrStatus.mockResolvedValue({
+      enabled: true,
+      externalRecsEnabled: true,
+      mixInExistingShelves: true,
+      canRequest: true,
+      requestPolicy: 'mapped_user_only',
+      healthy: true,
+      lastHealthCheckedAt: Date.now(),
+      lastError: null
+    });
+    mocks.fetchSeerrTitleDetail.mockResolvedValue({
+      externalId: 'ext:movie:550',
+      mediaType: 'movie',
+      tmdbId: 550,
+      tvdbId: null,
+      title: 'Fight Club',
+      overview: 'An insomniac office worker and a soap maker form an underground club.',
+      tagline: null,
+      releaseYear: 1999,
+      runtimeMinutes: 139,
+      rating: 8.4,
+      genres: ['Drama'],
+      directors: ['David Fincher'],
+      cast: [],
+      seasons: [],
+      posterUrl: null,
+      backdropUrl: null,
+      trailerUrl: null,
+      availability: 'requestable',
+      mediaStatus: null,
+      downloadProgress: null,
+      jellyfinItemId: null
+    });
+
+    renderWithQuery(<ExternalMediaDetail rawType="movie" rawId="550" />);
+
+    expect(await screen.findByRole('heading', { name: 'Fight Club', level: 1 })).toBeInTheDocument();
+    expect(mocks.fetchSeerrTitleDetail).toHaveBeenCalledWith('movie', 550, expect.any(AbortSignal));
   });
 });
