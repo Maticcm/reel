@@ -38,13 +38,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 5
-- **Claimed IDs** BH-A3-005
-- **Stage** Verified, preparing isolated Git commit
-- **Scope** Mobile Settings focus handoff
-- **Reserved files** packages/obsidian-web/src/app/settings/page.tsx, packages/obsidian-web/e2e/settings.spec.ts
-- **Last updated** 2026-12-04 22:29:42 +01:00
-- **Next** Publish the keyboard focus fix, then audit lower Settings controls against fixed navigation at short heights.
+- **Cycle** Agent #3 Cycle 6
+- **Claimed IDs** None
+- **Stage** Inspecting focused controls behind mobile navigation
+- **Scope** Playback settings controls at short mobile viewports
+- **Reserved files** None
+- **Last updated** 2026-12-04 22:30:36 +01:00
+- **Next** Measure focused controls against floating navigation and determine where document scroll padding belongs.
 
 ## Executive summary
 
@@ -292,4 +292,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Files** `packages/obsidian-web/src/app/settings/page.tsx` and `packages/obsidian-web/e2e/settings.spec.ts`.
 - **Verification** The Chromium regression failed on the missing Playback heading focus before the fix and passed for both Playback and the Account shortcut afterward. Three Settings tests passed and the opt-in live server test skipped. Targeted ESLint and TypeScript passed. Edge confirmed visible heading and trigger focus at 320 × 568 and 568 × 320, and that keyboard focus stayed on the category button at 768 × 1024 and 1440 × 900. Screen-reader output was not tested.
 - **Evidence** Local Agent #3 captures `settings-playback-320.png`, `settings-playback-after-320.png`, `settings-back-568.png`, and `settings-back-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-005`.
+- **Status** Verified and pushed as commit a065032fe95af40ca7babb7e7dd9a3a04ece600f on branch codex/reel-agent3-bh-a3-005. GitHub returned the same commit for the branch tip immediately after the push.
