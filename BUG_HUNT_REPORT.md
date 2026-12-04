@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 19
-- **Claimed IDs** BH-A2-019 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 20
+- **Claimed IDs** BH-A2-020 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live sign-out, session revocation, and reconnect on an isolated device
+- **Scope** Live My List, Favorites, and Continue Watching across reloads
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:07:02 +01:00
-- **Next** Verify normal sign-out and reconnect in a fresh browser whose device session is separate from other agents.
+- **Last updated** 2026-12-04 23:09:15 +01:00
+- **Next** Compare displayed entries with the current profile data and keep the shared account unchanged.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -464,3 +464,10 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live evidence** In Chromium, the authorized account opened the Series catalog and switched seasons on a real series. Reload restored the selected season and showed 23 episode rows. An episode's season breadcrumb returned to the selected season, and the episode list marked the current episode.
 - **Test correction** The initial probe selected a Home card while the previous page was still visible during the client transition. Waiting for the Series heading fixed the probe and allowed a valid comparison.
 - **Scope** Read-only navigation. No media playback, preferences, or shared account history changed.
+
+### Agent #2 Cycle 19 — BH-A2-019
+
+- **Status** Live verified. No product defect identified in this sample.
+- **Live evidence** A fresh Chromium device signed in, opened Settings → Account, confirmed Sign out, and received a successful Jellyfin logout response. Jellyfin returned HTTP 401 for a read using the previous session. A protected My List visit then redirected to login and resumed My List after reconnecting. The probe signed out its second session.
+- **Test correction** The initial probe omitted selecting Account from the default General pane. Opening Account produced the verified flow.
+- **Scope** The probe used a unique device identifier. No other session, saved preferences, or shared playback history was changed.
