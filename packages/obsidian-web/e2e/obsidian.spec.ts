@@ -722,8 +722,12 @@ test('full Obsidian E2E: Apple TV login, Movies/Series non-looping loads, Liquid
   await page.screenshot({ path: path.join(VISUAL_DIR, 'login-desktop.png'), fullPage: false });
 
   await page.getByRole('button', { name: 'Alex' }).click();
+  const arrival = page.locator('[data-reel-login-arrival]');
+  const reveal = arrival.waitFor({ state: 'attached' });
   await page.getByRole('button', { name: 'Sign in' }).click();
   await page.waitForURL('/');
+  await reveal;
+  await expect(arrival).toHaveCount(0);
 
   await expect(page).toHaveTitle(/Reel/);
   await expect(page.getByRole('link', { name: 'Reel Home' })).toBeVisible();

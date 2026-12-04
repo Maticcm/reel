@@ -52,10 +52,28 @@ test('switches sign-in methods and ignores a superseded Quick Connect reply', as
   await expect(page.locator('input[name=password]')).toBeFocused();
 });
 
+test('pauses cinematic artwork and decodes the next backdrop before displaying it', async ({ page }) => {
+  await page.clock.install();
+  await installLoginFixture(page, true);
+  const firstFrame = page.locator('img[src="/reel-login-coast.webp"]');
+  const nextFrame = page.locator('img[src="/reel-login-city.webp"]');
+  await expect(firstFrame).toBeVisible();
+  await page.getByRole('button', { name: 'Pause cinematic backdrops' }).click();
+  await page.clock.fastForward(12_000);
+  await expect(nextFrame).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Play cinematic backdrops' }).click();
+  await page.clock.fastForward(11_100);
+  await expect(nextFrame).toBeAttached();
+  expect(await nextFrame.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+});
+
 test.describe('mobile sign-in', () => {
   test.use({ viewport: { width: 320, height: 568 }, reducedMotion: 'reduce' });
 
   test('connects a server and restores keyboard focus when leaving server management', async ({ page }) => {
+    const pageErrors: Error[] = [];
+    page.on('pageerror', (error) => pageErrors.push(error));
     await installLoginFixture(page, false);
     await expect(page.getByRole('heading', { name: 'Connect to Jellyfin' })).toBeVisible();
     const address = page.getByLabel('Jellyfin server URL');
@@ -74,5 +92,10 @@ test.describe('mobile sign-in', () => {
     await page.getByRole('button', { name: 'Back', exact: true }).click();
     await expect(servers).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    const panel = await page.getByRole('region', { name: 'Sign in to Reel' }).boundingBox();
+    expect(panel?.x).toBeGreaterThanOrEqual(0);
+    expect((panel?.x ?? 0) + (panel?.width ?? 0)).toBeLessThanOrEqual(320);
+    await expect(page.getByRole('button', { name: 'Pause cinematic backdrops' })).toHaveCount(0);
+    expect(pageErrors).toEqual([]);
   });
 });

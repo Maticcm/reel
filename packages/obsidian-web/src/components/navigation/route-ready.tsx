@@ -8,6 +8,7 @@ import { prepareRouteData } from '@/lib/navigation/prefetch';
 import { selectActiveServer, selectActiveSession, useAuthStore } from '@/store/auth-store';
 import { useWatchlistStore } from '@/store/watchlist-store';
 import { PageLoadingShell } from '@/components/auth/auth-guard';
+import { LoginHomeArrival } from '@/app/login/login-cinema';
 
 interface Preparation { done: boolean; promise: Promise<void> }
 const preparations = new WeakMap<QueryClient, Map<string, Preparation>>();
@@ -17,7 +18,7 @@ function RouteReady({ children }: { children: ReactNode }) {
   const client = useQueryClient();
   const server = useAuthStore(selectActiveServer);
   const session = useAuthStore(selectActiveSession);
-  const [committedPath, setCommittedPath] = useState(pathname);
+  const [route, setRoute] = useState({ pathname, enteredFromLogin: false });
   const userId = session?.user.Id;
   const scope = `${server?.url}:${userId}:${pathname}`;
 
@@ -27,7 +28,7 @@ function RouteReady({ children }: { children: ReactNode }) {
 
   // Initial visits use each page's normal startup/error UI. During a router
   // transition, this already-revealed boundary retains the actual current tree.
-  if (pathname !== committedPath && server && session?.accessToken && userId &&
+  if (pathname !== route.pathname && server && session?.accessToken && userId &&
       !pathname.startsWith('/login') && !pathname.startsWith('/watch/') && !pathname.startsWith('/dev/')) {
     let records = preparations.get(client);
     if (!records) { records = new Map(); preparations.set(client, records); }
@@ -53,9 +54,11 @@ function RouteReady({ children }: { children: ReactNode }) {
     if (!entry.done) throw entry.promise;
   }
 
-  if (pathname !== committedPath) setCommittedPath(pathname);
+  if (pathname !== route.pathname) {
+    setRoute({ pathname, enteredFromLogin: pathname === '/' && route.pathname === '/login' });
+  }
 
-  return children;
+  return <>{children}{route.enteredFromLogin && <LoginHomeArrival />}</>;
 }
 
 export function RouteReadyBoundary({ children }: { children: ReactNode }) {

@@ -1,10 +1,11 @@
 'use client';
 
-import { forwardRef, useEffect, useRef, useState, type ComponentProps, type FormEvent } from 'react';
+import { forwardRef, useCallback, useEffect, useRef, useState, useSyncExternalStore, type ComponentProps, type CSSProperties, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { AnimatePresence, motion, useIsPresent, useReducedMotion } from 'motion/react';
+import { AnimatePresence, motion, useIsPresent } from 'motion/react';
+import { useRefraction, type GlassShape } from '@zakisheriff/liquid-glass';
 import {
-  ArrowLeft, ArrowRight, Check, Eye, EyeOff, KeyRound, LoaderCircle, RefreshCw, Server, Trash2, User
+  ArrowLeft, ArrowRight, Check, Eye, EyeOff, KeyRound, LoaderCircle, Pause, Play, RefreshCw, Server, Trash2, User
 } from 'lucide-react';
 import { ReelLogo } from '@/components/brand/reel-logo';
 import { SpringTabs } from '@/components/obsidian/motion-primitives';
@@ -13,12 +14,22 @@ import { Input } from '@/components/ui/input';
 import { getUserAvatarUrl } from '@/lib/jellyfin/images';
 import { selectActiveServer, selectActiveSession, useAuthStore } from '@/store/auth-store';
 import { usePreferencesStore } from '@/store/preferences-store';
+import { useUiStore } from '@/store/ui-store';
+import { captureLoginArrival, LoginCinema, loginScenes } from './login-cinema';
 import styles from './login.module.css';
 
 type AuthMethod = 'password' | 'quick-connect';
 
 const panelSpring = { type: 'spring', stiffness: 440, damping: 39, mass: 0.9 } as const;
 const panelFade = { duration: 0.17, ease: [0.2, 0.7, 0.3, 1] } as const;
+const glassShape: GlassShape = { kind: 'surface', bezel: 22, thickness: 24, strength: 0.67 };
+const reducedMotionQuery = '(prefers-reduced-motion: reduce)';
+
+function subscribeToMotionPreference(update: () => void) {
+  const preference = window.matchMedia(reducedMotionQuery);
+  preference.addEventListener('change', update);
+  return () => preference.removeEventListener('change', update);
+}
 
 const LoginPanel = forwardRef<HTMLDivElement, ComponentProps<typeof motion.div>>(
   function LoginPanel(props, ref) {
@@ -30,9 +41,15 @@ const LoginPanel = forwardRef<HTMLDivElement, ComponentProps<typeof motion.div>>
 
 export default function LoginPage() {
   const router = useRouter();
-  const systemReducedMotion = useReducedMotion();
+  const systemReducedMotion = useSyncExternalStore(
+    subscribeToMotionPreference, () => window.matchMedia(reducedMotionQuery).matches, () => false
+  );
   const reduceMotionOverride = usePreferencesStore((state) => state.reduceMotionOverride);
-  const reducedMotion = systemReducedMotion || reduceMotionOverride;
+  const reducedMotion = Boolean(systemReducedMotion || reduceMotionOverride);
+  const glassQuality = usePreferencesStore((state) => state.glassQuality);
+  const backdropRef = useRef<HTMLDivElement>(null);
+  const glassRef = useRef<HTMLDivElement>(null);
+  const didNavigate = useRef(false);
   const passwordInputRef = useRef<HTMLInputElement>(null);
   const serverInputRef = useRef<HTMLInputElement>(null);
   const serverButtonRef = useRef<HTMLButtonElement>(null);
@@ -64,6 +81,15 @@ export default function LoginPage() {
   const [authMethod, setAuthMethod] = useState<AuthMethod>('password');
   const [requestingCode, setRequestingCode] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [scene, setScene] = useState({ current: 0, previous: null as number | null });
+  const [backdropsPaused, setBackdropsPaused] = useState(false);
+  const setLoginArrival = useUiStore((state) => state.setLoginArrival);
+  const advanceScene = useCallback((index: number) => {
+    setScene((current) => ({ current: index, previous: current.current }));
+  }, []);
+  const settleScene = useCallback(() => {
+    setScene((current) => current.previous === null ? current : { ...current, previous: null });
+  }, []);
 
   const signedIn = Boolean(activeServer && activeSession?.accessToken);
   const canUseQuickConnect = Boolean(activeServer && activeServer.quickConnectEnabled !== false);
@@ -72,10 +98,25 @@ export default function LoginPage() {
   const method = canUseQuickConnect ? authMethod : 'password';
   const stage = showServers ? 'servers' : showSignIn ? method : 'setup';
   const combinedError = formError || authError;
+  const backdropAction = backdropsPaused ? 'Play cinematic backdrops' : 'Pause cinematic backdrops';
+  const currentScene = loginScenes[scene.current]!;
+  const tint = {
+    '--login-tint': currentScene.tint,
+    '--login-density': `${currentScene.density}%`
+  } as CSSProperties;
+
+  useRefraction(glassRef, glassShape, glassQuality === 'high' && !reducedMotion);
 
   useEffect(() => {
-    if (initialized && signedIn) router.replace('/');
-  }, [initialized, signedIn, router]);
+    if (initialized && activeServer && !signedIn) router.prefetch('/');
+  }, [initialized, activeServer, signedIn, router]);
+
+  useEffect(() => {
+    if (!initialized || !signedIn || didNavigate.current) return;
+    didNavigate.current = true;
+    setLoginArrival(reducedMotion ? null : captureLoginArrival(backdropRef.current));
+    router.replace('/', { scroll: false });
+  }, [initialized, signedIn, reducedMotion, router, setLoginArrival]);
 
   useEffect(() => {
     if (stage !== 'quick-connect' || !quickConnect) return;
@@ -85,8 +126,7 @@ export default function LoginPage() {
     const poll = async () => {
       const done = await pollQuickConnect();
       if (cancelled) return;
-      if (done) router.replace('/');
-      else timer = window.setTimeout(poll, 3000);
+      if (!done) timer = window.setTimeout(poll, 3000);
     };
 
     timer = window.setTimeout(poll, 3000);
@@ -94,7 +134,7 @@ export default function LoginPage() {
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [stage, quickConnect, pollQuickConnect, router]);
+  }, [stage, quickConnect, pollQuickConnect]);
 
   useEffect(() => {
     if (showServers && managingServers) serverInputRef.current?.focus({ preventScroll: true });
@@ -140,7 +180,7 @@ export default function LoginPage() {
       setFormError('Enter your Jellyfin username to continue.');
       return;
     }
-    if (await loginWithCredentials(username, password)) router.replace('/');
+    await loginWithCredentials(username, password);
   }
 
   async function requestCode() {
@@ -193,32 +233,39 @@ export default function LoginPage() {
   };
 
   return (
-    <div className={styles.page}>
-      <div className={styles.shell}>
-        <aside className={styles.art} aria-label="Reel">
-          <div className={styles.artTop}>
-            <ReelLogo variant="splash" tone="dark" />
-          </div>
-          <div className={styles.artCaption}>
-            <p>Your library.<br />Your cinema.</p>
-            <span>Movies, series and music from your Jellyfin server.</span>
-          </div>
-        </aside>
+    <div className={styles.page} data-glass-quality={glassQuality} style={tint}>
+      <LoginCinema
+        backdropRef={backdropRef}
+        current={scene.current}
+        previous={scene.previous}
+        onAdvance={advanceScene}
+        onSettled={settleScene}
+        reducedMotion={reducedMotion}
+        suspended={backdropsPaused || signedIn || authenticating}
+      />
+      <div className={styles.brand}><ReelLogo variant="hero" tone="dark" /></div>
 
-        <div className={styles.workspace}>
-          <div className={styles.mobileBrand}>
-            <ReelLogo variant="hero" tone="dark" />
-          </div>
-
+      <div className={styles.workspace}>
           <motion.section
             aria-labelledby="login-heading"
+            inert={signedIn}
+            aria-busy={signedIn || undefined}
             layout={reducedMotion ? false : 'position'}
-            transition={{ layout: panelSpring }}
+            animate={signedIn && !reducedMotion ? { opacity: 0, scale: 0.98, y: -7 } : { opacity: 1, scale: 1, y: 0 }}
+            transition={{ layout: panelSpring, scale: panelSpring, y: panelSpring, opacity: { duration: 0.23 } }}
             className={styles.content}
           >
+            <motion.div
+              ref={glassRef}
+              aria-hidden="true"
+              className={styles.panelSurface}
+              layout={!reducedMotion}
+              transition={{ layout: panelSpring }}
+              style={{ borderRadius: 'var(--login-radius)' }}
+            />
             <header className={styles.header}>
               <h1 id="login-heading">{showServers ? 'Connect to Jellyfin' : 'Sign in to Reel'}</h1>
-              <p>{showServers ? 'Enter the address you use to open Jellyfin.' : 'Use your Jellyfin account to open your library.'}</p>
+              <p>{showServers ? 'Enter the address you use to open Jellyfin.' : 'Use your Jellyfin account.'}</p>
             </header>
 
             {activeServer && initialized ? (
@@ -250,14 +297,6 @@ export default function LoginPage() {
               layout={reducedMotion ? false : 'position'}
               transition={{ layout: panelSpring }}
             >
-              <motion.div
-                aria-hidden="true"
-                className={styles.panelSurface}
-                layout={!reducedMotion}
-                transition={{ layout: panelSpring }}
-                style={{ borderRadius: 20 }}
-              />
-
               {combinedError ? (
                 <div id="login-error" role="alert" className={styles.error}>
                   {combinedError}
@@ -458,10 +497,18 @@ export default function LoginPage() {
               <p className={styles.disclaimer}>{activeServer.branding.LoginDisclaimer}</p>
             ) : null}
           </motion.section>
-
-          <footer className={styles.footer}>Reel connects directly to your Jellyfin server.</footer>
-        </div>
       </div>
+      {!reducedMotion && (
+        <button
+          type="button"
+          className={styles.cinemaControl}
+          aria-label={backdropAction}
+          title={backdropAction}
+          onClick={() => setBackdropsPaused(!backdropsPaused)}
+        >
+          {backdropsPaused ? <Play size={17} aria-hidden="true" /> : <Pause size={17} aria-hidden="true" />}
+        </button>
+      )}
     </div>
   );
 }
