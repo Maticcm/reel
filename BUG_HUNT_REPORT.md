@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 22
+- **Cycle** Agent #3 Cycle 23
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live season detail and episode list at compact widths
+- **Scope** Live music playlist form and collection layouts
 - **Reserved files** None
-- **Last updated** 2026-12-04 23:44:53 +01:00
-- **Next** Check compact episode selection, title and metadata wrapping, and navigation to a real episode.
+- **Last updated** 2026-12-04 23:47:16 +01:00
+- **Next** Check compact Music Playlists and Favorites layouts with keyboard focus and local-only draft input.
 
 ## Executive summary
 
@@ -594,3 +594,9 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** A movie with a title logo and long synopsis showed the complete synopsis in About at 320×568, 568×320, 640×450, and 1440×900. The logo fit horizontally, the title was exposed as a heading, and the document had no horizontal overflow.
 - **Scope** The 640×450 case emulates the CSS layout dimensions of a 1280×900 viewport at 200% zoom. This probe exercised viewport sizing. It made no account changes.
 - **Evidence** Agent #3 evidence directory contains `cycle21-movie-synopsis-320.png` and the other viewport captures.
+
+### Agent #3 Cycle 22 | Live season selection and episode keyboard navigation
+
+- **Live verified** A 21-episode season fit at 320×568, 568×320, 768×1024, and 1440×900. Keyboard season selection returned focus to the picker. Opening an episode marked its current row, and Back returned to the season.
+- **Keyboard coverage** At 320×568, 390×844, and 568×320, 16 consecutive episode link and button focus targets per size fit in the viewport without overlapping the header or dock. No playback or watched-status actions were activated.
+- **Limit** Thirteen sampled seasons across eight live series had between 6 and 23 episodes, so this sample did not exercise the Show more episodes button. The Agent #3 evidence directory contains `cycle22-season-320.png` and the other responsive captures.
