@@ -13,11 +13,11 @@
 - **Active agent**: `A1 — Antigravity (Main Loop)`
 - **Current cycle**: `Cycle 16 — Live Integration Hunt (https://video.maticcm.com)`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`
-- **Next free Bug ID for any agent**: `BH-59`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`
+- **Next free Bug ID for any agent**: `BH-60`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-58 fixed, verified (Vitest 48/48 files 189/189 tests + live Episode/ASS/PGS/Captions/Settings audit 0 HTTP/console errors on port 3111), and pushed (d00d5aa) to origin/main — starting next live integration cycle` (Updated `2026-12-04 23:36 CET`)
-- **Claimed files**: `None active (BH-58 files released)`
+- **Status**: `BH-59 fixed, verified (Vitest 48/48 files 191/191 tests + live Search/Music Search/My List/ORBIT/Auth audit on port 3111), and pushed (1a78b50) to origin/main — starting Cycle 18 live integration probes` (Updated `2026-12-04 23:51 CET`)
+- **Claimed files**: `None active (BH-59 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -583,3 +583,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/lib/jellyfin/queries.ts`, `packages/obsidian-web/src/app/page.tsx`, and `packages/obsidian-web/e2e/home-recovery.spec.ts`. The browser fixtures cover partial and total failure recovery.
 - **Verification** The fixture and live Chromium probes reproduced the missing retry before the patch. Afterward the live probe kept Series and Libraries visible and restored all 18 Movies cards with one retry. Chromium Home recovery, carousel, and navigation passed 16/16, Firefox and WebKit Home recovery passed 4/4, supporting unit tests passed 4/4, and TypeScript, targeted ESLint, and diff checks passed. After synchronizing the other agent's detail-page fix, the live probe, all 16 Chromium cases, and TypeScript passed again. Network failures were local to the browser. No account data was changed.
 - **GitHub** Fix `aa76bc90cf9814c7ff45d973f683c2bdac59005b` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #1 Cycle 17 — BH-59
+
+- **Severity** P2. Reproduced live 2026-12-04 23:46 CET.
+- **Reproduction** Search any punctuation or symbol-only query (such as `%%%$$$`, `%`, or `$$$`) in Global Search (`/search`) or `/music/search` against live Jellyfin. Because Jellyfin's server-side `searchTerm` cleaner strips punctuation to an empty term, the server returned all 155 library items (60 per page), causing Reel to rank unrelated titles by popularity/favorites and surface a bogus Top match instead of "No matches".
+- **Cause and fix** In `packages/obsidian-web/src/lib/jellyfin/search.ts`, added `isSymbolOnlySearch` and `matchesLiteralSymbolQuery`, updated `titleRelevance` to score literal symbol substrings when `normalizeSearch(query)` is empty, and restricted symbol-only pages in `fetchSearchPage` to literal matches (`total: matchedPrimary.length`, `next: undefined`, `fuzzy: false`). Applied the same `isSymbolOnlySearch` / `matchesLiteralSymbolQuery` filter to `fetchMusicSearch` in `packages/obsidian-web/src/lib/jellyfin/music-queries.ts`.
+- **Modified files** `packages/obsidian-web/src/lib/jellyfin/search.ts`, `packages/obsidian-web/src/lib/jellyfin/music-queries.ts`, and `packages/obsidian-web/src/lib/jellyfin/__tests__/search.test.ts` (+2 tests).
+- **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 191/191 tests**, `pnpm build:worker` 37 JS modules). Live standalone audit (`live-auth-orbit-search-audit-a1.mjs`, exit 0) verified `%%%$$$` on `/search` returned `0` cards (down from `51`) with empty state visible, `9-1-1` returned `1` match, `Episodes` filter chip clicked cleanly, and `/music/search?q=%%%$$$` returned `0` headings with empty state visible; My List reload persistence, ORBIT Like/Clear feedback, player keyboard shortcuts + queue, and Account Sign Out + 401 session recovery also passed in the same run with `0` page errors and all `UserData` restored afterward.
+- **GitHub** Fix commit `1a78b504f82ed4f39698634b0c2f32999859967b` (`1a78b50`) pushed to `origin/main` and verified by fetching `origin/main`.
