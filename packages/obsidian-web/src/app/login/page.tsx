@@ -230,7 +230,7 @@ export default function LoginPage() {
   const panelMotion = {
     initial: reducedMotion ? false : { opacity: 0, y: 7 },
     animate: { opacity: 1, y: 0 },
-    exit: stage === 'setup'
+    exit: stage === 'setup' || stage === 'quick-connect'
       ? { opacity: 0, transition: { duration: 0 } }
       : { opacity: 0, y: reducedMotion ? 0 : -5 },
     transition: { ...panelFade, duration: reducedMotion ? 0 : panelFade.duration }

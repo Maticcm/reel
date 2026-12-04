@@ -142,6 +142,37 @@ for (const method of ['Password', 'Quick Connect']) {
   });
 }
 
+test('clears the Quick Connect code before the password form fades in', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await installLoginFixture(page, true);
+  await page.getByRole('radio', { name: 'Quick Connect' }).click();
+  await expect(page.getByText('576182', { exact: true })).toBeVisible();
+
+  const overlap = page.evaluate(() => new Promise<boolean>((resolve) => {
+    let framesWithPassword = 0;
+    function sampleFrame() {
+      const password = document.querySelector('input[name="password"]');
+      const incoming = password?.closest('form')?.parentElement;
+      const outgoing = document.querySelector('#reel-login-panel [inert]');
+      if (incoming) {
+        framesWithPassword++;
+        if (outgoing?.textContent?.includes('576182')
+          && Number(getComputedStyle(outgoing).opacity) > 0.1
+          && Number(getComputedStyle(incoming).opacity) > 0.1) {
+          resolve(true);
+          return;
+        }
+      }
+      if (framesWithPassword < 20) requestAnimationFrame(sampleFrame);
+      else resolve(false);
+    }
+    requestAnimationFrame(sampleFrame);
+  }));
+  await page.getByRole('button', { name: 'Alex' }).click();
+  expect(await overlap).toBe(false);
+});
+
 test('keeps the glass and form aligned during mobile server discovery', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.emulateMedia({ reducedMotion: 'no-preference' });

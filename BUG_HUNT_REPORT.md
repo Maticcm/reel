@@ -37,12 +37,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 4
-- **Claimed IDs** None
-- **Stage** Inspecting sign-in method transitions
-- **Scope** Password and Quick Connect visual handoff
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:24:55 +01:00
-- **Next** Capture transition frames after selecting a public profile from Quick Connect. Compare interaction and text layering at portrait and landscape sizes.
+- **Claimed IDs** BH-A3-004
+- **Stage** Verified, preparing isolated Git commit
+- **Scope** Quick Connect code showing through the password field
+- **Reserved files** packages/obsidian-web/src/app/login/page.tsx, packages/obsidian-web/e2e/login.spec.ts
+- **Last updated** 2026-12-04 22:26:40 +01:00
+- **Next** Publish the motion fix and start a keyboard and responsive audit of settings.
 
 ## Executive summary
 
@@ -233,3 +233,13 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Verification** Both new Chromium regressions failed with zero viewport intersection before the fix. All eight sign-in Playwright tests, targeted ESLint, and TypeScript checks passed after it. Edge showed the full focused password field at 568 × 320, 667 × 375, and 320 × 568 from both methods.
 - **Evidence** Local Agent #3 captures `profile-focus-before-{true,false}.png` and `profile-focus-after-{true,false}.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The true suffix denotes Quick Connect.
 - **Status** Verified and pushed as commit ca47bf50433478e1e55f800009798e2c38647d34 on branch codex/reel-agent3-bh-a3-003. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 4 — BH-A3-004
+
+- **Severity and surface** P3, Quick Connect to Password visual handoff. Confirmed December 4, 2026 at 22:25 CET.
+- **Reproduction** With motion enabled, open Quick Connect on a configured fixture server and wait for the six-digit code. Select the public profile to switch to Password. At 568 × 320 or 1440 × 900 the outgoing code and instructions show through the incoming password form.
+- **Cause and fix** The outgoing and incoming panes faded in the same space. End the outgoing Quick Connect pane immediately and retain the incoming form animation.
+- **Files** `packages/obsidian-web/src/app/login/page.tsx` and `packages/obsidian-web/e2e/login.spec.ts`.
+- **Verification** Edge recorded up to 29 CSS px of code and password-field overlap before the fix and no overlapping frames afterward at 568 × 320, 320 × 568, and 1440 × 900. The new Chromium regression reproduced concurrent visible panes before the fix. All nine sign-in Playwright tests, targeted ESLint, and TypeScript checks passed after it.
+- **Evidence** Local Agent #3 captures `crossfade-before-568.png` and `crossfade-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-004`.
