@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 13 — BH-50 released, transitioning to BH-51`
+- **Current cycle**: `Cycle 13 — BH-51 released, claiming BH-52`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`
-- **Next free Bug ID for any agent**: `BH-51`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`
+- **Next free Bug ID for any agent**: `BH-52`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-50 fixed, verified, and pushed (dbf0195) to origin/main` (Updated `2026-12-04 22:23 CET`)
-- **Claimed files**: `None active (BH-50 files released)`
+- **Status**: `BH-51 fixed, verified, and pushed (ab88f93) to origin/main` (Updated `2026-12-04 22:27 CET`)
+- **Claimed files**: `None active (BH-51 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx` & `player-timeline.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -38,13 +38,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 3
-- **Claimed IDs** BH-A3-003
-- **Stage** Confirmed in Edge, adding regression
-- **Scope** Public profile selection and password focus
-- **Reserved files** packages/obsidian-web/src/app/login/page.tsx, packages/obsidian-web/e2e/login.spec.ts
-- **Last updated** 2026-12-04 22:23:14 +01:00
-- **Next** Verify direct focus from Password and focus after switching from Quick Connect.
+- **Cycle** Agent #3 Cycle 5
+- **Claimed IDs** None
+- **Stage** Starting settings visual inspection
+- **Scope** Responsive Settings navigation, panel layout, and keyboard focus
+- **Reserved files** None
+- **Last updated** 2026-12-04 22:27:04 +01:00
+- **Next** Open fixture-backed Settings in Edge at 320 × 568, 568 × 320, and 1440 × 900. Check Account, General, and Playback navigation for overflow and focus visibility.
 
 ## Executive summary
 
@@ -249,6 +249,16 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Regression and verification** The new browser test in `packages/obsidian-web/e2e/my-list.spec.ts` failed before the fix and passed afterward on Chromium, Firefox, and WebKit. It checks wraparound in both directions and unchanged page scroll. The 10-case Chromium carousel, My List, and search run passed. Targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** Held separate reservations from Agent #1 player and Agent #3 sign-in work.
 
+### Agent #3 Cycle 3 — BH-A3-003
+
+- **Severity and surface** P2, password focus after selecting a public profile. Confirmed December 4, 2026 at 22:23 CET.
+- **Reproduction** At 568 × 320 or 667 × 375, open a configured fixture server on `/login` and select the public profile under Password or Quick Connect. The username fills and the password field gains focus, but the field stays entirely below the viewport.
+- **Cause and fix** Both password-focus paths suppressed native scrolling. Use native scrolling on direct focus and on focus after switching from Quick Connect.
+- **Files** `packages/obsidian-web/src/app/login/page.tsx` and `packages/obsidian-web/e2e/login.spec.ts`.
+- **Verification** Both new Chromium regressions failed with zero viewport intersection before the fix. All eight sign-in Playwright tests, targeted ESLint, and TypeScript checks passed after it. Edge showed the full focused password field at 568 × 320, 667 × 375, and 320 × 568 from both methods.
+- **Evidence** Local Agent #3 captures `profile-focus-before-{true,false}.png` and `profile-focus-after-{true,false}.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The true suffix denotes Quick Connect.
+- **Status** Verified and pushed as commit ca47bf50433478e1e55f800009798e2c38647d34 on branch codex/reel-agent3-bh-a3-003. GitHub returned the same commit for the branch tip immediately after the push.
+
 ### Agent #2 Cycle 5 — BH-A2-005
 
 - **Severity and status** P1 navigation reliability. Reproduced 2026-12-04 22:24 CET. Fix verified and pushed in `11122b6` to `origin/main`. Remote ancestry verified after fetching. Cycle 5 reservations released.
@@ -256,3 +266,20 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix and files** `packages/obsidian-web/src/lib/jellyfin/queries.ts` now owns the shared My List collection request. The My List page and `packages/obsidian-web/src/lib/navigation/prefetch.ts` both use it, including per-tab errors and shared Retry behavior.
 - **Regression and verification** The new browser test in `packages/obsidian-web/e2e/my-list.spec.ts` fails on the original prefetched route and verifies normal My List rendering, a Favorites-only error, and recovery after Retry. Both My List browser tests passed on Chromium, Firefox, and WebKit. All ten targeted Chromium navigation tests, nine navigation and Cycle 11 unit tests, targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Coordination** The existing BH-43 direct-load failure and Retry behavior remains covered. Agent #1 and Agent #3 source changes were excluded.
+
+### Agent #1 Cycle 13 — BH-51
+
+- **Severity and status** P2 routing & error recovery. Reproduced and fixed 2026-12-04 22:24 CET. Fixed in `ab88f93` on `main` and pushed to `origin/main` (verified `HEAD === origin/main`). Reservations released.
+- **Reproduction and cause** Navigating to `/music/genre/<malformed%ZZ>` called unguarded `decodeURIComponent(name)`, throwing `URIError` into the route error boundary. When `fetchMusicGenreDetail` failed (`isError`) or returned empty `{ albums: [], tracks: [] }`, `MusicGenreContent` rendered neither an error alert/Retry control nor an empty-state explanation, leaving a blank page below the header; navigation across genres also reused unkeyed state.
+- **Fix and files** Updated `packages/obsidian-web/src/app/music/genre/[name]/page.tsx` with local `safeDecodeGenre()` (`decodeURIComponent` with `try/catch` fallback), `key={genreName}` on `MusicGenreContent`, a `role="alert"` error card with a `Retry` button calling `genreQuery.refetch()`, and a clear empty-state panel with a link back to `/music`.
+- **Regression and verification** Added `BH-51` route recovery test in `packages/obsidian-web/src/components/__tests__/cycle13-ui-regressions.test.tsx`. Ran `pnpm --filter @obsidian/web check:types` (`tsc --noEmit`: 0 errors), `pnpm --filter @obsidian/web lint` (`eslint .`: 0 errors), `pnpm --filter @obsidian/web exec vitest run` (**45/45 files, 176/176 tests passed**), `pnpm --filter @obsidian/web build:worker` (37 JS modules), and standalone production `REEL_DIST_DIR=.next-verify-prod next build` + Chromium Playwright `e2e/music.spec.ts` on `http://127.0.0.1:3101` (**1 passed, 0 failed**).
+
+### Agent #3 Cycle 4 — BH-A3-004
+
+- **Severity and surface** P3, Quick Connect to Password visual handoff. Confirmed December 4, 2026 at 22:25 CET.
+- **Reproduction** With motion enabled, open Quick Connect on a configured fixture server and wait for the six-digit code. Select the public profile to switch to Password. At 568 × 320 or 1440 × 900 the outgoing code and instructions show through the incoming password form.
+- **Cause and fix** The outgoing and incoming panes faded in the same space. End the outgoing Quick Connect pane immediately and retain the incoming form animation.
+- **Files** `packages/obsidian-web/src/app/login/page.tsx` and `packages/obsidian-web/e2e/login.spec.ts`.
+- **Verification** Edge recorded up to 29 CSS px of code and password-field overlap before the fix and no overlapping frames afterward at 568 × 320, 320 × 568, and 1440 × 900. The new Chromium regression reproduced concurrent visible panes before the fix. All nine sign-in Playwright tests, targeted ESLint, and TypeScript checks passed after it.
+- **Evidence** Local Agent #3 captures `crossfade-before-568.png` and `crossfade-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
+- **Status** Verified and pushed as commit 8863201bfc0d563a1008454582710d3523a454bb on branch codex/reel-agent3-bh-a3-004. GitHub returned the same commit for the branch tip immediately after the push.
