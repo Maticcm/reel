@@ -7,13 +7,6 @@ import { fulfillMedia, installMediaFixture, MEDIA_SERVER } from './fixtures/medi
 const video = readFileSync(new URL('./fixtures/player-preview.mp4', import.meta.url));
 const SCREENSHOT_DIR = path.resolve(process.cwd(), 'test-results', 'reel-captions');
 
-test.beforeEach(({ browserName }) => {
-  test.skip(
-    browserName === 'webkit' && process.platform === 'win32',
-    'Bundled Windows WebKit cannot decode the H.264/AAC playback fixture.'
-  );
-});
-
 async function openCaptionPlayer(
   page: Page,
   options: {
@@ -22,6 +15,10 @@ async function openCaptionPlayer(
     extraStreams?: MediaSourceInfo['MediaStreams'];
   }
 ) {
+  test.skip(
+    page.context().browser()?.browserType().name() === 'webkit' && process.platform === 'win32',
+    'Bundled Windows WebKit cannot decode the H.264/AAC playback fixture.'
+  );
   const fixture = await installMediaFixture(page);
   const item = fixture.records.get('film')!;
   const codec = options.codec ?? 'vtt';
@@ -234,4 +231,32 @@ test('captures Settings Playback live preview screenshot across lighting scenes'
   await preview.getByRole('button', { name: 'Slovenian', exact: true }).click();
   await preview.scrollIntoViewIfNeeded();
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, 'settings-preview-bright-slovenian.png') });
+});
+
+test('selects and persists caption presets with the keyboard', async ({ page }) => {
+  await installMediaFixture(page);
+  await page.goto('/settings?section=playback');
+
+  const presets = page.getByRole('radiogroup', { name: 'Reel Captions preset' });
+  const signature = presets.getByRole('radio', { name: /Reel Signature/ });
+  const cinema = presets.getByRole('radio', { name: /Classic Cinema/ });
+  const minimal = presets.getByRole('radio', { name: /Minimal/ });
+  const preview = page.getByTestId('subtitle-style-preview');
+
+  await expect(signature).toBeChecked();
+  await signature.focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(cinema).toBeFocused({ timeout: 1_500 });
+  await expect(cinema).toBeChecked();
+  await page.keyboard.press('ArrowRight');
+  await expect(minimal).toBeFocused();
+  await expect(minimal).toBeChecked();
+  await expect(preview).toContainText('95% scale');
+
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('combobox', { name: 'Subtitle text size' })).toBeFocused();
+  await expect(page.getByRole('status').filter({ hasText: /^Synced ·/ }).first()).toBeVisible();
+  await page.reload();
+  await expect(minimal).toBeChecked();
+  await expect(preview).toContainText('95% scale');
 });

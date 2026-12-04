@@ -183,23 +183,27 @@ export function SubtitleAppearanceSection() {
               const def = CAPTION_PRESETS[presetId];
               const active = subtitlePreset === presetId;
               return (
-                <button
+                <label
                   key={presetId}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => handleSelectPreset(presetId)}
                   className={cn(
                     'flex flex-col items-start rounded-xl border px-3 py-2 text-left transition-[border-color,background-color] duration-150 cursor-pointer',
-                    'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent',
+                    'has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-accent',
                     active
                       ? 'border-accent/65 bg-accent/14 text-text-primary'
                       : 'border-white/10 bg-white/[0.03] text-text-secondary hover:border-white/20 hover:bg-white/[0.06] hover:text-text-primary'
                   )}
                 >
+                  <input
+                    type="radio"
+                    name={controlId}
+                    value={presetId}
+                    checked={active}
+                    onChange={() => handleSelectPreset(presetId)}
+                    className="sr-only"
+                  />
                   <span className="text-xs font-semibold">{def.label}</span>
                   <span className="mt-0.5 text-[10px] text-text-muted">{def.tagline}</span>
-                </button>
+                </label>
               );
             })}
           </div>
