@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 24
-- **Claimed IDs** BH-A2-024 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 25
+- **Claimed IDs** BH-A2-025 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live media details, media information, and overlay dismissal
+- **Scope** Live movie catalog ordering and pagination
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:14:26 +01:00
-- **Next** Check live media metadata presentation and overlay controls at narrow sizes without starting playback.
+- **Last updated** 2026-12-04 23:15:16 +01:00
+- **Next** Check that sorting and loading the next page preserve the live catalog order and produce unique entries.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -498,4 +498,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Scope** Live media cast links and search navigation from a 390 × 844 Chromium touch viewport.
 - **Result** A cast link sent the correct person filter to Jellyfin and returned two live catalog items. The person heading and result grid survived reload. Back restored the original detail URL and page. Opening the cast link again and clearing filters restored the unfiltered Search heading and URL.
 - **Verification** One Playwright Chromium case against live Jellyfin passed in 6.9s. The initial probe looked for the separate Top Match section on a queryless cast landing page. The rerun verified the appropriate Library results grid. No account data was changed.
+- **GitHub** Report-only cycle. No source fix or regression was confirmed.
+
+### Agent #2 Cycle 24 — BH-A2-024
+
+- **Scope** Live Technical file specifications from More actions at 390 × 844 and 568 × 320 CSS pixels.
+- **Result** The movie detail sheet exposed Container and Video tracks, focused its visible Close panel button, and returned focus to More actions on Escape. In landscape the panel reached content below its fold through scrolling and closed on a tap without navigating away.
+- **Verification** Two Playwright Chromium probes against live Jellyfin passed in 5.1s each. The check covered the read-only information sheet without starting playback.
 - **GitHub** Report-only cycle. No source fix or regression was confirmed.
