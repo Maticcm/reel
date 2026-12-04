@@ -1,4 +1,4 @@
-import { allowsCustomJellyfinServers, getConfiguredJellyfinUrls } from '@/lib/jellyfin/server-config';
+import { allowsCustomJellyfinServers, getConfiguredJellyfinUrls } from './jellyfin-config';
 import { CACHE_TTL_MS } from '../core/config';
 import { buildServerKey, normalizeServerUrl, sha256Hex } from '../core/utilities';
 import type { VerifiedJellyfinUser } from '../core/types';

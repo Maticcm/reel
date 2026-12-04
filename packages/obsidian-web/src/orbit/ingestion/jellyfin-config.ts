@@ -1,4 +1,4 @@
-import { normalizeServerUrl } from '@/orbit/core/utilities';
+import { normalizeServerUrl } from '../core/utilities';
 
 export function getConfiguredJellyfinUrls(): string[] {
   const configured = [

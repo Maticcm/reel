@@ -1,5 +1,5 @@
 import { NextRequest } from 'next/server';
-import { getConfiguredJellyfinUrls } from '@/lib/jellyfin/server-config';
+import { getConfiguredJellyfinUrls } from '@/orbit/ingestion/jellyfin-config';
 import { extractAuthCredentials, OrbitAuthError, verifyJellyfinRequestAuth } from '@/orbit/ingestion/jellyfin-auth';
 import {
   enforceRateLimit,

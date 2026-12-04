@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { allowsCustomJellyfinServers, getConfiguredJellyfinUrls } from '@/lib/jellyfin/server-config';
+import { allowsCustomJellyfinServers, getConfiguredJellyfinUrls } from '@/orbit/ingestion/jellyfin-config';
 import { getBuildInfo } from '@/lib/system/updater';
 
 export const dynamic = 'force-dynamic';

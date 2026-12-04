@@ -2,6 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "noEmit": false,
+    "noEmitOnError": true,
     "outDir": "./dist-worker",
     "rootDir": "./src/orbit",
     "module": "ESNext",
