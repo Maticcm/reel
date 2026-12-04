@@ -277,7 +277,7 @@ export function NowPlayingOverlay() {
                     transition={{ duration: reducedMotion ? 0.1 : 0.2, ease: [0.22, 1, 0.36, 1] }}
                     className="h-44 overflow-y-auto overscroll-contain rounded-[var(--radius-panel)] border border-white/10 bg-black/35 p-4 text-sm leading-relaxed text-text-primary/90"
                   >
-                    {lyricsQuery.isPending ? (
+                    {lyricsQuery.isPending || (lyricsQuery.isFetching && !lyricsQuery.data) ? (
                       <ReelCompactLoader
                         layout="inline"
                         size="sm"
@@ -290,6 +290,13 @@ export function NowPlayingOverlay() {
                         {lyricsQuery.data.Lyrics.map((line, i) => (
                           <p key={i}>{line.Text || ' '}</p>
                         ))}
+                      </div>
+                    ) : lyricsQuery.isError ? (
+                      <div className="space-y-2">
+                        <p role="alert" className="text-text-muted">Unable to load lyrics.</p>
+                        <Button variant="glass" size="sm" onClick={() => void lyricsQuery.refetch()}>
+                          Retry lyrics
+                        </Button>
                       </div>
                     ) : (
                       <p className="text-text-muted">

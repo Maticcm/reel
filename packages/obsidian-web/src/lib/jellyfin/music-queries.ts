@@ -1,4 +1,5 @@
 import type { Api } from '@jellyfin/sdk';
+import { isAxiosError } from 'axios';
 import {
   BaseItemKind,
   ItemFields,
@@ -818,7 +819,8 @@ export async function fetchTrackLyrics(
   try {
     const res = await lyricApi.getLyrics({ itemId }, { signal });
     return res.data;
-  } catch {
-    return null;
+  } catch (error) {
+    if (isAxiosError(error) && error.response?.status === 404) return null;
+    throw error;
   }
 }

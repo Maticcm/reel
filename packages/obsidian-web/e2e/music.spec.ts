@@ -667,9 +667,36 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
       await page.getByRole('button', { name: 'Open Now Playing' }).click();
       const nowPlaying = page.getByTestId('now-playing-overlay');
       await expect(nowPlaying).toBeVisible();
+      let lyricsUnavailable = true;
+      await page.route(`${mock.url}/Audio/**/Lyrics`, async (route) => {
+        if (lyricsUnavailable && route.request().method() === 'GET') {
+          await route.fulfill({
+            status: 503,
+            headers: { 'Access-Control-Allow-Origin': '*' },
+            json: { message: 'Temporary outage' }
+          });
+        } else {
+          await route.fallback();
+        }
+      });
       await page.getByRole('button', { name: 'Lyrics' }).click();
+      await expect(nowPlaying.getByRole('alert').filter({ hasText: 'Unable to load lyrics.' }))
+        .toBeVisible();
+      lyricsUnavailable = false;
+      await nowPlaying.getByRole('button', { name: 'Retry lyrics' }).click();
       await expect(page.getByText('Glass horizons drift above the bay')).toBeVisible();
       await page.screenshot({ path: path.join(VISUAL_DIR, 'music-now-playing.png') });
+
+      await page.route(`${mock.url}/Audio/track-d1-2/Lyrics`, (route) => route.fulfill({
+        status: 404,
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        json: { message: 'No lyrics' }
+      }));
+      await nowPlaying.getByRole('button', { name: 'Next track' }).click();
+      await expect(nowPlaying.getByRole('heading', { name: 'Submerged Mirror' })).toBeVisible();
+      await expect(nowPlaying.getByText('Synchronized lyrics are not available for this track on Jellyfin.'))
+        .toBeVisible();
+      await expect(nowPlaying.getByRole('button', { name: 'Retry lyrics' })).toHaveCount(0);
 
       await page.getByRole('button', { name: /Queue \(/i }).click();
       const queue = page.getByRole('dialog', { name: 'Up Next Queue' });
