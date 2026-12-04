@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 9
+- **Cycle** Agent #3 Cycle 10
 - **Claimed IDs** None
-- **Stage** Starting playback menu visual inspection
-- **Scope** Playback settings, audio and caption menus at short landscape heights
+- **Stage** Live read-only navigation verified, preparing playback probe
+- **Scope** Live video decoding and short-landscape playback menus
 - **Reserved files** None
-- **Last updated** 2026-12-04 22:49:39 +01:00
-- **Next** Open Playback settings, Audio, and Captions with a Jellyfin fixture at 568 × 320 and 844 × 390. Inspect panel bounds and keyboard focus.
+- **Last updated** 2026-12-04 22:53:19 +01:00
+- **Next** Use the isolated live browser for actual media decoding and overlay interactions, and keep progress updates out of the shared account until coordinated.
 
 ## Executive summary
 
@@ -416,3 +416,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Verification** The Chromium regression failed before the fix and all seven search tests passed after it. Targeted ESLint and TypeScript passed. Edge measured the 768 × 1024 dialog bottom moving from y=658 to y=356 within the 420 px visible area. The dialog also fit at 844 × 600 with a 300 px visible height and at 390 × 844 with a 270 px visible height. The 1440 × 900 desktop position matched the baseline. These checks simulated viewport geometry in the browser. Physical tablet keyboards were outside this check.
 - **Evidence** Local Agent #3 captures `search-visual-viewport-before-768.png` and `search-visual-viewport-after-768.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
 - **Status** Verified and pushed as commit a1ec1812cd727a059a8304e17e4b7d96be483126 on branch codex/reel-agent3-bh-a3-009. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 9 — live Jellyfin browser verification
+
+- **Live verified** On integrated main at `2fb1d2c`, an isolated Chromium context connected through Reel's server form, signed in, rendered the home shelves, browsed the Movies and Series libraries, opened one real detail page from each, returned with browser Back, and retained its session after reload. At 390 × 844, mobile quick search rendered live suggestions and Escape restored focus to the dock launcher. No uncaught page errors were seen.
+- **Observed timing** A single local development run took 1.78 s from sign-in click to Home, 1.27 s to the first movie card, 0.84 s to the first series card, and 0.97 s to the first mobile suggestion. These are single-run client observations, not performance baselines. All 25 captured Jellyfin XHR responses and 111 image responses returned 200 during the run, including successful rendered artwork.
+- **BH-A3-009 live catalog verification** At 768 × 1024, with a simulated visual viewport from y=24 to y=444, the main-branch dialog extended to y=706 and clipped part of the results. On `codex/reel-agent3-bh-a3-009` with the same live catalog query, it fit from y=40 to y=428, and keyboard focus returned to the launcher after Escape. The two same-title suggestions opened distinct item pages. Physical keyboard behavior remains unverified.
+- **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. Live captures use `live-cycle9-*.png` and `live-search-viewport-{before,after}.png`. No browser traces or storage state were recorded.
+- **Cumulative status** Eight earlier fixes are verified in main. BH-A3-009 is verified on GitHub in commit `a1ec181` and now also verified with live catalog data. This cycle did not start playback or change server-wide settings, favorites, watch status, playlists, or preferences.
+- **Next** Inspect video playback and menus on the live account with playback reporting isolated before any test that changes persistent account state.
