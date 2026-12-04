@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 340" width="1200" height="340" fill="none" role="img" aria-label="Reel — Self-hosted cinematic streaming frontend for Jellyfin">
+  <defs>
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="1200" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#08090B" />
+      <stop offset="55%" stop-color="#0C1016" />
+      <stop offset="100%" stop-color="#08090B" />
+    </linearGradient>
+    <radialGradient id="accentGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(210 95) rotate(22) scale(460 220)">
+      <stop offset="0%" stop-color="#00A8E1" stop-opacity="0.20" />
+      <stop offset="55%" stop-color="#00A8E1" stop-opacity="0.05" />
+      <stop offset="100%" stop-color="#00A8E1" stop-opacity="0" />
+    </radialGradient>
+    <radialGradient id="rightGlow" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(960 240) rotate(-18) scale(340 190)">
+      <stop offset="0%" stop-color="#1FB8EC" stop-opacity="0.12" />
+      <stop offset="100%" stop-color="#08090B" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="glassSurface" x1="680" y1="44" x2="1136" y2="296" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#1A1E24" stop-opacity="0.92" />
+      <stop offset="100%" stop-color="#111418" stop-opacity="0.88" />
+    </linearGradient>
+    <linearGradient id="topRim" x1="80" y1="1" x2="1120" y2="1" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0" />
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.22" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+    </linearGradient>
+  </defs>
+
+  <!-- Outer Cinema Canvas -->
+  <rect x="1" y="1" width="1198" height="338" rx="24" fill="url(#bgGrad)" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1.5" />
+  <rect x="1" y="1" width="1198" height="338" rx="24" fill="url(#accentGlow)" />
+  <rect x="1" y="1" width="1198" height="338" rx="24" fill="url(#rightGlow)" />
+  <rect x="80" y="1" width="1040" height="1.5" fill="url(#topRim)" />
+
+  <!-- Subtle Horizontal Cinema Horizon Rule -->
+  <line x1="64" y1="278" x2="620" y2="278" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1" />
+
+  <!-- Brand Emblem Container (matches reel-logo.svg geometry) -->
+  <g transform="translate(64 62)">
+    <rect x="0" y="0" width="84" height="84" rx="22" fill="#141619" stroke="#FFFFFF" stroke-opacity="0.15" stroke-width="1.8" />
+    <g transform="translate(10 10)">
+      <path d="M 21.5 48.5 V 26 A 11 11 0 1 1 32.5 37 H 27.5" stroke="#F5F6F7" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" />
+      <path d="M 34.5 37.5 L 44.5 48.5" stroke="#00A8E1" stroke-width="6" stroke-linecap="round" />
+      <circle cx="32.5" cy="26" r="4.2" fill="#00A8E1" />
+    </g>
+  </g>
+
+  <!-- Product Title & Copy -->
+  <text x="64" y="182" fill="#00A8E1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="600" letter-spacing="2.4">SELF-HOSTED JELLYFIN FRONTEND</text>
+  <text x="64" y="232" fill="#F5F6F7" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="48" font-weight="700" letter-spacing="-1.2">Reel</text>
+  <text x="64" y="264" fill="#A8ABB2" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="18" font-weight="400">Cinematic streaming for movies, series, and music.</text>
+
+  <!-- Subtle Architecture Stack Tags -->
+  <text x="64" y="302" fill="#8C919B" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="12" font-weight="500">Next.js 16  ·  React 19  ·  Node 24 SQLite  ·  Direct Play &amp; HLS</text>
+
+  <!-- Right Glass Preview Panel -->
+  <rect x="680" y="42" width="456" height="256" rx="18" fill="url(#glassSurface)" stroke="#FFFFFF" stroke-opacity="0.13" stroke-width="1.2" />
+  <line x1="704" y1="43" x2="1112" y2="43" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="1" />
+
+  <!-- Panel Header -->
+  <circle cx="708" cy="70" r="4.5" fill="#00A8E1" />
+  <text x="722" y="74" fill="#F5F6F7" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="13" font-weight="600">Platform Architecture</text>
+  <text x="1108" y="74" text-anchor="end" fill="#8C919B" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">GPL-3.0</text>
+  <line x1="702" y1="90" x2="1114" y2="90" stroke="#FFFFFF" stroke-opacity="0.08" stroke-width="1" />
+
+  <!-- Row 1 -->
+  <rect x="702" y="104" width="412" height="36" rx="9" fill="#FFFFFF" fill-opacity="0.03" stroke="#FFFFFF" stroke-opacity="0.07" />
+  <rect x="712" y="114" width="3" height="16" rx="1.5" fill="#00A8E1" />
+  <text x="724" y="126" fill="#F5F6F7" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="13" font-weight="600">Cinema Player</text>
+  <text x="1100" y="126" text-anchor="end" fill="#A8ABB2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">Direct Play · hls.js</text>
+
+  <!-- Row 2 -->
+  <rect x="702" y="148" width="412" height="36" rx="9" fill="#FFFFFF" fill-opacity="0.03" stroke="#FFFFFF" stroke-opacity="0.07" />
+  <rect x="712" y="158" width="3" height="16" rx="1.5" fill="#00A8E1" />
+  <text x="724" y="170" fill="#F5F6F7" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="13" font-weight="600">Reel Captions</text>
+  <text x="1100" y="170" text-anchor="end" fill="#A8ABB2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">VTT · SRT · ASS · PGS</text>
+
+  <!-- Row 3 -->
+  <rect x="702" y="192" width="412" height="36" rx="9" fill="#FFFFFF" fill-opacity="0.03" stroke="#FFFFFF" stroke-opacity="0.07" />
+  <rect x="712" y="202" width="3" height="16" rx="1.5" fill="#00A8E1" />
+  <text x="724" y="214" fill="#F5F6F7" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="13" font-weight="600">ORBIT Recommendations</text>
+  <text x="1100" y="214" text-anchor="end" fill="#A8ABB2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">SQLite WAL · Seerr</text>
+
+  <!-- Row 4 -->
+  <rect x="702" y="236" width="412" height="36" rx="9" fill="#FFFFFF" fill-opacity="0.03" stroke="#FFFFFF" stroke-opacity="0.07" />
+  <rect x="712" y="246" width="3" height="16" rx="1.5" fill="#00A8E1" />
+  <text x="724" y="258" fill="#F5F6F7" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="13" font-weight="600">Music &amp; Admin Updater</text>
+  <text x="1100" y="258" text-anchor="end" fill="#A8ABB2" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11">Crossfade · 1-Click Sync</text>
+</svg>

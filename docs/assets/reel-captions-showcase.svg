@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 380" width="1200" height="380" fill="none" role="img" aria-label="Reel Captions presets: Reel Signature, Classic Cinema, High Contrast, and Minimal">
+  <defs>
+    <linearGradient id="nightScene" x1="0" y1="0" x2="540" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#070A0F" />
+      <stop offset="55%" stop-color="#111A26" />
+      <stop offset="100%" stop-color="#06080B" />
+    </linearGradient>
+    <linearGradient id="warmScene" x1="0" y1="0" x2="540" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#101216" />
+      <stop offset="60%" stop-color="#1D222B" />
+      <stop offset="100%" stop-color="#0B0D10" />
+    </linearGradient>
+    <linearGradient id="brightScene" x1="0" y1="0" x2="540" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C7D9EB" />
+      <stop offset="55%" stop-color="#EBF1F7" />
+      <stop offset="100%" stop-color="#BCCAD8" />
+    </linearGradient>
+    <linearGradient id="duskScene" x1="0" y1="0" x2="540" y2="144" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#131922" />
+      <stop offset="55%" stop-color="#222C3A" />
+      <stop offset="100%" stop-color="#0D1117" />
+    </linearGradient>
+  </defs>
+
+  <rect x="1" y="1" width="1198" height="378" rx="20" fill="#08090B" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1.5" />
+
+  <!-- Top Caption Bar -->
+  <text x="40" y="38" fill="#00A8E1" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="11" font-weight="600" letter-spacing="1.8">REEL CAPTIONS PRESET SYSTEM</text>
+  <text x="1160" y="38" text-anchor="end" fill="#8C919B" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="12">Plus Jakarta Sans · Dynamic video-bounds scaling · Zero double painting</text>
+  <line x1="40" y1="54" x2="1160" y2="54" stroke="#FFFFFF" stroke-opacity="0.08" />
+
+  <!-- Card 1: Reel Signature -->
+  <g transform="translate(40 72)">
+    <rect x="0" y="0" width="548" height="136" rx="14" fill="url(#nightScene)" stroke="#00A8E1" stroke-opacity="0.45" stroke-width="1.2" />
+    <rect x="14" y="12" width="116" height="22" rx="11" fill="#00A8E1" fill-opacity="0.16" stroke="#00A8E1" stroke-opacity="0.40" />
+    <text x="72" y="27" text-anchor="middle" fill="#F5F6F7" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="11" font-weight="600">Reel Signature</text>
+    <text x="532" y="27" text-anchor="end" fill="#8C919B" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">DEFAULT · 42% VEIL</text>
+
+    <!-- Caption Plate -->
+    <rect x="114" y="54" width="320" height="64" rx="11" fill="#08090B" fill-opacity="0.62" stroke="#FFFFFF" stroke-opacity="0.08" />
+    <rect x="128" y="64" width="3" height="44" rx="1.5" fill="#00A8E1" />
+    <text x="141" y="76" fill="#A8ABB2" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="9.5" font-weight="700" letter-spacing="1.2">MAYA LIN</text>
+    <text x="141" y="99" fill="#F5F6F7" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="15" font-weight="500">Hold the frequency until dawn clears.</text>
+  </g>
+
+  <!-- Card 2: Classic Cinema -->
+  <g transform="translate(612 72)">
+    <rect x="0" y="0" width="548" height="136" rx="14" fill="url(#warmScene)" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1.2" />
+    <rect x="14" y="12" width="116" height="22" rx="11" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.14" />
+    <text x="72" y="27" text-anchor="middle" fill="#F5F6F7" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="11" font-weight="600">Classic Cinema</text>
+    <text x="532" y="27" text-anchor="end" fill="#8C919B" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">OPEN FRAME · WARM CREAM</text>
+
+    <text x="274" y="92" text-anchor="middle" fill="#000000" fill-opacity="0.65" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="16" font-weight="500">We leave when the horizon clears the ridge.</text>
+    <text x="274" y="90" text-anchor="middle" fill="#F4EDE0" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="16" font-weight="500">We leave when the horizon clears the ridge.</text>
+  </g>
+
+  <!-- Card 3: High Contrast over Bright Daylight -->
+  <g transform="translate(40 224)">
+    <rect x="0" y="0" width="548" height="136" rx="14" fill="url(#brightScene)" stroke="#FFFFFF" stroke-opacity="0.14" stroke-width="1.2" />
+    <rect x="14" y="12" width="112" height="22" rx="11" fill="#08090B" fill-opacity="0.65" />
+    <text x="70" y="27" text-anchor="middle" fill="#FFFFFF" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="11" font-weight="600">High Contrast</text>
+    <text x="532" y="27" text-anchor="end" fill="#1E293B" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10" font-weight="600">BRIGHT SCENE · 88% SCRIM</text>
+
+    <rect x="94" y="64" width="360" height="48" rx="11" fill="#08090B" fill-opacity="0.88" />
+    <rect x="108" y="75" width="3" height="26" rx="1.5" fill="#00A8E1" />
+    <text x="122" y="93" fill="#FFFFFF" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="15.5" font-weight="600">Čas je že — crisp readability over daylight.</text>
+  </g>
+
+  <!-- Card 4: Minimal -->
+  <g transform="translate(612 224)">
+    <rect x="0" y="0" width="548" height="136" rx="14" fill="url(#duskScene)" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1.2" />
+    <rect x="14" y="12" width="84" height="22" rx="11" fill="#FFFFFF" fill-opacity="0.08" stroke="#FFFFFF" stroke-opacity="0.14" />
+    <text x="56" y="27" text-anchor="middle" fill="#F5F6F7" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="11" font-weight="600">Minimal</text>
+    <text x="532" y="27" text-anchor="end" fill="#8C919B" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="10">WEIGHTLESS · 95% SCALE</text>
+
+    <text x="274" y="92" text-anchor="middle" fill="#000000" fill-opacity="0.55" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="15" font-weight="500">[DISTANT RADIO SIGNAL FADING]</text>
+    <text x="274" y="90" text-anchor="middle" fill="#F5F6F7" font-style="italic" font-family="system-ui, -apple-system, 'Segoe UI', Inter, sans-serif" font-size="15" font-weight="500">[DISTANT RADIO SIGNAL FADING]</text>
+  </g>
+</svg>
