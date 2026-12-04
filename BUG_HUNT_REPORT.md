@@ -25,13 +25,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 3
-- **Claimed IDs** BH-A2-003 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 4
+- **Claimed IDs** BH-A2-004 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Music queue editing, keyboard interaction, and playback continuity
-- **Reserved files** `packages/obsidian-web/src/components/music/queue-drawer.tsx`, `packages/obsidian-web/e2e/music.spec.ts`
-- **Last updated** 2026-12-04 22:18:29 +01:00
-- **Next** Exercise queued track selection, removal, and keyboard input with mocked media.
+- **Scope** My List tab switching, partial failures, recovery, and narrow layouts
+- **Reserved files** `packages/obsidian-web/src/app/my-list/page.tsx`, `packages/obsidian-web/e2e/my-list.spec.ts`
+- **Last updated** 2026-12-04 22:21:31 +01:00
+- **Next** Exercise restricted or failed list requests and recovery on mobile and desktop in the isolated browser.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -202,3 +202,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Cause and fix** A successful response wrote its request snapshot to local storage despite a newer edit already being visible. `packages/obsidian-web/src/store/preferences-store.ts` now writes the latest in-memory preferences to the local cache while retaining the acknowledged snapshot for server rollback.
 - **Regression and verification** The new browser test in `packages/obsidian-web/e2e/settings.spec.ts` reproduced the old local value and verified the corrected cache and eventual sync. Both Settings browser fixture tests passed, including failure rollback and cross-user isolation. One opt-in live test skipped. All nine preference store unit tests, targeted ESLint, and Git whitespace checks passed.
 - **Coordination** No Agent #1 or Agent #3 source files were needed. The report update is serialized through an exclusive file handle.
+
+### Agent #2 Cycle 3 — BH-A2-003
+
+- **Severity and status** P2 accessibility. Reproduced 2026-12-04 22:19 CET. Fix verified and pushed in `e61695a` to `origin/main`. Remote ancestry verified after fetching. Cycle 3 reservations released.
+- **Reproduction and cause** Open Play Queue with several tracks, focus a Remove button, and press Enter. The button unmounts and focus leaves the current queue action, forcing keyboard users to start over to remove another track.
+- **Fix and files** `packages/obsidian-web/src/components/music/queue-drawer.tsx` transfers focus on removal to the next row or the preceding row at the end of the list. When the queue becomes empty the close button receives focus. The transfer runs only when the removed control was focused.
+- **Regression and verification** The updated `packages/obsidian-web/e2e/music.spec.ts` failed before the fix and passed afterward. It verifies repeated keyboard removal and the empty-queue fallback on mobile. Music navigation and uninterrupted playback passed. One live navigation case skipped. Targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Coordination** Queue files were reserved separately from Agent #1 player components and Agent #3 sign-in work.
