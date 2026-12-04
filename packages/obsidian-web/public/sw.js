@@ -1,7 +1,7 @@
 const STATIC_CACHE = 'reel-static-v2';
+const MANIFEST = '/manifest.webmanifest';
 
-const PRECACHE_ASSETS = [
-  '/manifest.webmanifest',
+const BRAND_ASSETS = [
   '/favicon.svg',
   '/reel-logo.svg',
   '/reel-logo-light.svg',
@@ -13,7 +13,11 @@ const PRECACHE_ASSETS = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(STATIC_CACHE).then((cache) => cache.addAll(PRECACHE_ASSETS)).then(() => self.skipWaiting())
+    caches.open(STATIC_CACHE).then(async (cache) => {
+      await cache.add(MANIFEST);
+      await Promise.allSettled(BRAND_ASSETS.map((asset) => cache.add(asset)));
+      await self.skipWaiting();
+    })
   );
 });
 
@@ -44,7 +48,8 @@ self.addEventListener('fetch', (event) => {
   }
 
   const isCacheableStatic =
-    PRECACHE_ASSETS.includes(url.pathname)
+    url.pathname === MANIFEST
+    || BRAND_ASSETS.includes(url.pathname)
     || url.pathname === '/og-image.png';
 
   // Next manages caching for its own JS/CSS. Development chunk URLs can remain
