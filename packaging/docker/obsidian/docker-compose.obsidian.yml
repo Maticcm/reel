@@ -5,10 +5,14 @@ services:
     build:
       context: ../../..
       dockerfile: packaging/docker/obsidian/Dockerfile
+      args:
+        REEL_BUILD_SHA: "${REEL_BUILD_SHA:-unknown}"
+        REEL_BUILD_TIME: "${REEL_BUILD_TIME:-}"
     image: obsidian-web:latest
     container_name: obsidian-web
     labels:
       com.reel.service: "Reel Web"
+      com.centurylinklabs.watchtower.enable: "true"
     restart: unless-stopped
     ports:
       - "3000:3000"
@@ -19,6 +23,11 @@ services:
       REEL_ALLOW_SERVER_SELECTION: "${REEL_ALLOW_SERVER_SELECTION:-${OBSIDIAN_ALLOW_SERVER_SELECTION:-true}}"
       OBSIDIAN_DEFAULT_SERVER_URLS: "${OBSIDIAN_DEFAULT_SERVER_URLS:-}"
       OBSIDIAN_ALLOW_SERVER_SELECTION: "${OBSIDIAN_ALLOW_SERVER_SELECTION:-true}"
+      REEL_UPDATE_REPO: "${REEL_UPDATE_REPO:-Maticcm/reel}"
+      REEL_UPDATE_BRANCH: "${REEL_UPDATE_BRANCH:-main}"
+      REEL_UPDATE_WEBHOOK_URL: "${REEL_UPDATE_WEBHOOK_URL:-}"
+      REEL_UPDATE_WEBHOOK_TOKEN: "${REEL_UPDATE_WEBHOOK_TOKEN:-}"
+      REEL_GITHUB_TOKEN: "${REEL_GITHUB_TOKEN:-}"
       ORBIT_DB_PATH: "/data/orbit/orbit.sqlite"
       ORBIT_SEMANTIC_PROVIDER: "${ORBIT_SEMANTIC_PROVIDER:-local-hybrid}"
       ORBIT_EMBEDDING_ENDPOINT: "${ORBIT_EMBEDDING_ENDPOINT:-}"
@@ -41,6 +50,7 @@ services:
     container_name: obsidian-orbit-worker
     labels:
       com.reel.service: "Reel ORBIT Worker"
+      com.centurylinklabs.watchtower.enable: "true"
     depends_on:
       obsidian:
         condition: service_healthy
@@ -67,6 +77,23 @@ services:
       timeout: 5s
       retries: 3
       start_period: 20s
+
+  # Opt-in Watchtower sidecar for pre-built registry images:
+  # docker compose --profile autoupdate -f packaging/docker/obsidian/docker-compose.obsidian.yml up -d
+  watchtower:
+    image: containrrr/watchtower:latest
+    container_name: reel-watchtower
+    profiles: ["autoupdate"]
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+    environment:
+      WATCHTOWER_HTTP_API_UPDATE: "true"
+      WATCHTOWER_HTTP_API_TOKEN: "${REEL_UPDATE_WEBHOOK_TOKEN:-}"
+      WATCHTOWER_LABEL_ENABLE: "true"
+      WATCHTOWER_CLEANUP: "true"
+    ports:
+      - "127.0.0.1:8080:8080"
 
 volumes:
   obsidian_orbit_data:

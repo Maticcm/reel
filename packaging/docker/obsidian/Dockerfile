@@ -21,6 +21,9 @@ RUN pnpm --filter @obsidian/web build && pnpm --filter @obsidian/web build:worke
 FROM node:24-alpine AS runner
 WORKDIR /app
 
+ARG REEL_BUILD_SHA="unknown"
+ARG REEL_BUILD_TIME=""
+
 LABEL org.opencontainers.image.title="Reel"
 LABEL org.opencontainers.image.description="Reel — Self-hosted Jellyfin streaming frontend for movies, series, and music"
 
@@ -29,6 +32,8 @@ ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME="0.0.0.0"
 ENV ORBIT_DB_PATH="/data/orbit/orbit.sqlite"
+ENV REEL_BUILD_SHA=$REEL_BUILD_SHA
+ENV REEL_BUILD_TIME=$REEL_BUILD_TIME
 
 RUN addgroup --system --gid 1001 obsidian && \
     adduser --system --uid 1001 obsidian && \

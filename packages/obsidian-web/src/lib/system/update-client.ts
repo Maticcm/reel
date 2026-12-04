@@ -1,0 +1,148 @@
+'use client';
+
+import type {
+  SystemUpdateStatusResponse,
+  UpdateJobSnapshot
+} from './update-types';
+import { useAuthStore } from '@/store/auth-store';
+
+export const systemUpdateQueryKey = (serverUrl?: string, userId?: string) =>
+  ['reel', 'system', 'update', serverUrl ?? '', userId ?? ''] as const;
+
+export class SystemUpdateApiError extends Error {
+  constructor(
+    message: string,
+    public readonly status: number
+  ) {
+    super(message);
+    this.name = 'SystemUpdateApiError';
+  }
+}
+
+function getAuthHeaders(): Record<string, string> | null {
+  const auth = useAuthStore.getState();
+  const server = auth.getActiveServer();
+  const session = auth.getActiveSession();
+  if (!server?.url || !session?.accessToken) {
+    return null;
+  }
+  return {
+    'X-Obsidian-Server': server.url,
+    Authorization: `Bearer ${session.accessToken}`
+  };
+}
+
+export async function fetchSystemUpdateStatus(
+  force = false,
+  signal?: AbortSignal
+): Promise<SystemUpdateStatusResponse> {
+  const headers = getAuthHeaders();
+  if (!headers) {
+    throw new SystemUpdateApiError('Administrator session required.', 401);
+  }
+
+  const res = await fetch(`/api/system/update${force ? '?force=1' : ''}`, {
+    method: 'GET',
+    headers,
+    signal,
+    cache: 'no-store'
+  });
+
+  if (!res.ok) {
+    const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
+    throw new SystemUpdateApiError(
+      errJson?.error || `Failed to check for updates (HTTP ${res.status})`,
+      res.status
+    );
+  }
+
+  return (await res.json()) as SystemUpdateStatusResponse;
+}
+
+export async function triggerSystemUpdateRequest(): Promise<UpdateJobSnapshot> {
+  const headers = getAuthHeaders();
+  if (!headers) {
+    throw new SystemUpdateApiError('Administrator session required.', 401);
+  }
+
+  const res = await fetch('/api/system/update', {
+    method: 'POST',
+    headers,
+    cache: 'no-store'
+  });
+
+  const data = (await res.json().catch(() => null)) as
+    | { job?: UpdateJobSnapshot; error?: string }
+    | null;
+
+  if (!res.ok || !data?.job) {
+    throw new SystemUpdateApiError(
+      data?.error || `Failed to start update (HTTP ${res.status})`,
+      res.status
+    );
+  }
+
+  return data.job;
+}
+
+/**
+ * Poll `/api/runtime-config` until Reel restarts and answers healthy again.
+ * Triggers `onRecovered` once recovered (or if `previousSha` changes).
+ */
+export function startServerRecoveryPolling(options: {
+  previousSha: string;
+  onStatus?: (attempt: number) => void;
+  onRecovered: (nextSha?: string) => void;
+  onTimeout: () => void;
+}): () => void {
+  let cancelled = false;
+  let sawDowntime = false;
+  let attempts = 0;
+  const maxAttempts = 45; // ~90s window for container rebuild/restart
+
+  const poll = async () => {
+    if (cancelled) return;
+    attempts += 1;
+    options.onStatus?.(attempts);
+
+    try {
+      const res = await fetch(`/api/runtime-config?t=${Date.now()}`, {
+        cache: 'no-store',
+        signal: AbortSignal.timeout(3_000)
+      });
+
+      if (res.ok) {
+        const cfg = (await res.json()) as { commitSha?: string };
+        const changed =
+          cfg.commitSha &&
+          options.previousSha &&
+          cfg.commitSha !== 'unknown' &&
+          cfg.commitSha !== options.previousSha;
+
+        if (changed || (sawDowntime && attempts >= 2) || attempts >= 12) {
+          options.onRecovered(cfg.commitSha);
+          return;
+        }
+      } else {
+        sawDowntime = true;
+      }
+    } catch {
+      sawDowntime = true;
+    }
+
+    if (attempts >= maxAttempts) {
+      options.onTimeout();
+      return;
+    }
+
+    if (!cancelled) {
+      window.setTimeout(poll, 2_000);
+    }
+  };
+
+  const timer = window.setTimeout(poll, 2_500);
+  return () => {
+    cancelled = true;
+    window.clearTimeout(timer);
+  };
+}

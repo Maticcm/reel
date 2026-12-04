@@ -21,6 +21,7 @@ import {
   SettingsSkeletonRows,
   SettingsStatusBanner
 } from './settings-primitives';
+import { SystemUpdateSection } from './system-update-section';
 
 export function AdministrationSection() {
   const queryClient = useQueryClient();
@@ -104,8 +105,11 @@ export function AdministrationSection() {
       <SettingsStatusBanner
         tone="info"
         title="Administrator workspace"
-        description="Controls in this section affect server-wide Seerr integration, ORBIT cache indexing, and runtime diagnostics. Standard users never see this tab."
+        description="Controls in this section manage Reel system updates, server-wide Seerr credentials, ORBIT cache indexing, and runtime diagnostics. Standard users never see this tab."
       />
+
+      {/* In-UI Software Updates */}
+      <SystemUpdateSection />
 
       {/* Seerr Integration Admin Settings */}
       <SeerrAdminSettings isAdmin serverUrl={serverUrl} userId={userId} />

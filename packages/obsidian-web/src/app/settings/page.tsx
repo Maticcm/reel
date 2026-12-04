@@ -2,6 +2,7 @@
 
 import { useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
+import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
 import {
   ChevronLeft,
@@ -23,6 +24,7 @@ import { PlaybackSection } from '@/components/settings/playback-section';
 import { SettingsCategoryIcon, SyncStatusBadge } from '@/components/settings/settings-primitives';
 import { Button } from '@/components/ui/button';
 import type { SettingsCategoryId } from '@/lib/settings/registry';
+import { fetchSystemUpdateStatus, systemUpdateQueryKey } from '@/lib/system/update-client';
 import { cn } from '@/lib/utils';
 import { usePreferencesStore } from '@/store/preferences-store';
 
@@ -80,7 +82,7 @@ const SETTINGS_CATEGORIES: readonly CategoryItem[] = [
   {
     id: 'administration',
     label: 'Administration',
-    description: 'Server-wide Seerr credentials, ORBIT cache, and diagnostics',
+    description: 'System updates, Seerr credentials, ORBIT cache, and diagnostics',
     icon: Shield,
     tone: 'rose',
     adminOnly: true
@@ -134,7 +136,7 @@ function getMobileSummary(
     case 'integrations':
       return 'Jellyfin, ORBIT, and Seerr status';
     case 'administration':
-      return 'Server Seerr config and diagnostics';
+      return 'Updates, Seerr config, and diagnostics';
   }
 }
 
@@ -153,6 +155,15 @@ export default function SettingsPage() {
   const username = session?.user.Name ?? 'Profile';
   const serverName = server?.name ?? 'Jellyfin';
   const initials = username.slice(0, 2).toUpperCase();
+
+  const adminUpdateQuery = useQuery({
+    queryKey: systemUpdateQueryKey(server?.url, session?.user.Id),
+    queryFn: ({ signal }) => fetchSystemUpdateStatus(false, signal),
+    enabled: Boolean(isAdmin && server?.url && session?.accessToken),
+    staleTime: 10 * 60_000,
+    retry: 0
+  });
+  const hasSystemUpdate = Boolean(isAdmin && adminUpdateQuery.data?.updateAvailable);
 
   const urlCategory = useSyncExternalStore(subscribePopState, readCategoryFromUrl, () => null);
   const [selectedCategory, setSelectedCategory] = useState<SettingsCategoryId | null>(null);
@@ -385,6 +396,12 @@ export default function SettingsPage() {
                     className="relative z-10 size-7 rounded-lg"
                   />
                   <span className="relative z-10 truncate">{cat.label}</span>
+                  {cat.id === 'administration' && hasSystemUpdate ? (
+                    <span
+                      title="Update available"
+                      className="relative z-10 ml-auto size-2 shrink-0 rounded-full bg-accent shadow-[0_0_8px_rgba(0,168,225,0.65)]"
+                    />
+                  ) : null}
                 </button>
               );
             })}

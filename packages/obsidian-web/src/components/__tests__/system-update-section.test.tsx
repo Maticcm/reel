@@ -1,0 +1,201 @@
+import type { ReactNode } from 'react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useAuthStore } from '@/store/auth-store';
+import { SystemUpdateSection } from '../settings/system-update-section';
+
+function renderWithQuery(ui: ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: {
+      queries: { retry: false }
+    }
+  });
+  return render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
+}
+
+describe('SystemUpdateSection', () => {
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    const serverEntry = {
+      id: 'srv-1',
+      name: 'Home',
+      url: 'https://jellyfin.local',
+      version: '10.9.11',
+      startupWizardCompleted: true,
+      quickConnectEnabled: true,
+      branding: {},
+      publicUsers: []
+    };
+    const storedSession = {
+      accessToken: 'admin-tok',
+      user: {
+        Id: 'u-admin',
+        Name: 'Admin',
+        Policy: {
+          IsAdministrator: true,
+          AuthenticationProviderId: 'default',
+          PasswordResetProviderId: 'default'
+        }
+      }
+    };
+    useAuthStore.setState({
+      initialized: true,
+      servers: [serverEntry],
+      activeServerUrl: serverEntry.url,
+      sessions: { [serverEntry.url]: storedSession }
+    });
+  });
+
+  it('displays upstream commits, Update & Restart confirmation dialog, and triggers webhook updates', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            checkedAt: '2026-12-04T15:00:00Z',
+            mode: 'webhook',
+            canTriggerUpdate: true,
+            updateAvailable: true,
+            build: {
+              version: '1.0.0',
+              commitSha: '1111111222222',
+              shortSha: '1111111',
+              buildTime: null,
+              repo: 'Maticcm/reel',
+              branch: 'main'
+            },
+            latestRelease: null,
+            latestCommit: {
+              sha: 'aaaaaaa111111',
+              shortSha: 'aaaaaaa',
+              message: 'feat: enhance Reel Captions contrast',
+              authorName: 'Matic',
+              date: '2026-12-04T14:55:00Z',
+              url: 'https://github.com/Maticcm/reel/commit/aaaaaaa'
+            },
+            recentCommits: [
+              {
+                sha: 'aaaaaaa111111',
+                shortSha: 'aaaaaaa',
+                message: 'feat: enhance Reel Captions contrast',
+                authorName: 'Matic',
+                date: '2026-12-04T14:55:00Z',
+                url: 'https://github.com/Maticcm/reel/commit/aaaaaaa'
+              }
+            ],
+            checkError: null,
+            job: {
+              id: null,
+              state: 'idle',
+              mode: 'webhook',
+              startedAt: null,
+              finishedAt: null,
+              targetVersion: null,
+              targetSha: null,
+              message: null,
+              error: null,
+              logs: []
+            },
+            manualCommands: {
+              dockerCompose: 'docker compose up -d --build',
+              hostGit: 'git pull && pnpm build'
+            }
+          }),
+          { status: 200 }
+        )
+      )
+      .mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            job: {
+              id: 'upd-1',
+              state: 'updating',
+              mode: 'webhook',
+              startedAt: '2026-12-04T15:01:00Z',
+              finishedAt: null,
+              targetVersion: '1.0.0',
+              targetSha: 'aaaaaaa',
+              message: 'Update triggered via webhook.',
+              error: null,
+              logs: ['[15:01:00] Sending POST update trigger']
+            }
+          }),
+          { status: 202 }
+        )
+      );
+
+    vi.stubGlobal('fetch', fetchMock);
+
+    renderWithQuery(<SystemUpdateSection />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Update available')).toBeInTheDocument();
+    });
+    expect(screen.getByText('feat: enhance Reel Captions contrast')).toBeInTheDocument();
+
+    const updateBtn = screen.getByRole('button', { name: /Update & Restart/i });
+    expect(updateBtn).toBeEnabled();
+    fireEvent.click(updateBtn);
+
+    expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Start update/i }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Update triggered via webhook.')).toBeInTheDocument();
+    });
+  });
+
+  it('shows manual CLI update instructions when auto-update mode is manual', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            checkedAt: '2026-12-04T15:00:00Z',
+            mode: 'manual',
+            canTriggerUpdate: false,
+            updateAvailable: false,
+            build: {
+              version: '1.0.0',
+              commitSha: 'c1308e9',
+              shortSha: 'c1308e9',
+              buildTime: null,
+              repo: 'Maticcm/reel',
+              branch: 'main'
+            },
+            latestRelease: null,
+            latestCommit: null,
+            recentCommits: [],
+            checkError: null,
+            job: {
+              id: null,
+              state: 'idle',
+              mode: 'manual',
+              startedAt: null,
+              finishedAt: null,
+              targetVersion: null,
+              targetSha: null,
+              message: null,
+              error: null,
+              logs: []
+            },
+            manualCommands: {
+              dockerCompose: 'docker compose up -d --build',
+              hostGit: 'git pull && pnpm build'
+            }
+          }),
+          { status: 200 }
+        )
+      )
+    );
+
+    renderWithQuery(<SystemUpdateSection />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Up to date')).toBeInTheDocument();
+    });
+    expect(screen.getByText('Manual Update Commands')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Rebuild & Restart/i })).toBeDisabled();
+  });
+});

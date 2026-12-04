@@ -1,10 +1,13 @@
 import { NextResponse } from 'next/server';
+import { getBuildInfo } from '@/lib/system/updater';
 
 export const dynamic = 'force-dynamic';
 
 export interface ObsidianRuntimeConfig {
   defaultServerUrls: string[];
   allowServerSelection: boolean;
+  version?: string;
+  commitSha?: string;
 }
 
 function normalizeServerUrl(raw: string): string | null {
@@ -38,11 +41,14 @@ export async function GET(): Promise<NextResponse<ObsidianRuntimeConfig>> {
   const uniqueUrls = Array.from(new Set(configured));
   const allowSelection =
     (process.env.REEL_ALLOW_SERVER_SELECTION ?? process.env.OBSIDIAN_ALLOW_SERVER_SELECTION) !== 'false';
+  const build = getBuildInfo();
 
   return NextResponse.json(
     {
       defaultServerUrls: uniqueUrls,
-      allowServerSelection: allowSelection
+      allowServerSelection: allowSelection,
+      version: build.version,
+      commitSha: build.shortSha
     },
     {
       headers: {
