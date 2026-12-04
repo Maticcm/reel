@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 15
-- **Claimed IDs** BH-A2-015 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 16
+- **Claimed IDs** BH-A2-016 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live read-only catalog and Playback settings smoke test
-- **Reserved files** `packages/obsidian-web/e2e/reel-live.spec.ts`
-- **Last updated** 2026-12-04 22:53:42 +01:00
-- **Next** Repair the reproduced smoke-test setup failure and rerun it against the real catalog in a fresh browser context.
+- **Scope** Live video playback, direct seeking, and navigation back to the title
+- **Reserved files** None. Read-only investigation.
+- **Last updated** 2026-12-04 22:55:16 +01:00
+- **Next** Use a separate Chromium session. Suppress Jellyfin progress reports for this media session so the shared test account remains intact. Verify decoding, pause, and seek directly.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -430,3 +430,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verification** The updated browser tests in `packages/obsidian-web/e2e/pwa.spec.ts` failed against the original cache when the fixture changed the artwork. Both PWA cases passed in Chromium, Firefox, and WebKit. Both service-worker unit tests, targeted ESLint, Git whitespace checks, and the production build passed.
 - **Live verification** A clean production browser context connected to the authorized Jellyfin account and exercised password sign-in, opening the Movies catalog, focusing the genre filter, opening an actual title, browser Back, refresh with the session intact, and opening Playback quality options. The worker controlled the browser and cached the app logo. The asset rollout fault was reproduced only in isolation. One sample measured 1,591 ms sign-in, 411 ms to a visible catalog card, and 254 ms to the title hero. The browser reported zero page exceptions. Controls were inspected without changing Jellyfin preferences or playing media.
 - **Coordination** The existing live smoke reached the Settings page but failed because it looked for the Playback combobox under the default category. The read-only production probe opened the Playback category explicitly. Agent #1 and Agent #3 source edits were excluded.
+
+### Agent #2 Cycle 15 — BH-A2-015
+
+- **Severity and status** P2 live QA reliability. Reproduced 2026-12-04 22:51 CET. Fix verified and pushed in `9468cfd` to `origin/main`. Remote ancestry verified after fetching. Cycle 15 reservations released.
+- **Reproduction and cause** The opt-in live test signed in, reached Movies, and opened its genre filter. It then waited for Maximum streaming quality while Settings was still on the default category.
+- **Fix and files** `packages/obsidian-web/e2e/reel-live.spec.ts` selects Playback before inspecting the quality control. The test takes its connection information from environment variables and disables browser recordings to avoid retaining login data.
+- **Live verification** A fresh Chromium context on a local standalone build passed the corrected read-only test against real Jellyfin. It verified sign-in, Movies and genre keyboard focus, opening the Playback quality list, and mobile overflow. No preference selection or media progress was written. Targeted ESLint, TypeScript, and whitespace checks passed.
+- **Coordination** This was a false negative in the test. The actual Playback menu also passed in the separate production probe in BH-A2-014. Agent #1 and Agent #3 source edits were excluded.
