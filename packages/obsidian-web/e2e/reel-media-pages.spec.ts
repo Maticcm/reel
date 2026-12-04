@@ -1,6 +1,6 @@
 import { createRequire } from 'node:module';
 import { expect, test, type Page } from '@playwright/test';
-import { installMediaFixture, fulfillMedia, TICKS } from './fixtures/media-detail';
+import { installMediaFixture, fulfillMedia, MEDIA_SERVER, TICKS } from './fixtures/media-detail';
 const require = createRequire(import.meta.url);
 const errors = new WeakMap<Page, string[]>();
 // A forced document replacement aborts speculative RSC requests. WebKit reports
@@ -32,6 +32,35 @@ test.beforeEach(async ({ page }) => {
 });
 test.afterEach(async ({ page }) => {
   expect(errors.get(page) ?? []).toEqual([]);
+});
+
+test('recovers detail artwork when an alternate image size fails', async ({ page }) => {
+  await page.setViewportSize({ width: 900, height: 800 });
+  await installMediaFixture(page);
+  let alternateFailed = false;
+  let baseAvailable = true;
+  await page.route(`${MEDIA_SERVER}/Items/film/Images/Backdrop?**`, async (route) => {
+    const url = new URL(route.request().url());
+    const baseRequest = url.searchParams.get('maxWidth') === '3840';
+    if (baseRequest && baseAvailable) {
+      await route.fallback();
+      return;
+    }
+    if (!baseRequest) alternateFailed = true;
+    await fulfillMedia(route, { status: 503, body: '' });
+  });
+
+  await visitDetail(page, '/item/film');
+  await expect.poll(() => alternateFailed).toBe(true);
+  const image = page.getByTestId('media-hero').locator('.reel-detail-art img');
+  await expect.poll(() => image.evaluate((img: HTMLImageElement) => img.naturalWidth || 0))
+    .toBeGreaterThan(0);
+  await expect(image).not.toHaveAttribute('srcset');
+
+  baseAvailable = false;
+  await refreshDetail(page);
+  await expect(page.getByTestId('media-hero').locator('.reel-detail-art [data-slot="reel-poster-fallback"]'))
+    .toBeVisible();
 });
 
 test('movie resume, progress, version persistence, and player source handoff', async ({ page }) => {

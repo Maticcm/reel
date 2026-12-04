@@ -51,6 +51,12 @@ export function JellyfinImage({
   const imgRef = useRef<HTMLImageElement | null>(null);
   const [loadedSrc, setLoadedSrc] = useState<string | null>(null);
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const [failedResponsiveSource, setFailedResponsiveSource] = useState<{
+    src: string | null;
+    srcSet: string;
+  } | null>(null);
+  const retryingBase = failedResponsiveSource?.src === src && failedResponsiveSource.srcSet === srcSet;
+  const activeSrcSet = retryingBase ? undefined : srcSet ?? undefined;
 
   const wasPreviouslyCached = Boolean(src && loadedImageUrlCache.has(src));
   const isLoaded = Boolean(src && (wasPreviouslyCached || loadedSrc === src));
@@ -70,7 +76,7 @@ export function JellyfinImage({
       });
       return () => window.cancelAnimationFrame(frame);
     }
-  }, [src, wasPreviouslyCached]);
+  }, [src, wasPreviouslyCached, retryingBase]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -154,10 +160,11 @@ export function JellyfinImage({
         </div>
       ) : (
         <img
+          key={retryingBase ? 'base' : 'responsive'}
           ref={imgRef}
           src={src ?? ''}
-          srcSet={srcSet ?? undefined}
-          sizes={srcSet ? sizes : undefined}
+          srcSet={activeSrcSet}
+          sizes={activeSrcSet ? sizes : undefined}
           alt={decorative ? '' : alt}
           aria-hidden={decorative ? 'true' : undefined}
           loading={priority ? 'eager' : 'lazy'}
@@ -169,7 +176,13 @@ export function JellyfinImage({
             }
             setLoadedSrc(src);
           }}
-          onError={() => setFailedSrc(src)}
+          onError={({ currentTarget }) => {
+            if (activeSrcSet && currentTarget.currentSrc !== currentTarget.src) {
+              setFailedResponsiveSource({ src, srcSet: activeSrcSet });
+            } else {
+              setFailedSrc(src);
+            }
+          }}
           className={cn(
             'relative z-10 h-full w-full object-cover',
             !wasPreviouslyCached && 'transition-opacity duration-200 ease-out',
