@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 7
-- **Claimed IDs** BH-A2-007 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 8
+- **Claimed IDs** BH-A2-008 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Playlist detail editing, request failures, and queued track order
+- **Scope** Concurrent playlist edits and consistency during a delayed Jellyfin write
 - **Reserved files** `packages/obsidian-web/src/app/music/playlists/[id]/page.tsx`, `packages/obsidian-web/e2e/music.spec.ts`
-- **Last updated** 2026-12-04 22:29:49 +01:00
-- **Next** Use the isolated dev server at 127.0.0.1:3122 and the existing mock Jellyfin music server to inspect playlist mutations and error recovery.
+- **Last updated** 2026-12-04 22:31:39 +01:00
+- **Next** Hold a track move in the mock server and attempt a second move or removal before the first completes.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -307,3 +307,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Verification** The Chromium regression failed on the missing Playback heading focus before the fix and passed for both Playback and the Account shortcut afterward. Three Settings tests passed and the opt-in live server test skipped. Targeted ESLint and TypeScript passed. Edge confirmed visible heading and trigger focus at 320 × 568 and 568 × 320, and that keyboard focus stayed on the category button at 768 × 1024 and 1440 × 900. Screen-reader output was not tested.
 - **Evidence** Local Agent #3 captures `settings-playback-320.png`, `settings-playback-after-320.png`, `settings-back-568.png`, and `settings-back-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
 - **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-005`.
+
+### Agent #2 Cycle 7 — BH-A2-007
+
+- **Severity and status** P2 reliability. Reproduced 2026-12-04 22:30 CET. Fix verified and pushed in `c42785d` to `origin/main`. Remote ancestry verified after fetching. Cycle 7 reservations released.
+- **Reproduction and cause** Open an existing playlist while Jellyfin returns 503 for its tracks endpoint. The page reported Playlist not found and had no way to retry because the absent query result was treated as a missing playlist regardless of the error.
+- **Fix and files** `packages/obsidian-web/src/app/music/playlists/[id]/page.tsx` now shows an accessible load error and a Retry action for recoverable query failures. HTTP 404 retains the missing-playlist message.
+- **Regression and verification** The updated `packages/obsidian-web/e2e/music.spec.ts` reproduced the false missing message, then verified recovery of the playlist and its track rows, plus the genuine missing-item state. Both Chromium music fixture tests, targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Coordination** Agent #1 player and Agent #3 sign-in and settings changes were excluded.
