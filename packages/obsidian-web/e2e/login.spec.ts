@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test';
 const server = 'https://login-fixture.example.test';
 const serverName = 'The Screening Room';
 
-async function installLoginFixture(page: Page, configured: boolean, start = '/login') {
+async function installLoginFixture(page: Page, configured: boolean, start = '/login', discovery?: Promise<void>) {
   await page.route('**/api/runtime-config', (route) => route.fulfill({
     json: { defaultServerUrls: configured ? [server] : [], allowServerSelection: true }
   }));
@@ -15,8 +15,9 @@ async function installLoginFixture(page: Page, configured: boolean, start = '/lo
     '/QuickConnect/Initiate': { Code: '576182', Secret: 'fixture-secret' },
     '/QuickConnect/Connect': { Authenticated: false }
   };
-  await page.route(`${server}/**`, (route) => {
+  await page.route(`${server}/**`, async (route) => {
     const pathname = new URL(route.request().url()).pathname;
+    if (pathname === '/System/Info/Public') await discovery;
     return route.fulfill({ json: fixtures[pathname as keyof typeof fixtures] ?? {} });
   });
   await page.routeWebSocket('wss://login-fixture.example.test/**', () => {});
@@ -109,4 +110,99 @@ test.describe('mobile sign-in', () => {
     await expect(page.getByRole('button', { name: 'Pause cinematic backdrops' })).toHaveCount(0);
     expect(pageErrors).toEqual([]);
   });
+});
+
+test('scrolls the focused server address into view in short landscape', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await installLoginFixture(page, true);
+
+  const servers = page.getByRole('button', { name: 'Servers', exact: true });
+  await servers.press('Enter');
+  const address = page.getByRole('textbox', { name: 'Jellyfin server URL' });
+  await expect(address).toBeFocused();
+  await expect(address).toBeInViewport({ ratio: 1 });
+
+  await page.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+  await expect(servers).toBeFocused();
+  await expect(servers).toBeInViewport({ ratio: 1 });
+});
+
+for (const method of ['Password', 'Quick Connect']) {
+  test(`scrolls the focused password into view after selecting a profile from ${method}`, async ({ page }) => {
+    await page.setViewportSize({ width: 568, height: 320 });
+    await installLoginFixture(page, true);
+
+    await page.getByRole('radio', { name: method, exact: true }).click();
+    await page.getByRole('button', { name: 'Alex' }).click();
+
+    await expect(page.getByRole('textbox', { name: 'Username' })).toHaveValue('Alex');
+    const password = page.locator('input[name="password"]');
+    await expect(password).toBeFocused();
+    await expect(password).toBeInViewport({ ratio: 1 });
+  });
+}
+
+test('clears the Quick Connect code before the password form fades in', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await installLoginFixture(page, true);
+  await page.getByRole('radio', { name: 'Quick Connect' }).click();
+  await expect(page.getByText('576182', { exact: true })).toBeVisible();
+
+  const overlap = page.evaluate(() => new Promise<boolean>((resolve) => {
+    let framesWithPassword = 0;
+    function sampleFrame() {
+      const password = document.querySelector('input[name="password"]');
+      const incoming = password?.closest('form')?.parentElement;
+      const outgoing = document.querySelector('#reel-login-panel [inert]');
+      if (incoming) {
+        framesWithPassword++;
+        if (outgoing?.textContent?.includes('576182')
+          && Number(getComputedStyle(outgoing).opacity) > 0.1
+          && Number(getComputedStyle(incoming).opacity) > 0.1) {
+          resolve(true);
+          return;
+        }
+      }
+      if (framesWithPassword < 20) requestAnimationFrame(sampleFrame);
+      else resolve(false);
+    }
+    requestAnimationFrame(sampleFrame);
+  }));
+  await page.getByRole('button', { name: 'Alex' }).click();
+  expect(await overlap).toBe(false);
+});
+
+test('keeps the glass and form aligned during mobile server discovery', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+
+  let releaseDiscovery!: () => void;
+  const discovery = new Promise<void>((resolve) => { releaseDiscovery = resolve; });
+  await installLoginFixture(page, true, '/login', discovery);
+
+  const frames = page.evaluate(() => new Promise<{ overlap: number; overflow: number }[]>((resolve) => {
+    const samples: { overlap: number; overflow: number }[] = [];
+    function sampleFrame() {
+      const region = document.querySelector('[aria-labelledby="login-heading"]');
+      const serverRow = region?.querySelector('[aria-controls="reel-login-panel"]')?.parentElement;
+      const methods = region?.querySelector('[aria-label="Sign-in method"]');
+      const glass = region?.querySelector('[class*="panelSurface"]');
+      const password = region?.querySelector('input[name="password"]');
+      if (serverRow && methods && glass && password) {
+        samples.push({
+          overlap: serverRow.getBoundingClientRect().bottom - methods.getBoundingClientRect().top,
+          overflow: password.getBoundingClientRect().bottom - glass.getBoundingClientRect().bottom
+        });
+      }
+      if (samples.length < 20) requestAnimationFrame(sampleFrame);
+      else resolve(samples);
+    }
+    requestAnimationFrame(sampleFrame);
+  }));
+  releaseDiscovery();
+
+  const samples = await frames;
+  expect(Math.max(...samples.map(({ overlap }) => overlap))).toBeLessThanOrEqual(1);
+  expect(Math.max(...samples.map(({ overflow }) => overflow))).toBeLessThanOrEqual(1);
 });
