@@ -38,12 +38,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 7
-- **Claimed IDs** BH-A3-007, BH-A3-008
-- **Stage** Both fixes verified, publishing missing-artwork guard first
-- **Scope** Search dialog focus and external artwork fallback
-- **Reserved files** packages/obsidian-web/src/components/search/search-experience.tsx, packages/obsidian-web/e2e/reel-search.spec.ts, packages/obsidian-web/src/components/obsidian/jellyfin-image.tsx
-- **Last updated** 2026-12-04 22:38:09 +01:00
-- **Next** Push the independently verified artwork fix, then publish the search-dialog focus fix.
+- **Claimed IDs** BH-A3-007
+- **Stage** Publishing verified search focus fix
+- **Scope** Responsive global search overlay focus return
+- **Reserved files** packages/obsidian-web/src/components/search/search-experience.tsx, packages/obsidian-web/e2e/reel-search.spec.ts
+- **Last updated** 2026-12-04 22:38:25 +01:00
+- **Next** Push search focus as its own commit and continue search overlay inspection.
 
 ## Executive summary
 
@@ -364,4 +364,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **File** `packages/obsidian-web/src/components/obsidian/jellyfin-image.tsx`.
 - **Verification** The existing external-search scenario reproduced the error boundary before the fix and passed afterward. The combined Chromium search and media detail suite passed all 23 tests, including the responsive rendition retry. Targeted ESLint and TypeScript passed. Edge displayed the fallback card at 320 × 568, 568 × 320, and 1440 × 900.
 - **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The baseline failure screenshot is in `BH-A3-007-baseline-external/` and after captures use `external-artwork-after-{width}.png`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-008`.
+- **Status** Verified and pushed as commit 320ad2b211e10efaf8a29b17fd7dd4b6fdc47299 on branch codex/reel-agent3-bh-a3-008. GitHub returned the same commit for the branch tip immediately after the push.
