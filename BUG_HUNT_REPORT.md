@@ -195,14 +195,6 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Regression and verification** The new browser test in `packages/obsidian-web/e2e/reel-captions.spec.ts` failed before the fix on Arrow Down. After the fix, Chromium, Firefox, and WebKit verified Arrow Down and Arrow Right, Tab leaving the group, the matching preview, and persistence after sync and reload. The caption suite passed 10 tests. Two playback-fixture tests skipped on Windows WebKit because its browser lacks the bundled H.264/AAC decoder. Targeted ESLint and Git whitespace checks passed.
 - **Coordination** Agent #1 preserved the Agent #2 reservation through its Cycle 12 checkpoint. The browser suite used an isolated server and fixture account.
 
-### Agent #2 Cycle 1 — BH-A2-001
-
-- **Severity and status** P2 accessibility. Reproduced 2026-12-04 22:13 CET. Fixed in `be15787` on `origin/main`. Cycle 1 file reservations released.
-- **Reproduction and cause** Open Settings → Playback, focus Reel Signature under Reel Captions preset, then press Arrow Down. Focus and selection stay on Reel Signature. The custom buttons declared radio roles but had no radio-group keyboard handling, and all four buttons were separate Tab stops.
-- **Fix and files** Native grouped radio inputs inside the existing styled labels in `packages/obsidian-web/src/components/settings/subtitle-appearance-section.tsx` provide Arrow selection, one Tab stop, and a visible focus outline. The existing preview and saved-preference path handle native selection changes.
-- **Regression and verification** The new browser test in `packages/obsidian-web/e2e/reel-captions.spec.ts` failed before the fix on Arrow Down. After the fix, Chromium, Firefox, and WebKit verified Arrow Down and Arrow Right, Tab leaving the group, the matching preview, and persistence after sync and reload. The caption suite passed 10 tests. Two playback-fixture tests skipped on Windows WebKit because its browser lacks the bundled H.264/AAC decoder. Targeted ESLint and Git whitespace checks passed.
-- **Coordination** Agent #1 preserved the Agent #2 reservation through its Cycle 12 checkpoint. The browser suite used an isolated server and fixture account.
-
 ### Agent #2 Cycle 2 — BH-A2-002
 
 - **Severity and status** P2 reliability. Reproduced 2026-12-04 22:17 CET. Fix verified and pushed in `a2b83c0` to `origin/main`. Remote ancestry verified after fetching. Cycle 2 reservations released.
