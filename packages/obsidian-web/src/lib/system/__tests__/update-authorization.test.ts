@@ -66,9 +66,12 @@ describe('instance update authorization', () => {
     expect(triggerSystemUpdate).not.toHaveBeenCalled();
   });
 
-  it('rejects a verified user without administrator privileges', async () => {
+  it.each([
+    ['a viewer', { IsAdministrator: false }],
+    ['a disabled administrator', { IsAdministrator: true, IsDisabled: true }]
+  ])('rejects %s', async (_label, policy) => {
     vi.stubGlobal('fetch', vi.fn()
-      .mockResolvedValueOnce(Response.json({ Id: 'viewer', Policy: { IsAdministrator: false } }))
+      .mockResolvedValueOnce(Response.json({ Id: 'fixture-user', Policy: policy }))
       .mockResolvedValueOnce(Response.json({ Id: 'jellyfin' })));
 
     expect((await POST(updateRequest(configuredServer, 'POST'))).status).toBe(403);
