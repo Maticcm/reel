@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 12
-- **Claimed IDs** BH-A3-011 (diagnosis), BH-A3-012
-- **Stage** Live and fixture verified, preparing Git commit
-- **Scope** Retrying a failed Music stream from the transport
-- **Reserved files** packages/obsidian-web/src/components/music/audio-engine.tsx, packages/obsidian-web/src/components/__tests__/audio-engine.test.tsx
-- **Last updated** 2026-12-04 23:10:29 +01:00
-- **Next** Publish the retry fix and resume live inspection of music controls and catalog navigation.
+- **Cycle** Agent #3 Cycle 13
+- **Claimed IDs** BH-A3-011 (diagnosis)
+- **Stage** Starting checks of queue access when live audio fails
+- **Scope** Music mini-player, Now Playing, and queue on narrow viewports
+- **Reserved files** None
+- **Last updated** 2026-12-04 23:10:53 +01:00
+- **Next** Use the real catalog to fill an isolated queue, then inspect controls and keyboard focus at 390 × 844 and 568 × 320 without persistent writes.
 
 ## Executive summary
 
@@ -468,4 +468,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The new audio-engine test failed before the fix and passed afterward. Seven audio-engine and music-store unit tests, three Music browser tests, targeted ESLint, TypeScript, and the production build passed.
 - **BH-A3-011 status** The original stream problem remains open. A FLAC control had runtime and an enumerated audio stream, yet its regular source returned 404 and the fallback returned 500. Direct authenticated range requests returned 404 for sampled tracks from three separate albums. No live audio decode or queue continuity is claimed.
 - **Evidence** Local Agent #3 captures `live-cycle12-retry-failure-0.png` and `live-cycle12-retry-after-failure-0.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-012`.
+- **Status** Verified and pushed as commit dacfc6ccfa0ddcc3bd8e781668d64b8602dbe12b on branch codex/reel-agent3-bh-a3-012. GitHub returned the same commit for the branch tip immediately after the push.
