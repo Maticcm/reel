@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 17
-- **Claimed IDs** BH-A2-017 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 18
+- **Claimed IDs** BH-A2-018 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live search relevance, typed filters, and quick-search navigation
+- **Scope** Live series season selection, episode context, and recovery after refresh
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:00:51 +01:00
-- **Next** Run the existing read-only live search journey and compare any UI failure with the actual filtered metadata.
+- **Last updated** 2026-12-04 23:05:39 +01:00
+- **Next** Open a real series with multiple seasons, compare its episode rows with scope responses, and verify links after navigation and reload.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -448,3 +448,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verification** `packages/obsidian-web/e2e/catalog-genres.spec.ts` failed against a modern-only genre response before the fix. Modern and legacy cases passed afterward. Ten Chromium browser cases, four navigation unit cases, targeted ESLint, TypeScript, Git whitespace checks, and the production build passed.
 - **A2 live assessment** Authentication, catalog reads, film detail, history, browser refresh, Playback settings opening, worker registration, genre filtering, sorting, and bounded pagination have direct live browser evidence. Worker failure injection remains fixture-verified. Progress persistence and other account mutations were outside this read-only session.
 - **Coordination** Playback and short-landscape playback controls remain with Agent #1 and Agent #3 while this cycle covers catalog browsing.
+
+### Agent #2 Cycle 17 — BH-A2-017
+
+- **Severity and status** P2 search interaction. Reproduced 2026-12-04 23:01 CET. Fix verified and pushed in `286d596` to `origin/main`. Remote tip verified from the isolated worktree. Cycle 17 reservations released.
+- **Live reproduction and cause** Typing in full-page Search opened a suggestion list positioned above the type and filter controls. Chromium reported suggestion text intercepting pointer clicks directed at Episodes. The popup used the search field as its containing block and began before the filter controls.
+- **Fix and files** `packages/obsidian-web/src/app/globals.css` positions the full-page suggestion popup below the complete search workspace. An initial in-flow approach moved the controls on dismissal and was replaced before publication.
+- **Live verification** A fresh Chromium session against the authorized Jellyfin account passed exact, partial, and typo search, metadata filtering, the Episodes interaction, and mobile keyboard navigation. The live test account had no search matches for Playlists; other selected media types returned results. No shared account state was changed.
+- **Fixture verification** The click-through regression in `packages/obsidian-web/e2e/reel-search.spec.ts` failed before the fix. All seven Chromium search cases passed. Firefox and WebKit both passed the two focused pointer and layout checks. The production build, TypeScript, targeted ESLint, and whitespace checks passed.
+- **Coordination** Agent #3's quick-search focus work was kept separate. The fix and validation ran against integrated main from Agent #2's isolated worktree.
