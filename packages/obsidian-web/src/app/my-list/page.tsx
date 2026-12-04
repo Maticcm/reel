@@ -28,6 +28,7 @@ interface MyListPayload {
   myListItems: BaseItemDto[];
   favoriteItems: BaseItemDto[];
   continueItems: BaseItemDto[];
+  failedTabs: Record<MyListCollectionTab, boolean>;
 }
 
 export default function MyListPage() {
@@ -69,10 +70,30 @@ export default function MyListPage() {
         libraryApi.getResumeItems({ userId: userId!, limit: 36, fields }, reqOpts)
       ]);
 
+      const executed = [
+        myListIds.length > 0 ? myListItems : null,
+        favRes,
+        resumeRes
+      ].filter((r): r is NonNullable<typeof r> => r !== null);
+
+      if (executed.length > 0 && executed.every((r) => r.status === 'rejected')) {
+        const firstRejected = executed.find(
+          (r): r is PromiseRejectedResult => r.status === 'rejected'
+        );
+        throw firstRejected?.reason instanceof Error
+          ? firstRejected.reason
+          : new Error('Unable to load collections from Jellyfin.');
+      }
+
       return {
         myListItems: myListItems.status === 'fulfilled' ? myListItems.value : [],
         favoriteItems: favRes.status === 'fulfilled' ? (favRes.value.data.Items ?? []) : [],
-        continueItems: resumeRes.status === 'fulfilled' ? (resumeRes.value.data.Items ?? []) : []
+        continueItems: resumeRes.status === 'fulfilled' ? (resumeRes.value.data.Items ?? []) : [],
+        failedTabs: {
+          'my-list': myListIds.length > 0 && myListItems.status === 'rejected',
+          favorites: favRes.status === 'rejected',
+          continue: resumeRes.status === 'rejected'
+        }
       };
     }
   });
@@ -98,6 +119,8 @@ export default function MyListPage() {
 
     return raw;
   }, [tab, sort, listQuery.data]);
+
+  const activeTabFailed = Boolean(listQuery.data?.failedTabs[tab]);
 
   if (!initialized || !authenticated) {
     return <PageLoadingShell />;
@@ -146,7 +169,7 @@ export default function MyListPage() {
             <Skeleton key={i} className="aspect-[2/3] w-full" />
           ))}
         </div>
-      ) : listQuery.isError ? (
+      ) : listQuery.isError || activeTabFailed ? (
         <div
           role="alert"
           className="mt-12 flex flex-col items-center rounded-[var(--radius-panel)] border border-error/35 bg-error/10 p-10 text-center"

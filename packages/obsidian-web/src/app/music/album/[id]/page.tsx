@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useState } from 'react';
+import { use, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Heart, ListPlus, Play, Radio, Shuffle } from 'lucide-react';
@@ -38,7 +38,7 @@ export default function AlbumDetailPage({
   const { id } = use(params);
   return (
     <AuthGuard>
-      <AlbumDetailContent albumId={id} />
+      <AlbumDetailContent key={id} albumId={id} />
     </AuthGuard>
   );
 }
@@ -53,7 +53,13 @@ function AlbumDetailContent({ albumId }: { albumId: string }) {
   const setShuffle = useMusicPlayerStore((s) => s.setShuffle);
 
   const [playlistOpen, setPlaylistOpen] = useState(false);
-  const [favOverride, setFavOverride] = useState<boolean | null>(null);
+  const [favOverride, setFavOverride] = useState<{
+    id: string;
+    base: boolean;
+    value: boolean;
+  } | null>(null);
+  const [favBusy, setFavBusy] = useState(false);
+  const favBusyRef = useRef(false);
 
   const userId = session?.user.Id;
 
@@ -97,25 +103,37 @@ function AlbumDetailContent({ albumId }: { albumId: string }) {
   const art = getItemImageUrl(server?.url, session?.accessToken, album, undefined, { maxWidth: 960 });
   const artistName = getTrackArtistLabel(album);
   const discGroups = groupTracksByDisc(tracks);
+  const orderedTracks = discGroups.flatMap((group) => group.tracks);
   const multiDisc = discGroups.length > 1;
-  const totalTicks = tracks.reduce((sum, t) => sum + (t.RunTimeTicks ?? 0), 0);
+  const totalTicks = orderedTracks.reduce((sum, t) => sum + (t.RunTimeTicks ?? 0), 0);
   const totalRuntime = formatRuntime(totalTicks || album.RunTimeTicks);
-  const isFav = favOverride ?? Boolean(album.UserData?.IsFavorite);
-  const trackIds = tracks.map((t) => t.Id).filter((tid): tid is string => Boolean(tid));
+  const baseFav = Boolean(album.UserData?.IsFavorite);
+  const isFav =
+    favOverride && favOverride.id === (album.Id ?? '') && favOverride.base === baseFav
+      ? favOverride.value
+      : baseFav;
+  const trackIds = orderedTracks.map((t) => t.Id).filter((tid): tid is string => Boolean(tid));
 
   const handleToggleFav = async () => {
-    if (!api || !userId || !album.Id) return;
+    if (!api || !userId || !album.Id || favBusyRef.current) return;
+    const targetId = album.Id;
     const nextVal = !isFav;
-    setFavOverride(nextVal);
+    favBusyRef.current = true;
+    setFavBusy(true);
+    setFavOverride({ id: targetId, base: baseFav, value: nextVal });
     try {
-      await toggleMusicFavorite(api, userId, album.Id, nextVal);
+      await toggleMusicFavorite(api, userId, targetId, nextVal);
       void queryClient.invalidateQueries({ queryKey: musicQueryKeys.all });
       notify(nextVal ? `Saved "${album.Name}" to Favorite Albums` : 'Removed album from Favorites', {
         tone: 'success',
         persistent: false
       });
     } catch {
-      setFavOverride(null);
+      setFavOverride((curr) => (curr?.id === targetId ? null : curr));
+      notify('Unable to update Favorites right now.', { tone: 'error', persistent: false });
+    } finally {
+      favBusyRef.current = false;
+      setFavBusy(false);
     }
   };
 
@@ -187,7 +205,7 @@ function AlbumDetailContent({ albumId }: { albumId: string }) {
                 <span className="font-semibold text-text-primary">{artistName}</span>
               )}
               {' · '}
-              {tracks.length} {tracks.length === 1 ? 'track' : 'tracks'}
+              {orderedTracks.length} {orderedTracks.length === 1 ? 'track' : 'tracks'}
               {totalRuntime ? ` · ${totalRuntime}` : ''}
               {multiDisc ? ` · ${discGroups.length} discs` : ''}
             </p>
@@ -198,10 +216,10 @@ function AlbumDetailContent({ albumId }: { albumId: string }) {
 
             <div className="flex flex-wrap items-center gap-2.5 pt-2">
               <Button
-                disabled={tracks.length === 0}
+                disabled={orderedTracks.length === 0}
                 onClick={() => {
                   setShuffle(false);
-                  playQueue(tracks, 0);
+                  playQueue(orderedTracks, 0);
                 }}
               >
                 <Play className="size-4" fill="currentColor" aria-hidden="true" />
@@ -209,16 +227,21 @@ function AlbumDetailContent({ albumId }: { albumId: string }) {
               </Button>
               <Button
                 variant="glass"
-                disabled={tracks.length === 0}
+                disabled={orderedTracks.length === 0}
                 onClick={() => {
                   setShuffle(true);
-                  playQueue(tracks, Math.floor(Math.random() * tracks.length));
+                  playQueue(orderedTracks, Math.floor(Math.random() * orderedTracks.length));
                 }}
               >
                 <Shuffle className="size-4" aria-hidden="true" />
                 <span>Shuffle</span>
               </Button>
-              <Button variant="secondary" onClick={() => void handleToggleFav()}>
+              <Button
+                variant="secondary"
+                disabled={favBusy}
+                aria-pressed={isFav}
+                onClick={() => void handleToggleFav()}
+              >
                 <Heart
                   className={isFav ? 'size-4 text-error' : 'size-4'}
                   fill={isFav ? 'currentColor' : 'none'}
@@ -259,7 +282,7 @@ function AlbumDetailContent({ albumId }: { albumId: string }) {
                     key={track.Id ?? idx}
                     track={track}
                     index={idx}
-                    queueContext={tracks}
+                    queueContext={orderedTracks}
                     showArtwork={false}
                   />
                 );

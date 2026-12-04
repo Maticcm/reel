@@ -47,6 +47,22 @@ function MusicFavoritesContent() {
   const data = favQuery.data;
   const totalCount =
     (data?.tracks.length ?? 0) + (data?.albums.length ?? 0) + (data?.artists.length ?? 0);
+  const visibleCount =
+    tab === 'all'
+      ? totalCount
+      : tab === 'tracks'
+        ? (data?.tracks.length ?? 0)
+        : tab === 'albums'
+          ? (data?.albums.length ?? 0)
+          : (data?.artists.length ?? 0);
+  const emptyHeading =
+    tab === 'tracks'
+      ? 'No favorite songs yet'
+      : tab === 'albums'
+        ? 'No favorite albums yet'
+        : tab === 'artists'
+          ? 'No favorite artists yet'
+          : 'No favorite songs, albums, or artists yet';
 
   return (
     <div className="mx-auto w-full max-w-[1500px] px-4 pt-24 pb-16 sm:px-6 lg:px-10 space-y-8">
@@ -86,6 +102,7 @@ function MusicFavoritesContent() {
                 size="custom"
                 key={id}
                 type="button"
+                aria-pressed={tab === id}
                 onClick={() => setTab(id)}
                 className={cn(
                   'rounded-full border px-3.5 py-1 text-xs font-medium cursor-pointer transition-colors',
@@ -129,16 +146,33 @@ function MusicFavoritesContent() {
 
       {favQuery.isLoading ? (
         <Skeleton className="h-64 w-full rounded-[var(--radius-panel)]" />
+      ) : favQuery.isError && !favQuery.isFetching ? (
+        <LiquidGlassSurface
+          tier="subtle"
+          glassQuality={glassQuality}
+          role="alert"
+          className="rounded-[var(--radius-panel)] border border-error/35 p-8 text-center space-y-3"
+        >
+          <p className="text-base font-medium text-error">Unable to load your saved music</p>
+          <p className="text-sm text-text-muted">
+            {favQuery.error instanceof Error
+              ? favQuery.error.message
+              : 'Check your Jellyfin connection and try again.'}
+          </p>
+          <Button type="button" variant="secondary" size="sm" onClick={() => void favQuery.refetch()}>
+            Retry
+          </Button>
+        </LiquidGlassSurface>
       ) : null}
 
-      {!favQuery.isLoading && totalCount === 0 ? (
+      {!favQuery.isLoading && !favQuery.isError && visibleCount === 0 ? (
         <LiquidGlassSurface
           tier="subtle"
           glassQuality={glassQuality}
           className="rounded-[var(--radius-panel)] p-8 text-center"
         >
           <p className="text-base font-medium text-text-primary">
-            No favorite songs, albums, or artists yet
+            {emptyHeading}
           </p>
           <p className="mt-1 text-sm text-text-muted">
             Click the heart icon on any track, album, or artist to build your collection.

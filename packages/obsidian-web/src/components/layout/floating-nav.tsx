@@ -65,6 +65,7 @@ export function FloatingNav() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [scrolled, setScrolled] = useState(false);
+  const [failedAvatarUrl, setFailedAvatarUrl] = useState<string | null>(null);
   const rafRef = useRef<number | null>(null);
 
   const glassQuality = usePreferencesStore((s) => s.glassQuality);
@@ -103,6 +104,7 @@ export function FloatingNav() {
     server && session
       ? getUserAvatarUrl(server.url, session.accessToken, user)
       : null;
+  const showAvatarImg = Boolean(avatarUrl && failedAvatarUrl !== avatarUrl);
 
   useEffect(() => {
     const updateScrollState = () => {
@@ -199,10 +201,11 @@ export function FloatingNav() {
                       'transition-[border-color,transform] duration-150 ease-out active:scale-[0.96] hover:border-white/30 cursor-pointer'
                     )}
                   >
-                    {avatarUrl ? (
+                    {showAvatarImg ? (
                       <img
-                        src={avatarUrl}
+                        src={avatarUrl!}
                         alt={user?.Name ?? 'Profile'}
+                        onError={() => setFailedAvatarUrl(avatarUrl)}
                         className="size-full object-cover"
                       />
                     ) : (

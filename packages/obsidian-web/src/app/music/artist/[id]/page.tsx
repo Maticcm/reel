@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useState } from 'react';
+import { use, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Heart, Play, Radio, Shuffle, User } from 'lucide-react';
@@ -34,7 +34,7 @@ export default function ArtistDetailPage({
   const { id } = use(params);
   return (
     <AuthGuard>
-      <ArtistDetailContent artistId={id} />
+      <ArtistDetailContent key={id} artistId={id} />
     </AuthGuard>
   );
 }
@@ -49,7 +49,13 @@ function ArtistDetailContent({ artistId }: { artistId: string }) {
   const setShuffle = useMusicPlayerStore((s) => s.setShuffle);
 
   const [showAllTracks, setShowAllTracks] = useState(false);
-  const [favOverride, setFavOverride] = useState<boolean | null>(null);
+  const [favOverride, setFavOverride] = useState<{
+    id: string;
+    base: boolean;
+    value: boolean;
+  } | null>(null);
+  const [favBusy, setFavBusy] = useState(false);
+  const favBusyRef = useRef(false);
 
   const userId = session?.user.Id;
 
@@ -92,17 +98,32 @@ function ArtistDetailContent({ artistId }: { artistId: string }) {
   const { artist, topTracks, albums, similarArtists } = data;
   const art = getItemImageUrl(server?.url, session?.accessToken, artist, undefined, { maxWidth: 960 });
   const visibleTracks = showAllTracks ? topTracks : topTracks.slice(0, 8);
-  const isFav = favOverride ?? Boolean(artist.UserData?.IsFavorite);
+  const baseFav = Boolean(artist.UserData?.IsFavorite);
+  const isFav =
+    favOverride && favOverride.id === (artist.Id ?? '') && favOverride.base === baseFav
+      ? favOverride.value
+      : baseFav;
 
   const handleToggleFav = async () => {
-    if (!api || !userId || !artist.Id) return;
+    if (!api || !userId || !artist.Id || favBusyRef.current) return;
+    const targetId = artist.Id;
     const nextVal = !isFav;
-    setFavOverride(nextVal);
+    favBusyRef.current = true;
+    setFavBusy(true);
+    setFavOverride({ id: targetId, base: baseFav, value: nextVal });
     try {
-      await toggleMusicFavorite(api, userId, artist.Id, nextVal);
+      await toggleMusicFavorite(api, userId, targetId, nextVal);
       void queryClient.invalidateQueries({ queryKey: musicQueryKeys.all });
+      notify(nextVal ? `Saved "${artist.Name}" to Favorite Artists` : 'Removed artist from Favorites', {
+        tone: 'success',
+        persistent: false
+      });
     } catch {
-      setFavOverride(null);
+      setFavOverride((curr) => (curr?.id === targetId ? null : curr));
+      notify('Unable to update Favorites right now.', { tone: 'error', persistent: false });
+    } finally {
+      favBusyRef.current = false;
+      setFavBusy(false);
     }
   };
 
@@ -194,7 +215,12 @@ function ArtistDetailContent({ artistId }: { artistId: string }) {
                 <Shuffle className="size-4" aria-hidden="true" />
                 <span>Shuffle</span>
               </Button>
-              <Button variant="secondary" onClick={() => void handleToggleFav()}>
+              <Button
+                variant="secondary"
+                disabled={favBusy}
+                aria-pressed={isFav}
+                onClick={() => void handleToggleFav()}
+              >
                 <Heart
                   className={isFav ? 'size-4 text-error' : 'size-4'}
                   fill={isFav ? 'currentColor' : 'none'}

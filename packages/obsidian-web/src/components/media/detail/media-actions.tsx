@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bookmark, Check, EyeOff, Heart, Info, MoreHorizontal, Plus, ThumbsUp } from 'lucide-react';
@@ -29,26 +29,35 @@ export function MediaActions({ item }: { item: BaseItemDto }) {
   const togglePlayed = useWatchlistStore((state) => state.togglePlayed);
   const openQuickInfo = useUiStore((state) => state.openQuickInfo);
   const [busy, setBusy] = useState<string | null>(null);
+  const busyRef = useRef(false);
   const effective = withUserData(item, override);
   const favorite = Boolean(effective.UserData?.IsFavorite);
   const played = Boolean(effective.UserData?.Played);
   const trailer = item.RemoteTrailers?.map((entry) => safeTrailerUrl(entry.Url)).find(Boolean);
   const feedback = useMutation({
-    mutationFn: (value: 'like' | 'clear' | 'not_interested') =>
-      submitOrbitFeedback(item.Id!, value),
-    onSuccess: (_response, value) => {
+    mutationFn: (vars: { itemId: string; itemName: string; value: 'like' | 'clear' | 'not_interested' }) =>
+      submitOrbitFeedback(vars.itemId, vars.value),
+    onSuccess: (_response, vars) => {
       void client.invalidateQueries({ queryKey: orbitQueryKeys.root });
       notify(
-        value === 'like'
-          ? `ORBIT noted your interest in "${item.Name}"`
-          : value === 'clear'
+        vars.value === 'like'
+          ? `ORBIT noted your interest in "${vars.itemName}"`
+          : vars.value === 'clear'
             ? 'Recommendation feedback cleared'
-            : `Hidden "${item.Name}" from ORBIT recommendations`,
+            : `Hidden "${vars.itemName}" from ORBIT recommendations`,
         {
           tone: 'success',
-          persistent: value === 'not_interested',
-          ...(value === 'not_interested'
-            ? { actionLabel: 'Undo', onAction: () => feedback.mutate('clear') }
+          persistent: vars.value === 'not_interested',
+          ...(vars.value === 'not_interested'
+            ? {
+                actionLabel: 'Undo',
+                onAction: () =>
+                  feedback.mutate({
+                    itemId: vars.itemId,
+                    itemName: vars.itemName,
+                    value: 'clear'
+                  })
+              }
             : {})
         }
       );
@@ -56,11 +65,13 @@ export function MediaActions({ item }: { item: BaseItemDto }) {
     onError: () => notify('Unable to update recommendation feedback. Try again.', { tone: 'error' })
   });
   const perform = async (key: string, action: () => Promise<void>) => {
-    if (busy) return;
+    if (busyRef.current) return;
+    busyRef.current = true;
     setBusy(key);
     try {
       await action();
     } finally {
+      busyRef.current = false;
       setBusy(null);
     }
   };
@@ -122,18 +133,35 @@ export function MediaActions({ item }: { item: BaseItemDto }) {
             Technical file specifications
           </DropdownMenuItem>
           <DropdownMenuSeparator className="my-1 h-px bg-white/10" />
-          <DropdownMenuItem disabled={feedback.isPending} onSelect={() => feedback.mutate('like')}>
+          <DropdownMenuItem
+            disabled={!item.Id || feedback.isPending}
+            onSelect={() =>
+              item.Id && feedback.mutate({ itemId: item.Id, itemName: item.Name ?? 'Title', value: 'like' })
+            }
+          >
             <ThumbsUp className="size-4" aria-hidden="true" />
             Recommend more like this
           </DropdownMenuItem>
           <DropdownMenuItem
-            disabled={feedback.isPending}
-            onSelect={() => feedback.mutate('not_interested')}
+            disabled={!item.Id || feedback.isPending}
+            onSelect={() =>
+              item.Id &&
+              feedback.mutate({
+                itemId: item.Id,
+                itemName: item.Name ?? 'Title',
+                value: 'not_interested'
+              })
+            }
           >
             <EyeOff className="size-4" aria-hidden="true" />
             Not interested
           </DropdownMenuItem>
-          <DropdownMenuItem disabled={feedback.isPending} onSelect={() => feedback.mutate('clear')}>
+          <DropdownMenuItem
+            disabled={!item.Id || feedback.isPending}
+            onSelect={() =>
+              item.Id && feedback.mutate({ itemId: item.Id, itemName: item.Name ?? 'Title', value: 'clear' })
+            }
+          >
             Clear recommendation feedback
           </DropdownMenuItem>
         </DropdownMenuContent>

@@ -33,7 +33,7 @@ export default function PlaylistDetailPage({
   const { id } = use(params);
   return (
     <AuthGuard>
-      <PlaylistDetailContent playlistId={id} />
+      <PlaylistDetailContent key={id} playlistId={id} />
     </AuthGuard>
   );
 }
