@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 24 — Live Integration Hunt (https://video.maticcm.com)`
+- **Current cycle**: `Cycle 25 — Live Integration Hunt (https://video.maticcm.com)`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`
-- **Next free Bug ID for any agent**: `BH-64`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`
+- **Next free Bug ID for any agent**: `BH-65`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-63 fixed, verified (Vitest 48/48 files 200/200 tests + live volume-0 Unmute/+30s pill/movies refine/search Back 0 HTTP/console errors), and pushed (fbadd98) to origin/main — ready for Cycle 25` (Updated `2026-12-05 08:02 CET`)
-- **Claimed files**: `None active (BH-63 files released)`
+- **Status**: `BH-64 fixed, verified (Vitest 48/48 files 201/201 tests + live Combobox/Hero/Settings menu/My List sort/Compatibility transcode round-trip 0 HTTP/console errors), and pushed (02ebfa3) to origin/main — ready for Cycle 26` (Updated `2026-12-05 08:08 CET`)
+- **Claimed files**: `None active (BH-64 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -636,3 +636,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/player/video-player.tsx` and `packages/obsidian-web/src/components/__tests__/video-player.test.tsx` (+2 tests).
 - **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 200/200 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-cycle24-probe-a1.mjs`, exit 0) confirmed unmuting from zero restored `volume: 0.1`, `muted: false` with button label `"Mute"`, `Shift+ArrowRight` displayed `"+30s"` alongside `31.616s` seek, landscape `667x375` Chapters & Queue popover stayed inside viewport (`rectBottom: 325.5 <= 375`), `/movies` `1990s` (`36 -> 7`) + `4K` (`0`) + `Clear` (`36`) worked cleanly, and `/search?q=Fast&genre=Action` -> Item -> `goBack()` restored URL, query input, and `4` results with `0` console/page/HTTP `>=400` errors. Also completed `live-cycle23-audit-a1.mjs` (exit 0) verifying invalid-server `/login` recovery, Cast search `Clear filters` heading reset, `/` Quick Search, Personalization `Tune taste seeds` & `Detailed behavioral learning` persistence, Player `Chapters & Queue` jump (`859.817s`) & Up Next click, and `/library/[id]`.
 - **GitHub** Fix commit `fbadd98b3783f08dcb4a79ede2a67411b0966599` (`fbadd98`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #1 Cycle 25 — BH-64
+
+- **Severity** P3. Reproduced live 2026-12-05 07:57 CET.
+- **Reproduction** Open the **Genre** Combobox on `/movies`, `/series`, or `/library/[id]`: its search input rendered placeholder `"Search options?"`, and reopening the Combobox after selecting `"Action"` reset the active keyboard option to index `0` (`"All genres"`), so pressing `Enter` immediately wiped `"Action"` back to `"All genres"`.
+- **Cause and fix** In `packages/obsidian-web/src/components/ui/combobox.tsx`, replaced `"Search options?"` with `"Search options…"`, initialized `active` in `onOpenChange` to the index of the currently selected enabled option (falling back to `0`), synced `onPointerMove` onto enabled option rows, and guarded `scrollIntoView` with optional chaining (`?.scrollIntoView?.(...)`) for layoutless DOM environments.
+- **Modified files** `packages/obsidian-web/src/components/ui/combobox.tsx` and `packages/obsidian-web/src/components/__tests__/cycle12-ui-regressions.test.tsx` (+1 test).
+- **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 201/201 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-bh64-cycle25-a1.mjs`, exit 0) confirmed `"Search options…"` placeholder, reopening after selecting `"Action"` preserved `"Action"` on `Enter` and advanced cleanly to `"Adventure"` on `ArrowDown + Enter`, Hero Billboard pause/slide/resume worked across 5 slides, Header Account menu -> `Settings` loaded `/settings`, `/my-list` Sort radios (`A–Z`, `Year`, `Order`) switched cleanly, and `Switch to compatibility transcode` -> `Return to direct play auto-detect` resumed active video playback with `0` console/page/HTTP `>=400` errors.
+- **GitHub** Fix commit `02ebfa37cd4c1e5c139ca7f082cde51dd1e8d661` (`02ebfa3`) pushed to `origin/main` and verified by fetching `origin/main`.
