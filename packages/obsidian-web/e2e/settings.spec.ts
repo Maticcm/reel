@@ -81,6 +81,40 @@ test('Account connection details and actions fit with enlarged text', async ({ p
   }
 });
 
+test('Account sign-out confirmation keeps Cancel visible with enlarged text', async ({ page }) => {
+  await installMediaFixture(page);
+  for (const viewport of [{ width: 320, height: 568 }, { width: 422, height: 195 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/settings?section=account');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const opener = page.getByRole('button', { name: 'Sign out', exact: true });
+    await opener.press('Enter');
+
+    const dialog = page.getByRole('alertdialog');
+    const cancel = dialog.getByRole('button', { name: 'Cancel' });
+    const confirm = dialog.getByRole('button', { name: 'Sign out', exact: true });
+    await expect(cancel).toBeFocused();
+    await expect(cancel).toBeInViewport({ ratio: 0.99 });
+    await expect.poll(() => dialog.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(1);
+    if (viewport.height === 195) {
+      const details = dialog.getByRole('group', { name: 'Confirmation details' });
+      await page.keyboard.press('Shift+Tab');
+      await expect(details).toBeFocused();
+      await page.keyboard.press('PageDown');
+      await expect.poll(() => details.evaluate((region) => region.scrollTop)).toBeGreaterThan(0);
+      await page.keyboard.press('Tab');
+      await expect(cancel).toBeFocused();
+      await expect(cancel).toBeInViewport({ ratio: 0.99 });
+    }
+    await page.keyboard.press('Tab');
+    await expect(confirm).toBeFocused();
+    await expect(confirm).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+});
+
 test('mobile Settings names and summaries fit with enlarged text', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await installMediaFixture(page);

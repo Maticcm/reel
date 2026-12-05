@@ -38,12 +38,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 51
-- **Claimed IDs** None
-- **Stage** Investigating
+- **Claimed IDs** BH-A3-041
+- **Stage** Publishing
 - **Scope** Live sign-out confirmation clips the focused Cancel button with enlarged text
-- **Reserved files** None
-- **Last updated** 2026-12-05 13:35:25 +01:00
-- **Next** Compare layouts that keep Cancel visible on entry and allow the dialog text to wrap.
+- **Reserved files** `packages/obsidian-web/src/components/ui/alert-dialog.tsx`, `packages/obsidian-web/src/components/settings/account-section.tsx`, `packages/obsidian-web/e2e/settings.spec.ts`
+- **Last updated** 2026-12-05 13:39:29 +01:00
+- **Next** Verify the GitHub push and release the Account confirmation files.
 
 ## Executive summary
 
@@ -975,3 +975,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live reproduced** With a 200% root font, opening the Account sign-out confirmation focused Cancel, but it was partially outside the dialog's visible scroll area at 320×568, 390×844, 422×195, and 568×320. At 320×568 the dialog also overflowed horizontally by 48 px. Tab reached the confirmation action and Escape restored focus to the opener at each size. At 320×568 with regular text, both buttons fit. Sign-out was never confirmed.
 - **Evidence** Agent #3 evidence includes `cycle51-account-confirmation-320-200.png` and `cycle51-account-confirmation-422-200.png`.
+
+### BH-A3-041 | Keep Account confirmation actions visible at enlarged text sizes
+
+- **Severity** Medium. In the sign-out confirmation at 200% root text, Cancel received initial focus below the visible scroll area. At 320×568 the dialog also overflowed horizontally by 48 px. The Chromium fixture found zero visible area for the focused Cancel button.
+- **Fix** Give Account confirmations a fixed action footer and an independently scrollable, keyboard-focusable explanation. Allow dialog text to wrap and fit the actions side by side in short viewports. Cancel retains initial focus.
+- **Live verified** Chromium showed both buttons and no horizontal overflow at 320×568, 390×844, 422×195, and 568×320 with enlarged text, and at 320×568 with regular text. Escape restored focus to the opener. The remove-server confirmation passed at 320×568 and 422×195 using a synthetic saved server in the test browser. No sign-out or removal was confirmed.
+- **Fixture verified** Chromium, Firefox, and WebKit passed the focus and visibility assertions, including Shift+Tab and Page Down to scroll the explanation at 422×195. Ten Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Evidence** Compare `cycle51-account-confirmation-422-200.png` and `cycle51-account-confirmation-after-422-200.png`. The branch builds on the Account layout changes in BH-A3-040.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-041`.

@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, type ComponentProps } from 'react';
+import { useRef, type ComponentProps, type ReactNode } from 'react';
 import { AlertDialog as Primitive } from 'radix-ui';
 import { cn } from '@/lib/utils';
 
@@ -13,8 +13,9 @@ export { DialogHeader, DialogFooter } from './dialog';
 export function AlertDialogContent({
   className,
   children,
+  footer,
   ...props
-}: ComponentProps<typeof Primitive.Content>) {
+}: ComponentProps<typeof Primitive.Content> & { footer?: ReactNode }) {
   const returnFocus = useRef<HTMLElement | null>(null);
   return (
     <Primitive.Portal>
@@ -42,12 +43,27 @@ export function AlertDialogContent({
           }
         }}
         className={cn(
-          'reel-overlay fixed left-1/2 top-1/2 z-[var(--z-dialog)] w-[min(calc(100%-2rem),32rem)] max-h-[85dvh] -translate-x-1/2 -translate-y-1/2 overflow-y-auto overscroll-contain rounded-[var(--radius-dialog)] p-6 sm:p-7 obsidian-anim-dialog',
+          'reel-overlay fixed left-1/2 top-1/2 z-[var(--z-dialog)] w-[min(calc(100%-2rem),32rem)] max-h-[85dvh] -translate-x-1/2 -translate-y-1/2 rounded-[var(--radius-dialog)] obsidian-anim-dialog',
+          footer
+            ? 'flex w-[min(calc(100%-32px),32rem)] flex-col gap-[min(1rem,3dvh)] overflow-hidden wrap-anywhere p-[min(1.5rem,4vw,4dvh)] [@media(max-height:360px)]:max-h-[calc(100dvh-24px)]'
+            : 'overflow-y-auto overscroll-contain p-6 sm:p-7',
           className
         )}
         {...props}
       >
-        {children}
+        {footer ? (
+          <>
+            <div
+              role="group"
+              aria-label="Confirmation details"
+              tabIndex={0}
+              className="min-h-0 overflow-y-auto overscroll-contain focus-visible:-outline-offset-2!"
+            >
+              {children}
+            </div>
+            {footer}
+          </>
+        ) : children}
       </Primitive.Content>
     </Primitive.Portal>
   );

@@ -20,6 +20,9 @@ import { revealFocusedSettingAction, SettingsRow, SettingsSection, SettingsStatu
 
 const accountActionClass = 'max-w-full whitespace-normal px-[min(0.875rem,4vw)] text-left';
 
+const confirmationFooterClass = 'mt-0 shrink-0 gap-[min(0.75rem,3vw)] [@media(max-height:360px)]:grid [@media(max-height:360px)]:grid-cols-2';
+const confirmationButtonClass = 'min-h-[44px] min-w-0 max-w-full whitespace-normal px-[min(1.25rem,4vw)] py-[min(0.625rem,8px)]';
+
 function revealFocusedAccountAction(event: FocusEvent<HTMLButtonElement>) {
   revealFocusedSettingAction(event, 'center');
 }
@@ -212,9 +215,27 @@ export function AccountSection() {
           }
         }}
       >
-        <AlertDialogContent>
-          <DialogHeader>
-            <AlertDialogTitle>Sign out of {server?.name ?? 'Jellyfin'}?</AlertDialogTitle>
+        <AlertDialogContent
+          footer={
+            <DialogFooter className={confirmationFooterClass}>
+              <AlertDialogCancel asChild>
+                <Button className={confirmationButtonClass} variant="secondary" disabled={signingOut}>
+                  Cancel
+                </Button>
+              </AlertDialogCancel>
+              <Button
+                className={confirmationButtonClass}
+                variant="destructive"
+                loading={signingOut}
+                onClick={() => void handleConfirmSignOut()}
+              >
+                Sign out
+              </Button>
+            </DialogFooter>
+          }
+        >
+          <DialogHeader className="pr-0">
+            <AlertDialogTitle className="leading-tight [@media(max-height:360px)]:text-lg [@media(max-height:360px)]:leading-tight">Sign out of {server?.name ?? 'Jellyfin'}?</AlertDialogTitle>
             <AlertDialogDescription>
               This ends your current session for {username} on this browser. Your synced My List and server media remain intact.
             </AlertDialogDescription>
@@ -223,21 +244,6 @@ export function AccountSection() {
           {signOutError ? (
             <SettingsStatusBanner tone="error" title={signOutError} className="mt-4" />
           ) : null}
-
-          <DialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant="secondary" disabled={signingOut}>
-                Cancel
-              </Button>
-            </AlertDialogCancel>
-            <Button
-              variant="destructive"
-              loading={signingOut}
-              onClick={() => void handleConfirmSignOut()}
-            >
-              Sign out
-            </Button>
-          </DialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
@@ -247,29 +253,33 @@ export function AccountSection() {
           if (!open) setServerToRemove(null);
         }}
       >
-        <AlertDialogContent>
-          <DialogHeader>
-            <AlertDialogTitle>Remove saved server {serverToRemove?.name}?</AlertDialogTitle>
+        <AlertDialogContent
+          footer={
+            <DialogFooter className={confirmationFooterClass}>
+              <AlertDialogCancel asChild>
+                <Button className={confirmationButtonClass} variant="secondary">Cancel</Button>
+              </AlertDialogCancel>
+              <Button
+                className={confirmationButtonClass}
+                variant="destructive"
+                onClick={() => {
+                  if (!serverToRemove) return;
+                  removeServer(serverToRemove.url);
+                  setServerToRemove(null);
+                  notify('Saved Jellyfin server removed', { tone: 'info', persistent: false });
+                }}
+              >
+                Remove server
+              </Button>
+            </DialogFooter>
+          }
+        >
+          <DialogHeader className="pr-0">
+            <AlertDialogTitle className="leading-tight [@media(max-height:360px)]:text-lg [@media(max-height:360px)]:leading-tight">Remove saved server {serverToRemove?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
               This removes {serverToRemove?.url} and any cached credentials for that server from this browser.
             </AlertDialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant="secondary">Cancel</Button>
-            </AlertDialogCancel>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                if (!serverToRemove) return;
-                removeServer(serverToRemove.url);
-                setServerToRemove(null);
-                notify('Saved Jellyfin server removed', { tone: 'info', persistent: false });
-              }}
-            >
-              Remove server
-            </Button>
-          </DialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>
