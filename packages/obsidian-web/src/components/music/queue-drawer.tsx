@@ -43,7 +43,12 @@ export function MusicQueueDrawer() {
 
   return (
     <Sheet open={open} onOpenChange={setQueueOpen}>
-      <SheetContent hideCloseButton aria-label="Up Next Queue" className="flex flex-col !p-0">
+      <SheetContent
+        hideCloseButton
+        aria-label="Up Next Queue"
+        className="flex flex-col !p-0"
+        getFallbackFocus={() => document.getElementById('obsidian-main')}
+      >
         <SheetTitle className="sr-only">Up Next Queue</SheetTitle>
         <SheetDescription className="sr-only">
           Play, reorder, and remove queued tracks.
@@ -57,7 +62,14 @@ export function MusicQueueDrawer() {
           </div>
           <div className="flex items-center gap-1.5">
             {queue.length > 0 ? (
-              <Button variant="secondary" size="sm" onClick={() => clearQueue()}>
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  closeButtonRef.current?.focus();
+                  clearQueue();
+                }}
+              >
                 Clear
               </Button>
             ) : null}

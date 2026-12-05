@@ -12,11 +12,13 @@ export const SheetClose = DialogPrimitive.Close;
 export interface SheetContentProps extends ComponentProps<typeof DialogPrimitive.Content> {
   side?: 'right' | 'left' | 'bottom';
   hideCloseButton?: boolean;
+  getFallbackFocus?: () => HTMLElement | null;
 }
 
 export function SheetContent({
   side = 'right',
   hideCloseButton = false,
+  getFallbackFocus,
   className,
   children,
   ...props
@@ -42,9 +44,11 @@ export function SheetContent({
               : null);
         }}
         onCloseAutoFocus={(event) => {
-          if (!props.onCloseAutoFocus && returnFocus.current?.isConnected) {
+          const opener = returnFocus.current;
+          const destination = opener?.isConnected ? opener : getFallbackFocus?.();
+          if (!props.onCloseAutoFocus && destination) {
             event.preventDefault();
-            returnFocus.current.focus();
+            destination.focus({ preventScroll: destination !== opener });
           }
         }}
         className={cn(

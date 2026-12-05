@@ -504,7 +504,7 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
 }
 
 test.describe('Obsidian Music & Persistent Audio Engine', () => {
-  test('keeps focus at queue reorder boundaries and restores the paused order', async ({ page }) => {
+  test('keeps queue focus through reordering, reload, and clearing', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     try {
       await page.route('**/api/runtime-config', (route) => route.fulfill({
@@ -559,6 +559,15 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
       await expect(mini.getByText('Telemetry One', { exact: true })).toBeVisible();
       await openQueue.click();
       await expect.poll(names).toEqual(reordered);
+
+      const close = queue.getByRole('button', { name: 'Close queue', exact: true });
+      await queue.getByRole('button', { name: 'Clear', exact: true }).press('Enter');
+      await expect(queue.getByText('Your music queue is empty.')).toBeVisible();
+      await expect(mini).toBeHidden();
+      await expect(close).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(queue).toBeHidden();
+      await expect(page.getByRole('main')).toBeFocused();
     } finally {
       await mock.close();
     }
