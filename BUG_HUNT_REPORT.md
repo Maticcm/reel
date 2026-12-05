@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 32
-- **Claimed IDs** BH-A3-024
-- **Stage** Verified and preparing the GitHub push
-- **Scope** Shared music artist cards truncate distinguishing names
-- **Reserved files** packages/obsidian-web/src/components/music/music-cards.tsx, packages/obsidian-web/e2e/music.spec.ts
-- **Last updated** 2026-12-05 12:16:38 +01:00
-- **Next** Push the independently verified fix and update its report entry.
+- **Cycle** Agent #3 Cycle 33
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live Home hero keyboard controls in short viewports
+- **Reserved files** None
+- **Last updated** 2026-12-05 12:16:57 +01:00
+- **Next** Check the changing hero contents and keyboard access with reduced motion at compact landscape sizes.
 
 ## Executive summary
 
@@ -743,4 +743,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** The 12 cards fit at each checked viewport from 320×568 to 3440×1440, with zero measured name or horizontal page overflow. The artwork grid kept its aligned columns. Live recommendations can vary across requests.
 - **Fixture verified** Two fixed artist names with the same prefix failed the text-fit check before the patch and passed in Chromium, Firefox, and WebKit afterward. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/music/music-cards.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle32-artist-names-768.png` and `cycle32-after-artist-names-768.png` in the Agent #3 evidence directory.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-024`.
+- **Status** Verified and pushed as commit 87f5e748280e20008db59d189071bca6525eeaae on branch codex/reel-agent3-bh-a3-024. GitHub returned the same commit for the branch tip immediately after the push.
