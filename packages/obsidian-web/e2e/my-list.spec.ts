@@ -32,6 +32,30 @@ test('keeps keyboard selection visible in narrow collection tabs', async ({ page
   expect(await page.evaluate(() => window.scrollY)).toBe(pageScroll);
 });
 
+test('empty My List browse links stay reachable with enlarged text', async ({ page, browserName }) => {
+  await installMediaFixture(page);
+  for (const viewport of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/my-list');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await expect(page.getByText('Your My List is empty')).toBeVisible();
+
+    const movies = page.getByRole('link', { name: 'Browse Movies', exact: true });
+    const series = page.getByRole('link', { name: 'Browse Series', exact: true });
+    await expect(movies).toHaveAttribute('href', '/movies');
+    await expect(series).toHaveAttribute('href', '/series');
+
+    await movies.focus();
+    await expect(movies).toBeFocused();
+    await expect(movies).toBeInViewport({ ratio: 0.99 });
+    // Playwright's WebKit port skips links in its default Tab order.
+    if (browserName === 'webkit') await series.focus();
+    else await page.keyboard.press('Tab');
+    await expect(series).toBeFocused();
+    await expect(series).toBeInViewport({ ratio: 0.99 });
+  }
+});
+
 test('preserves My List errors and recovery after navigation prefetch', async ({ page }) => {
   const { records } = await installMediaFixture(page);
   let favoritesUnavailable = true;

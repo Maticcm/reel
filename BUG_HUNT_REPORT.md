@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 44
+- **Claimed IDs** BH-A3-034
+- **Stage** Publishing
+- **Scope** Live empty My List browse actions clip with enlarged text
+- **Reserved files** `packages/obsidian-web/src/app/my-list/page.tsx`, `packages/obsidian-web/e2e/my-list.spec.ts`
+- **Last updated** 2026-12-05 13:06:41 +01:00
+- **Next** Verify the GitHub push and release the My List files.
 
 ## Executive summary
 
@@ -873,3 +873,13 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** `packages/obsidian-web/src/app/music/artist/[id]/page.tsx` and `packages/obsidian-web/src/app/music/album/[id]/page.tsx` show a specific informational notification through the existing polite announcement region and return before touching the queue.
 - **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies the visible and announced messages, button focus, the current paused track, and unchanged two-track queue order. Ten Chromium music cases, the focused Firefox and WebKit cases, five supporting unit tests, TypeScript, ESLint, and diff checks passed. Both authenticated Chromium probes reported feedback and zero playback requests with the injected empty data.
 - **Status** Fix `85e05531a4f26840b784ed79bb5cd466d51555f7` pushed to `origin/main` and verified by fetching the remote branch.
+
+### BH-A3-034 | Fit empty My List browse links at enlarged text sizes
+
+- **Severity** Medium. With a 200% root font at 320×568 and 568×320, the fixed, non-wrapping Browse Movies and Browse Series row extended outside the viewport. Chromium's fixture showed 52% of Browse Movies at 320×568.
+- **Fix** Limit empty-state side padding on narrow screens, allow the two actions to wrap onto separate rows, and constrain each link so its label can wrap within the panel.
+- **Live verified** At 320×568, 568×320, and 720×450 with enlarged text, both links and their full labels fit inside the viewport horizontally and keyboard focus reached Browse Series. They also fit at 320×568 with regular text. No browse action was executed and no list data changed.
+- **Fixture verified** All three Chromium My List cases passed, including the new regression at two enlarged-text viewport sizes. Focused Firefox and WebKit fixtures passed. WebKit exercised programmatic focus because its Playwright port skips links in its default Tab order. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Focus follow-up** At 568×320 with 200% root text, the floating dock still covers the center of the focused Browse Series link. Its full horizontal bounds fit. The same link center is unobscured with 100% and 150% root text, and at 568×360 and 568×400 with 200% root text.
+- **Evidence** Compare `cycle44-mylist-actions-320-200.png` and `cycle44-mylist-actions-after-320-200.png`. Dock overlap is visible in `cycle45-mylist-focus-568-320-200.png`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-034`.
