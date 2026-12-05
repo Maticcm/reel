@@ -1597,6 +1597,35 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
     }
   });
 
+  test('keeps artist track titles readable beside their controls at 320 pixels', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music/artist/artist-a');
+
+      const tracks = page.getByRole('region', { name: 'Popular Tracks' });
+      const title = tracks.getByRole('button', { name: 'Telemetry One', exact: true });
+      await expect(title).toBeVisible();
+      await title.evaluate(() => document.fonts.ready.then(() => undefined));
+      expect(await title.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true);
+      for (const name of ['Play Telemetry One', 'Unfavorite Telemetry One', 'More actions for Telemetry One']) {
+        const control = tracks.getByRole('button', { name, exact: true });
+        await expect(control).toBeEnabled();
+        expect((await control.boundingBox())!.width).toBeGreaterThanOrEqual(40);
+      }
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('supports ORBIT music discovery, multi-disc albums, uninterrupted cross-route playback, now playing, queue & playlists', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     try {

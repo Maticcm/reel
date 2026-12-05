@@ -1126,3 +1126,18 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live verified** The Go to Artist command from an album track opened a real artist page. Browser Back restored the exact album offset and the original track button was visible at 320×568, 568×320, 768×1024, and 1440×900. No track was played and no account data changed.
 - **Evidence** Agent #3 evidence includes `cycle28-track-back-320.png` and the other responsive captures.
+
+### BH-A3-022 | Keep Popular Songs track titles readable at compact widths
+
+- **Severity** High, compact layout. At 320×568 in Chromium, all eight Popular Songs title buttons measured 18 CSS px wide. Open an artist, scroll to Popular Songs, and compare the title beside the row's artwork and control buttons. Even the shortest title clipped.
+- **Cause and fix** Track rows allocated fixed space to artwork and three controls. At compact widths, the remaining space could not hold a recognizable title. The row now uses its container width to hide the thumbnail when space is tight and allows the title to wrap in compact rows. Playback, favorite, and menu controls retain their sizes.
+- **Live verified** All eight sampled titles fit with no horizontal page overflow at 320×568, 375×667, 390×844, 430×932, 568×320, 640×450, 768×1024, 1440×900, 3440×1440, and 3840×2160. See All and Show Less kept keyboard focus and the expected row count. The mirrored Popular Songs region kept its controls clear of the title at 320 and 1440 CSS px.
+- **Limits** The 640×450 viewport approximated the layout dimensions of a 1280×900 window at 200% zoom. Actual browser zoom and translated text were outside this check. No playback or account changes were triggered.
+- **Fixture verified** The 320 px regression failed before the patch and passed on Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/music/track-row.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle29-artist-tracks-320.png` and `cycle29-after-artist-tracks-320.png` in the Agent #3 evidence directory.
+- **Status** Verified and pushed as commit 0d4964e60cbf3be50083de22ad3ecf62f8afb863 on branch codex/reel-agent3-bh-a3-022. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 30 | Live Popular Songs repeated titles
+
+- **Live verified** The sampled artist's Popular Songs response contained 25 track records and 25 unique Jellyfin IDs. Five pairs shared the visible title, artist, album and track number, with identical exact runtimes and album IDs. Reel presented each distinct catalog record once.
+- **Scope** The probe compared the live response with the displayed rows. It made no account changes. The catalog records alone do not establish whether the audio files are equivalent.
