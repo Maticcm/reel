@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useRef, useState, type RefObject } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ListPlus, Plus } from 'lucide-react';
 import { ReelCompactLoader } from '@/components/brand/reel-loader';
@@ -27,12 +27,14 @@ export function AddToPlaylistDialog({
   open,
   onOpenChange,
   trackIds,
-  trackLabel
+  trackLabel,
+  returnFocusRef
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   trackIds: string[];
   trackLabel?: string;
+  returnFocusRef?: RefObject<HTMLButtonElement | null>;
 }) {
   const queryClient = useQueryClient();
   const api = useAuthStore((s) => s.getApi());
@@ -85,7 +87,17 @@ export function AddToPlaylistDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md">
+      <DialogContent
+        className="max-w-md"
+        {...(returnFocusRef && {
+          onCloseAutoFocus: (event: Event) => {
+            const trigger = returnFocusRef.current;
+            if (!trigger?.isConnected) return;
+            event.preventDefault();
+            trigger.focus({ preventScroll: true });
+          }
+        })}
+      >
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <ListPlus className="size-4 text-accent" aria-hidden="true" />

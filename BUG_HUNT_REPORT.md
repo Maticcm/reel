@@ -1112,3 +1112,17 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live verified** Searching for a title selected from the live Music catalog produced an album result. Opening the album and using Back restored the query and the same album at 320×568, 568×320, and 1440×900. The scroll position returned to 56 px, 340 px, and 0 px respectively, matching its position before navigation.
 - **Evidence** Agent #3 evidence includes `cycle26-music-back-320.png` and the other responsive captures. No account data changed.
+
+### BH-A3-021 | Restore the track menu button after Add to Playlist closes
+
+- **Severity** Medium. On tablet and desktop, Escape or Close after opening Add to Playlist from a track menu could leave keyboard focus on the page body.
+- **Cause and fix** When the dialog opens during the menu exit, generic restoration can capture the transient menu item. The row now supplies the original More actions button as the dialog's return target. The album-wide direct trigger continues to use the dialog's built-in focus restoration.
+- **Live verified** Add to Playlist opened via keyboard and restored focus to the same track button at 320×568, 568×320, 768×1024, and 1440×900. The dialog fit each viewport. No playlist changes were submitted.
+- **Fixture verified** A longer menu exit animation made the focus loss reproducible before the change. The new test checks Escape and Close, and verifies the album-wide direct trigger. It passed in Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/music/track-row.tsx`, `packages/obsidian-web/src/components/music/add-to-playlist-dialog.tsx`, and `packages/obsidian-web/e2e/music.spec.ts`. Agent #3 evidence includes `BH-A3-021-before` and `cycle27-after-playlist-focus-1440.png`.
+- **Status** Verified and pushed as commit 5fc8b9767f33eea71456f5126521827bc5744ecd on branch codex/reel-agent3-bh-a3-021. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 28 | Live track menu to artist and back
+
+- **Live verified** The Go to Artist command from an album track opened a real artist page. Browser Back restored the exact album offset and the original track button was visible at 320×568, 568×320, 768×1024, and 1440×900. No track was played and no account data changed.
+- **Evidence** Agent #3 evidence includes `cycle28-track-back-320.png` and the other responsive captures.
