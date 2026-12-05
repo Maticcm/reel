@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useUiStore } from '@/store/ui-store';
 import { SearchExperience } from './search-experience';
 export function CommandSearchModal() {
@@ -28,6 +28,9 @@ export function CommandSearchModal() {
       <DialogContent ref={content} className="reel-search-dialog max-w-2xl">
         <DialogHeader>
           <DialogTitle>Search your library</DialogTitle>
+          <DialogDescription className="sr-only">
+            Search movies, series, episodes, and music across your Jellyfin library.
+          </DialogDescription>
         </DialogHeader>
         {open && <SearchExperience compact onNavigate={() => setOpen(false)} />}
       </DialogContent>

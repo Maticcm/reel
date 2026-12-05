@@ -87,6 +87,11 @@ interface ActiveFormatting {
   underline: boolean;
 }
 
+const CAPTION_TAG_SPLIT_PATTERN =
+  /(<\/?(?:i|b|u|v|c|lang|ruby|rt|font)(?:\.[^>\s]*|\s[^>]*)?>|<\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d+)?>)/gi;
+const CAPTION_TAG_EXACT_PATTERN =
+  /^(?:<\/?(?:i|b|u|v|c|lang|ruby|rt|font)(?:\.[^>\s]*|\s[^>]*)?>|<\d{1,2}:\d{2}(?::\d{2})?(?:[.,]\d+)?>)$/i;
+
 function parseLineTokens(
   line: string,
   state: ActiveFormatting
@@ -95,14 +100,13 @@ function parseLineTokens(
   let detectedSpeaker: string | undefined;
 
   // Match inline VTT/SRT styling tags (`<i>`, `<b>`, `<u>`, `<v Name>`, `<c.*>`, `<font ...>`)
-  // and ignore WebVTT timestamp tags `<00:01:02.000>`.
-  const tagPattern = /(<\/?[^>]+>)/g;
-  const parts = line.split(tagPattern);
+  // and WebVTT timestamp tags `<00:01:02.000>` while preserving literal `<` / `>` comparisons.
+  const parts = line.split(CAPTION_TAG_SPLIT_PATTERN);
 
   for (const part of parts) {
     if (!part) continue;
 
-    if (part.startsWith('<') && part.endsWith('>')) {
+    if (CAPTION_TAG_EXACT_PATTERN.test(part)) {
       const inner = part.slice(1, -1).trim();
       const lower = inner.toLowerCase();
 
@@ -267,10 +271,7 @@ export function parseSubtitleText(
 
     if (
       isLikelyVtt &&
-      (rawBlock.startsWith('WEBVTT') ||
-        rawBlock.startsWith('NOTE') ||
-        rawBlock.startsWith('STYLE') ||
-        rawBlock.startsWith('REGION'))
+      /^(?:WEBVTT|NOTE|STYLE|REGION)(?:\s|$)/.test(rawBlock)
     ) {
       continue;
     }

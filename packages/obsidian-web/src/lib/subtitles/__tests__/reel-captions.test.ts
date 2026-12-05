@@ -214,4 +214,32 @@ describe('Reel Captions config, typography, and video bounds', () => {
     // Silent gap after all cues returns empty cleanly
     expect(findActiveCues(cues, 350)).toEqual([]);
   });
+
+  it('BH-69: preserves literal angle brackets in dialogue and parses VTT cue IDs starting with NOTE/STYLE', () => {
+    const vtt = `WEBVTT
+
+NOTE standalone comment block ignored
+
+STYLE
+::cue { color: white; }
+
+NOTE-1
+00:00:01.000 --> 00:00:04.000
+<v Maya>If x < 5 and y > 2, pick <i>A</i>.</v>
+
+STYLE_2
+00:00:05.000 --> 00:00:08.000
+<00:00:05.200><c.yellow><font color="#fff">&lt;3 you &gt; all and x < 10 > 1</font></c>`;
+
+    const cues = parseSubtitleText(vtt, 'vtt');
+    expect(cues).toHaveLength(2);
+
+    expect(cues[0]?.id).toBe('3:NOTE-1');
+    expect(cues[0]?.speaker).toBe('Maya');
+    expect(cues[0]?.plainText).toBe('If x < 5 and y > 2, pick A.');
+    expect(cues[0]?.lines[0]?.some((seg) => seg.italic && seg.text === 'A')).toBe(true);
+
+    expect(cues[1]?.id).toBe('4:STYLE_2');
+    expect(cues[1]?.plainText).toBe('<3 you > all and x < 10 > 1');
+  });
 });
