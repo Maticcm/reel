@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { fulfillMedia, installMediaFixture, MEDIA_SERVER, movie } from './fixtures/media-detail';
 
 const VISUAL_DIR = path.resolve(import.meta.dirname, '../test-results/visual');
 
@@ -688,6 +689,44 @@ test('live runtime config connects to configured Jellyfin server without errors 
   expect(hasOverflow).toBe(false);
   expect(errors).toEqual([]);
   expect(consoleErrors).toEqual([]);
+});
+
+test('updates the Featured title and its actions in the same render', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await installMediaFixture(page);
+  await page.route(`${MEDIA_SERVER}/Items/Latest?**`, (route) =>
+    fulfillMedia(route, {
+      json: [movie, { ...movie, Id: 'second-feature', Name: 'Second Feature' }]
+    })
+  );
+  await page.goto('/');
+
+  const featured = page.getByRole('region', { name: 'Featured media' });
+  const title = featured.getByRole('heading', { level: 1 });
+  await expect(title).toHaveText(movie.Name!);
+  await featured.evaluate((region, name) => {
+    const expected = new Map([[name, 'film'], ['Second Feature', 'second-feature']]);
+    const observer = new MutationObserver(() => {
+      const currentTitle = region.querySelector('h1')?.textContent ?? '';
+      const id = expected.get(currentTitle);
+      const info = region.querySelector('a[href^="/item/"]')?.getAttribute('href');
+      const play = region.querySelector('a[href^="/watch/"]')?.getAttribute('href');
+      const list = region.querySelector('button[aria-label$="My List"]')?.getAttribute('aria-label');
+      if (id && (info !== `/item/${id}` || !play?.startsWith(`/watch/${id}`) || !list?.includes(currentTitle))) {
+        region.setAttribute('data-test-action-mismatch', currentTitle);
+        observer.disconnect();
+      }
+    });
+    observer.observe(region, { subtree: true, childList: true, attributes: true, attributeFilter: ['href', 'aria-label'] });
+  }, movie.Name!);
+
+  const next = featured.getByRole('button', { name: 'Show Second Feature' });
+  await next.press('Enter');
+  await expect(title).toHaveText('Second Feature');
+  await expect(featured.getByRole('link', { name: 'More info' })).toHaveAttribute('href', '/item/second-feature');
+  await expect(next).toBeFocused();
+  expect(await featured.getAttribute('data-test-action-mismatch')).toBeNull();
 });
 
 test('full Obsidian E2E: Apple TV login, Movies/Series non-looping loads, Liquid Glass menus, Embla carousel, typography, and viewports', async ({

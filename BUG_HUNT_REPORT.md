@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 34
+- **Claimed IDs** BH-A3-026
+- **Stage** Verified and preparing the GitHub push
+- **Scope** Featured controls update ahead of the visible slide title
+- **Reserved files** packages/obsidian-web/src/components/media/hero-billboard.tsx, packages/obsidian-web/e2e/obsidian.spec.ts
+- **Last updated** 2026-12-05 12:24:51 +01:00
+- **Next** Push the independently verified fix and update its report entry.
 
 ## Executive summary
 
@@ -765,3 +765,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Result** A 43-character title and the action controls fit horizontally at both sizes. The More actions control received a real tap after scrolling into view, and Escape closed the menu. The browser reported no horizontal document overflow.
 - **Verification** One Playwright Chromium touch-viewport probe against live Jellyfin passed in 4.6s. The check opened and dismissed the action menu without activating a library or playback action.
 - **GitHub** Report-only cycle. No product defect was confirmed.
+
+### BH-A3-026 | Synchronize Featured titles with their action destinations
+
+- **Severity** Medium. Selecting a slide kept the outgoing Featured title visible while More info already targeted the incoming title. The sampled mismatch spanned about 50 ms at 568×320 and 1440×900 in standard motion and 17 ms at 568×320 in reduced motion.
+- **Cause and fix** The title waited for its outgoing animation to finish while the action links updated immediately. The title now swaps with its actions and plays the incoming animation. The backdrop crossfade remains separate and slide picker focus stays in place.
+- **Live verified** Chromium captured zero mismatched frames for manual transitions at 568×320 in standard and reduced motion and at 1440×900 in standard motion. No playback or account changes occurred.
+- **Fixture verified** The DOM observer caught the mismatch before the patch and verified the title, Play, More info, and My List action labels after the patch in Chromium, Firefox, and WebKit. Two Chromium fixture tests passed. The opt-in runtime case skipped, with live data checked by the separate probe. Targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/media/hero-billboard.tsx` and `packages/obsidian-web/e2e/obsidian.spec.ts`. Agent #3 evidence includes `BH-A3-026-before` and `cycle34-after-featured-settled-568-no-preference.png`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-026`.

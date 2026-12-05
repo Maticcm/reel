@@ -215,58 +215,55 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
         className="relative z-10 mx-auto flex w-full max-w-[1680px] 2xl:max-w-[1920px] flex-col justify-end gap-6 px-4 pb-12 pt-28 sm:px-8 sm:pb-16 lg:flex-row lg:items-end lg:justify-between lg:px-12"
       >
         <div className="max-w-2xl">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={activeItem.Id}
-              initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
-              transition={{ duration: reducedMotion ? 0.1 : 0.2, ease: [0.22, 1, 0.36, 1] }}
-            >
-              <div className="hero-reveal">
-                {showLogo ? (
-                  <div className="mb-4 flex h-24 max-w-[360px] items-end">
-                    <img
-                      src={logo.url!}
-                      alt=""
-                      onError={() => setFailedLogoUrl(logo.url ?? null)}
-                      className="max-h-24 w-auto object-contain object-left drop-shadow-[0_12px_28px_rgba(0,0,0,0.8)]"
-                    />
-                    <h1 className="sr-only">{activeItem.Name}</h1>
-                  </div>
-                ) : (
-                  <h1 className="obsidian-type-hero text-text-primary text-balance drop-shadow-[0_8px_24px_rgba(0,0,0,0.75)]">
-                    {activeItem.Name}
-                  </h1>
-                )}
-              </div>
+          <motion.div
+            key={activeItem.Id}
+            initial={reducedMotion ? { opacity: 0 } : { opacity: 0, y: 6 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: reducedMotion ? 0.1 : 0.2, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <div className="hero-reveal">
+              {showLogo ? (
+                <div className="mb-4 flex h-24 max-w-[360px] items-end">
+                  <img
+                    src={logo.url!}
+                    alt=""
+                    onError={() => setFailedLogoUrl(logo.url ?? null)}
+                    className="max-h-24 w-auto object-contain object-left drop-shadow-[0_12px_28px_rgba(0,0,0,0.8)]"
+                  />
+                  <h1 className="sr-only">{activeItem.Name}</h1>
+                </div>
+              ) : (
+                <h1 className="obsidian-type-hero text-text-primary text-balance drop-shadow-[0_8px_24px_rgba(0,0,0,0.75)]">
+                  {activeItem.Name}
+                </h1>
+              )}
+            </div>
 
-              {/* Metadata Line */}
-              <div className="hero-reveal mt-4 flex flex-wrap items-center gap-2 text-sm text-text-secondary tabular-nums">
-                {activeItem.ProductionYear ? (
-                  <span className="font-medium text-text-primary">{activeItem.ProductionYear}</span>
-                ) : null}
-                {activeItem.OfficialRating ? (
-                  <Badge variant="glass">{activeItem.OfficialRating}</Badge>
-                ) : null}
-                {runtime ? <span>{runtime}</span> : null}
-                {typeof activeItem.CommunityRating === 'number' ? (
-                  <span className="inline-flex items-center gap-1 text-text-primary">
-                    <Star className="size-3.5 text-warning" fill="currentColor" aria-hidden="true" />
-                    {activeItem.CommunityRating.toFixed(1)}
-                  </span>
-                ) : null}
-                {badges.resolution ? <Badge variant="glass">{badges.resolution}</Badge> : null}
-                {badges.hdr ? <Badge variant="accent">{badges.hdr}</Badge> : null}
-              </div>
-
-              {activeItem.Overview ? (
-                <p className="hero-reveal mt-4 line-clamp-3 max-w-[60ch] text-sm sm:text-base leading-relaxed text-text-secondary text-pretty">
-                  {activeItem.Overview}
-                </p>
+            {/* Metadata Line */}
+            <div className="hero-reveal mt-4 flex flex-wrap items-center gap-2 text-sm text-text-secondary tabular-nums">
+              {activeItem.ProductionYear ? (
+                <span className="font-medium text-text-primary">{activeItem.ProductionYear}</span>
               ) : null}
-            </motion.div>
-          </AnimatePresence>
+              {activeItem.OfficialRating ? (
+                <Badge variant="glass">{activeItem.OfficialRating}</Badge>
+              ) : null}
+              {runtime ? <span>{runtime}</span> : null}
+              {typeof activeItem.CommunityRating === 'number' ? (
+                <span className="inline-flex items-center gap-1 text-text-primary">
+                  <Star className="size-3.5 text-warning" fill="currentColor" aria-hidden="true" />
+                  {activeItem.CommunityRating.toFixed(1)}
+                </span>
+              ) : null}
+              {badges.resolution ? <Badge variant="glass">{badges.resolution}</Badge> : null}
+              {badges.hdr ? <Badge variant="accent">{badges.hdr}</Badge> : null}
+            </div>
+
+            {activeItem.Overview ? (
+              <p className="hero-reveal mt-4 line-clamp-3 max-w-[60ch] text-sm sm:text-base leading-relaxed text-text-secondary text-pretty">
+                {activeItem.Overview}
+              </p>
+            ) : null}
+          </motion.div>
 
           <div className="hero-reveal mt-6 flex flex-wrap items-center gap-3">
             {encodedItemId ? (
