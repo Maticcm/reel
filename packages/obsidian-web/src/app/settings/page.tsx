@@ -331,24 +331,30 @@ export default function SettingsPage() {
 
           <nav
             aria-label="Settings categories mobile"
-            className="overflow-hidden rounded-[var(--radius-panel)] border border-white/[0.08] bg-surface/90 divide-y divide-white/[0.07]"
+            className="@container overflow-hidden rounded-[var(--radius-panel)] border border-white/[0.08] bg-surface/90 divide-y divide-white/[0.07]"
           >
             {visibleCategories.map((cat) => (
               <button
                 key={cat.id}
                 id={`settings-mobile-${cat.id}`}
                 type="button"
+                onFocus={(event) => {
+                  const category = event.currentTarget;
+                  if (category.matches(':focus-visible')) {
+                    category.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+                  }
+                }}
                 onClick={(event) => {
                   mobileTriggerId.current = event.currentTarget.id;
                   handleSelectCategory(cat.id, true);
                 }}
-                className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.04] active:bg-white/[0.07] cursor-pointer"
+                className="flex min-h-14 w-full items-center justify-between gap-3 px-[min(1rem,4vw)] py-3 text-left transition-colors hover:bg-white/[0.04] active:bg-white/[0.07] focus-visible:-outline-offset-2! cursor-pointer"
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <SettingsCategoryIcon icon={cat.icon} tone={cat.tone} />
-                  <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-[min(0.75rem,3vw)]">
+                  <SettingsCategoryIcon icon={cat.icon} tone={cat.tone} className="size-[min(2rem,32px)] [&>svg]:size-[min(1rem,16px)] @max-[10.5rem]:hidden" />
+                  <div className="min-w-0 wrap-anywhere">
                     <p className="text-sm font-medium text-text-primary">{cat.label}</p>
-                    <p className="truncate text-xs text-text-secondary">
+                    <p className="text-xs text-text-secondary">
                       {getMobileSummary(cat.id, {
                         cardDensity,
                         glassQuality,
@@ -360,7 +366,7 @@ export default function SettingsPage() {
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+                <ChevronRight className="size-[min(1rem,16px)] shrink-0 text-text-muted @max-[10.5rem]:hidden" aria-hidden="true" />
               </button>
             ))}
           </nav>

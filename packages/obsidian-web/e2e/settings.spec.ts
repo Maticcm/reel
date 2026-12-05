@@ -29,6 +29,37 @@ test('moves and restores keyboard focus when opening mobile Settings details', a
   }
 });
 
+test('mobile Settings names and summaries fit with enlarged text', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await installMediaFixture(page);
+  await page.goto('/settings');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+  const categories = page.getByRole('navigation', { name: 'Settings categories mobile' });
+  const buttons = categories.getByRole('button');
+  await expect(buttons).toHaveCount(5);
+  await expect.poll(() => buttons.locator('p').evaluateAll((labels) =>
+    Math.max(...labels.map((label) => label.scrollWidth - label.clientWidth))
+  )).toBeLessThanOrEqual(1);
+
+  await buttons.first().focus();
+  for (let index = 0; index < 5; index++) {
+    const category = buttons.nth(index);
+    if (index > 0) await page.keyboard.press('Tab');
+    await expect(category).toBeFocused();
+    await expect(category).toHaveCSS('outline-offset', '-2px');
+    await expect.poll(() => category.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })).toBe(true);
+  }
+  const integrations = categories.getByRole('button', { name: /^Integrations/ });
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Integrations', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'All Settings', exact: true }).press('Enter');
+  await expect(integrations).toBeFocused();
+});
+
 test('scrolls focused Playback controls above the mobile navigation dock', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await installMediaFixture(page);

@@ -38,12 +38,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 48
-- **Claimed IDs** None
-- **Stage** Investigating
+- **Claimed IDs** BH-A3-038
+- **Stage** Publishing
 - **Scope** Live mobile Settings category labels clip with enlarged text
-- **Reserved files** None
-- **Last updated** 2026-12-05 13:21:25 +01:00
-- **Next** Confirm the clipped names visually and compare a category row layout that allows both labels and summaries to wrap.
+- **Reserved files** `packages/obsidian-web/src/app/settings/page.tsx`, `packages/obsidian-web/e2e/settings.spec.ts`
+- **Last updated** 2026-12-05 13:25:36 +01:00
+- **Next** Verify the GitHub push and release the category files.
 
 ## Executive summary
 
@@ -933,3 +933,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live reproduced** At 320×568 with a 200% root font, all five mobile Settings category names exceeded their text columns, including Personalization by 170 px. The summaries also clipped. Four of five category names exceeded the text column at 390×844, while the names fit at 568×320 with enlarged text. At 320×568 with regular text, only two summaries clipped. Tab reached all five category buttons at every size and their centers remained hit-testable. No settings changed.
 - **Evidence** Agent #3 evidence includes `cycle48-settings-categories-320-200-2.png` and `cycle48-settings-categories-390-200-2.png`.
+
+### BH-A3-038 | Keep mobile Settings categories readable at enlarged text sizes
+
+- **Severity** Medium. At 320×568 and 200% root text, all five mobile Settings category names exceeded their text columns and their summaries clipped. The Chromium fixture measured up to 409 px of text overflow.
+- **Fix** Let category names and summaries wrap, cap decorative spacing, and hide decorative icons and chevrons when the category list is too narrow relative to the font size. Scroll keyboard-focused rows into view and keep the focus outline inside the row.
+- **Live verified** All five category names and summaries fit at 200% text at 320×568, 390×844, and 568×320, and at regular text at 320×568. All five focused category centers remained hit-testable. No settings changed.
+- **Fixture verified** The focused case passed in Chromium, Firefox, and WebKit. It covers Tab through each category, Enter to open Integrations, and focus restoration via All Settings. The initial text-only patch left a Firefox focus target obscured and covered focus in short landscape on main without the compact dock. The verified branch uses the compact navigation changes through BH-A3-037. All seven Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Evidence** Compare `cycle48-settings-categories-320-200-2.png` with `cycle48-settings-categories-after-320-200-2.png`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-038`.
