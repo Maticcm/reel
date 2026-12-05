@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Disc3, ListMusic, Music2, Play, RefreshCw, Shuffle, Sparkles } from 'lucide-react';
 import { AuthGuard } from '@/components/auth/auth-guard';
 import { ReelCompactLoader } from '@/components/brand/reel-loader';
@@ -31,6 +31,7 @@ export default function MusicHomePage() {
 }
 
 function MusicHomeContent() {
+  const queryClient = useQueryClient();
   const api = useAuthStore((s) => s.getApi());
   const server = useAuthStore(selectActiveServer);
   const session = useAuthStore(selectActiveSession);
@@ -47,13 +48,28 @@ function MusicHomeContent() {
     staleTime: 2 * 60_000
   });
 
-  const orbitMusicQuery = useQuery({
+  const orbitMusicOptions = {
     queryKey: orbitQueryKeys.musicHome(server?.url, userId),
+    retry: 1
+  };
+  const orbitMusicQuery = useQuery({
+    ...orbitMusicOptions,
     enabled: Boolean(server?.url && userId),
     queryFn: ({ signal }) => fetchOrbitMusicHome(false, signal),
-    staleTime: 2 * 60_000,
-    retry: 1
+    staleTime: 2 * 60_000
   });
+
+  const refreshPicks = async () => {
+    try {
+      await queryClient.fetchQuery({
+        ...orbitMusicOptions,
+        queryFn: ({ signal }) => fetchOrbitMusicHome(true, signal),
+        staleTime: 0
+      });
+    } catch {
+      // The observed query renders the refresh error and keeps its cached picks.
+    }
+  };
 
   const home = homeQuery.data;
   const orbitShelves = (orbitMusicQuery.data?.shelves ?? []).filter((s) => s.items.length > 0);
@@ -122,7 +138,7 @@ function MusicHomeContent() {
               variant="secondary"
               size="sm"
               loading={orbitMusicQuery.isFetching}
-              onClick={() => void orbitMusicQuery.refetch()}
+              onClick={() => void refreshPicks()}
             >
               <RefreshCw className="size-4" aria-hidden="true" />
               <span>Refresh Picks</span>

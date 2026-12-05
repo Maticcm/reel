@@ -50,6 +50,7 @@ function createArtSvg(label: string, c1: string, c2: string): string {
 
 interface MockMusicEnv {
   url: string;
+  addCatalogTrack: (track: Record<string, unknown> & { Id: string }) => void;
   close: () => Promise<void>;
 }
 
@@ -509,6 +510,10 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
 
   return {
     url: `http://127.0.0.1:${addr.port}`,
+    addCatalogTrack: (track) => {
+      tracks.push(track);
+      allItemsById.set(track.Id, track);
+    },
     close: () =>
       new Promise<void>((resolve) => {
         for (const s of sockets) s.destroy();
@@ -519,6 +524,51 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
 }
 
 test.describe('Obsidian Music & Persistent Audio Engine', () => {
+  test('refreshes the recommendation catalog on demand', async ({ page }) => {
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+
+      const isMusicResponse = (response: { url: () => string }) =>
+        new URL(response.url()).pathname === '/api/recommendations/music';
+      const initialRequest = page.waitForResponse(isMusicResponse);
+      await page.goto('/music');
+      const initial = await initialRequest;
+      expect(new URL(initial.url()).searchParams.has('refresh')).toBe(false);
+      expect(initial.ok()).toBe(true);
+      const initialData = await initial.json();
+      const discovery = page.getByTestId('orbit-music-shelf-discover_new_music');
+      await expect(discovery).toBeVisible();
+
+      mock.addCatalogTrack({
+        Id: 'new-catalog-track',
+        Name: 'New Catalog Track',
+        Type: 'Audio',
+        MediaType: 'Audio',
+        Genres: ['Electronic'],
+        DateCreated: new Date().toISOString()
+      });
+      await expect(discovery.getByText('New Catalog Track', { exact: true })).toBeHidden();
+
+      const refreshRequest = page.waitForResponse(isMusicResponse);
+      await page.getByRole('button', { name: 'Refresh Picks' }).press('Enter');
+      const refreshed = await refreshRequest;
+      expect(new URL(refreshed.url()).searchParams.get('refresh')).toBe('1');
+      expect(refreshed.ok()).toBe(true);
+      expect((await refreshed.json()).itemCount).toBe(initialData.itemCount + 1);
+      await expect(discovery.getByText('New Catalog Track', { exact: true })).toBeVisible();
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('reports failed picks refreshes and keeps the previous recommendations available', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     try {
