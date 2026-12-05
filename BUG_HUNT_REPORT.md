@@ -1621,3 +1621,21 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
   - *Unit/Integration*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**49/49 files, 253/253 tests**), and `pnpm run build:worker` (37 JS modules) all passed.
   - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + Chromium Playwright)*: Signed in with live credentials, toggled `Auto-play next episode` on `/settings` -> `Playback`, verified persistence across full `page.reload()`, and restored the original preference cleanly with `0` console, page, or HTTP `>=500` errors.
 - **GitHub** Fix commit `fd24e32e9d77c14f3d5859027870b55b174c803c` (`fd24e32`) pushed to `origin/main` and verified by `git ls-remote origin refs/heads/main`.
+
+
+### Agent #1 Cycle 45 — BH-84
+
+- **Severity** P2 (Updater recovery polling cancellation & session isolation + ORBIT preferences API validation).
+- **Root causes**
+  1. `startServerRecoveryPolling` (`packages/obsidian-web/src/lib/system/update-client.ts`) created un-tracked `window.setTimeout(poll, 2_000)` retries and used standalone `AbortSignal.timeout(3_000)` rather than an abortable controller; calling the returned cleanup function mid-flight neither aborted the active `fetch` nor guarded post-`await` callbacks (`onRecovered`, `onTimeout`, retry timer creation).
+  2. `SystemUpdateSection` (`packages/obsidian-web/src/components/settings/system-update-section.tsx`) stored `activeJob`, `actionError`, `recoveryAttempt`, `confirmOpen`, `checkingForce`, and `triggering` globally without scoping by `${server?.url}::${session?.user.Id}`, allowing in-flight force checks, update triggers, errors, or confirmation dialogs to bleed across account/server transitions or unmount.
+  3. `/api/recommendations/preferences` (`packages/obsidian-web/src/app/api/recommendations/preferences/route.ts`) accepted JSON arrays on `POST` (`typeof [] === 'object'`) and treated any unknown `?mode=` value (such as typos) on `DELETE` as `'history'`, silently wiping ORBIT interaction history instead of returning HTTP `400`.
+- **Fix**
+  - Updated `startServerRecoveryPolling` in `update-client.ts` to manage an `AbortController`, store all retry timer IDs, and short-circuit on `cancelled` before invoking callbacks or rescheduling.
+  - Scoped `SystemUpdateSection` local job, error, recovery, confirmation, and pending action state by `${server?.url}::${session?.user.Id}` with `mountedRef`/`scopeRef`/`actionSeqRef` guards before committing results or toasts.
+  - Added `Array.isArray(body)` rejection (`400`) on `POST` and strict `'history' | 'profile'` `?mode=` validation (`400`) on `DELETE` in `api/recommendations/preferences/route.ts`.
+- **Modified files** `packages/obsidian-web/src/lib/system/update-client.ts`, `packages/obsidian-web/src/components/settings/system-update-section.tsx`, `packages/obsidian-web/src/app/api/recommendations/preferences/route.ts`, `packages/obsidian-web/src/components/__tests__/system-update-section.test.tsx` (+1 regression test), `packages/obsidian-web/src/orbit/tests/orbit-settings-api.test.ts` (+1 regression test).
+- **Verification**
+  - *Unit/Integration*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**49/49 files, 255/255 tests**), and `pnpm run build:worker` (37 JS modules) all passed.
+  - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + Playwright)*: Signed in with live credentials, rendered `/settings` with `0` console, page, or `>=500` errors, and verified live `POST /api/recommendations/preferences` with `[]` (`400`) and `DELETE /api/recommendations/preferences?mode=typo` (`400`).
+- **GitHub** Fix commit `fc38676e1be42abbaa7782966cdacb11832e1e4b` (`fc38676`) pushed to `origin/main` and verified by `git ls-remote origin refs/heads/main`.
