@@ -981,3 +981,14 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. Live captures use `live-cycle9-*.png` and `live-search-viewport-{before,after}.png`. No browser traces or storage state were recorded.
 - **Cumulative status** Eight earlier fixes are verified in main. BH-A3-009 is verified on GitHub in commit `a1ec181` and now also verified with live catalog data. This cycle did not start playback or change server-wide settings, favorites, watch status, playlists, or preferences.
 - **Next** Inspect video playback and menus on the live account with playback reporting isolated before any test that changes persistent account state.
+
+### Agent #3 Cycle 10 — BH-A3-010
+
+- **Severity and surface** P2, video-player menus in short landscape. Confirmed December 4, 2026 at 22:56 CET.
+- **Live reproduction** Open a movie with audio and caption tracks, start playback, pause, resize to 568 × 320 or 844 × 390, and open Audio and subtitle tracks or Playback speed and stream quality. Both panels started at y=12 and covered the player header. Header text showed through the glass menu.
+- **Cause and fix** Collision placement reserved a generic viewport inset and ignored the top dock. Measure the rendered top dock and reserve its footprint when placing the two bottom-dock menus. Add a small gap above the control dock.
+- **Files** `packages/obsidian-web/src/components/player/video-player.tsx`, `packages/obsidian-web/src/components/player/player-menus.tsx`, and `packages/obsidian-web/e2e/reel-captions.spec.ts`.
+- **Live verified** Chromium decoded and paused a 1920 × 1080 Jellyfin transcode. The last run reached advancing video in 6.50 s from Play. Two HLS manifest requests returned 200 and seven media responses returned 206. Both menu tops landed at y=79 with the Back control ending at y=63 at 568 × 320, and at y=81 with the Back control ending at y=65 at 844 × 390. Both menus scrolled at 568 × 320 and restored keyboard focus on Escape at both landscape sizes and 1440 × 900. Playback reporting was intercepted to protect the shared account. Durable progress and actual subtitle synchronization were outside this check.
+- **Fixture verified** The new browser regression reproduced the overlap before the fix. All nine caption and player-preview Chromium tests passed after it. Targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Evidence** Local Agent #3 captures `live-cycle10-568-tracks.png`, `live-cycle10-after-568-tracks.png`, and corresponding settings and 844 px captures in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
+- **Status** Verified and pushed as commit 50c5fca8330fc8028657ef75edaa3ee26a063eaa on branch codex/reel-agent3-bh-a3-010. GitHub returned the same commit for the branch tip immediately after the push.

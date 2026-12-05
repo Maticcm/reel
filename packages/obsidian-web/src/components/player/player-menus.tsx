@@ -65,6 +65,7 @@ export interface PlayerTracksMenuProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   portalContainer: HTMLElement | null;
+  topClearance: number;
   audioStreams: MediaStream[];
   activeAudioIndex: number | null;
   onSelectAudio: (index: number) => void;
@@ -77,6 +78,7 @@ export function PlayerTracksMenu({
   open,
   onOpenChange,
   portalContainer,
+  topClearance,
   audioStreams,
   activeAudioIndex,
   onSelectAudio,
@@ -173,8 +175,8 @@ export function PlayerTracksMenu({
       <PopoverContent
         align="end"
         side="top"
-        sideOffset={74}
-        collisionPadding={12}
+        sideOffset={78}
+        collisionPadding={{ top: topClearance, right: 12, bottom: 12, left: 12 }}
         container={portalContainer}
         className="w-[min(22rem,calc(100vw-1.5rem))] max-h-[min(74dvh,var(--radix-popover-content-available-height))] overflow-y-auto overscroll-contain space-y-3.5 p-3.5"
       >
@@ -587,6 +589,7 @@ export interface PlayerSettingsMenuProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   portalContainer: HTMLElement | null;
+  topClearance: number;
   aspectMode: VideoAspectMode;
   onSelectAspectMode: (mode: VideoAspectMode) => void;
   videoDimensions: { width: number; height: number } | null;
@@ -604,6 +607,7 @@ export function PlayerSettingsMenu({
   open,
   onOpenChange,
   portalContainer,
+  topClearance,
   aspectMode,
   onSelectAspectMode,
   videoDimensions,
@@ -635,8 +639,8 @@ export function PlayerSettingsMenu({
       <PopoverContent
         align="end"
         side="top"
-        sideOffset={74}
-        collisionPadding={12}
+        sideOffset={78}
+        collisionPadding={{ top: topClearance, right: 12, bottom: 12, left: 12 }}
         container={portalContainer}
         className="w-72 max-h-[min(70dvh,var(--radix-popover-content-available-height))] space-y-4 overflow-y-auto overscroll-contain p-3.5"
       >

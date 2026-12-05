@@ -165,6 +165,32 @@ test('renders Reel Signature captions across dark, bright, and complex backdrops
   await page.keyboard.press('Escape');
 });
 
+test('keeps bottom-dock menus below the player header in short landscape', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await openCaptionPlayer(page, { payload: 'WEBVTT\n\n00:00:00.000 --> 00:00:19.900\nSample caption' });
+
+  const back = page.getByRole('button', { name: 'Back to details', exact: true });
+  const dock = page.locator('[data-slot="player-bottom-dock"]');
+  for (const name of ['Audio and subtitle tracks', 'Playback speed and stream quality']) {
+    const trigger = page.getByRole('button', { name, exact: true });
+    await trigger.press('Enter');
+    const menu = page.locator('[data-slot="popover-content"]');
+    await expect(menu).toBeVisible();
+    await expect.poll(async () => {
+      const [headerControl, panel] = await Promise.all([back.boundingBox(), menu.boundingBox()]);
+      return headerControl && panel ? panel.y - (headerControl.y + headerControl.height) : -Infinity;
+    }).toBeGreaterThanOrEqual(8);
+    await expect.poll(async () => {
+      const [bottomDock, panel] = await Promise.all([dock.boundingBox(), menu.boundingBox()]);
+      return bottomDock && panel ? bottomDock.y - (panel.y + panel.height) : -Infinity;
+    }).toBeGreaterThanOrEqual(0);
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+});
+
+
 test('supports SRT captions, long sentences, and adapts cleanly across TV and mobile viewports', async ({
   page
 }) => {
