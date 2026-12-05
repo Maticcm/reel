@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
+import type { Api } from '@jellyfin/sdk';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ImageType, type BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 import { FolderOpen, Sparkles } from 'lucide-react';
@@ -14,6 +15,7 @@ import { JellyfinImage } from '@/components/obsidian/jellyfin-image';
 import { LiquidGlassSurface } from '@/components/obsidian/liquid-glass';
 import { notify } from '@/components/obsidian/toast-provider';
 import { Button } from '@/components/ui/button';
+import type { ServerEntry } from '@/lib/jellyfin/client';
 import { getItemImageUrl } from '@/lib/jellyfin/images';
 import {
   fetchHomeFallbackShelves,
@@ -45,6 +47,7 @@ import {
   submitOrbitFeedback,
   updateOrbitPreferences
 } from '@/orbit/client/orbit-client';
+import type { StoredSession } from '@/store/auth-store';
 import { useWatchlistStore } from '@/store/watchlist-store';
 import { usePreferencesStore } from '@/store/preferences-store';
 
@@ -61,10 +64,33 @@ const EMPTY_HOME: HomeShelvesPayload = {
 };
 
 export default function HomePage() {
-  const queryClient = useQueryClient();
   const { initialized, authenticated, api, server, session } = useRequireAuth();
-  const userId = session?.user.Id;
-  const serverUrl = server?.url;
+  if (!initialized || !authenticated || !api || !server || !session?.user.Id) {
+    return <PageLoadingShell />;
+  }
+
+  return (
+    <HomeContent
+      key={`${server.url}::${session.user.Id}`}
+      api={api}
+      server={server}
+      session={session}
+    />
+  );
+}
+
+function HomeContent({
+  api,
+  server,
+  session
+}: {
+  api: Api;
+  server: ServerEntry;
+  session: StoredSession;
+}) {
+  const queryClient = useQueryClient();
+  const userId = session.user.Id!;
+  const serverUrl = server.url;
   const glassQuality = usePreferencesStore((s) => s.glassQuality);
   const cardDensity = usePreferencesStore((s) => s.cardDensity);
   const myListIds = useWatchlistStore((s) => s.myListIds);
@@ -74,17 +100,18 @@ export default function HomePage() {
   const [feedbackOverrides, setFeedbackOverrides] = useState<Record<string, OrbitFeedbackType | null>>({});
   const [onboardingOpen, setOnboardingOpen] = useState(false);
   const [onboardingBannerDismissed, setOnboardingBannerDismissed] = useState(false);
+  const [skippingOnboarding, setSkippingOnboarding] = useState(false);
 
   const homeQuery = useQuery({
     queryKey: obsidianQueryKeys.home(serverUrl, userId),
-    queryFn: ({ signal }) => fetchHomeShelves(api!, userId!, signal),
-    enabled: Boolean(authenticated && api && userId)
+    queryFn: ({ signal }) => fetchHomeShelves(api, userId, signal),
+    enabled: Boolean(userId)
   });
 
   const orbitQuery = useQuery({
     queryKey: orbitQueryKeys.home(serverUrl, userId),
     queryFn: ({ signal }) => fetchOrbitHome({ signal }),
-    enabled: Boolean(authenticated && serverUrl && session?.accessToken),
+    enabled: Boolean(serverUrl && session.accessToken),
     retry: 0,
     staleTime: 2 * 60_000
   });
@@ -92,27 +119,24 @@ export default function HomePage() {
   const seerrStatusQuery = useQuery({
     queryKey: orbitQueryKeys.seerrStatus(serverUrl, userId),
     queryFn: ({ signal }) => fetchSeerrStatus(signal),
-    enabled: Boolean(authenticated && serverUrl && session?.accessToken && orbitQuery.data?.seerrEnabled),
+    enabled: Boolean(serverUrl && session.accessToken && orbitQuery.data?.seerrEnabled),
     retry: 0,
     staleTime: 60_000
   });
 
   const myListQuery = useQuery({
     queryKey: obsidianQueryKeys.myListItems(serverUrl, userId, myListIdsKey),
-    queryFn: ({ signal }) => fetchOrderedItemsByIds(api!, userId!, myListIds, signal),
-    enabled: Boolean(authenticated && api && userId && myListIds.length > 0)
+    queryFn: ({ signal }) => fetchOrderedItemsByIds(api, userId, myListIds, signal),
+    enabled: myListIds.length > 0
   });
 
   const needsFallbackShelves = Boolean(
-    authenticated
-    && api
-    && userId
-    && (orbitQuery.isError || orbitQuery.data?.fallbackReason === 'personalization_disabled')
+    userId && (orbitQuery.isError || orbitQuery.data?.fallbackReason === 'personalization_disabled')
   );
 
   const fallbackQuery = useQuery({
-    queryKey: ['obsidian', 'homeFallback', serverUrl ?? '', userId ?? ''],
-    queryFn: ({ signal }) => fetchHomeFallbackShelves(api!, userId!, signal),
+    queryKey: ['obsidian', 'homeFallback', serverUrl, userId],
+    queryFn: ({ signal }) => fetchHomeFallbackShelves(api, userId, signal),
     enabled: needsFallbackShelves,
     staleTime: 2 * 60_000
   });
@@ -128,6 +152,50 @@ export default function HomePage() {
   const loading = homeQuery.isPending;
   const displayedMyList = myListIds.length > 0 ? (myListQuery.data ?? []) : [];
 
+  const setItemDismissed = (id: string, dismissed: boolean) => {
+    setDismissedIds((prev) => {
+      if (dismissed) return { ...prev, [id]: true };
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  };
+
+  const dismissWithUndo = async (
+    id: string,
+    feedbackType: OrbitFeedbackType,
+    displayTitle: string,
+    successMessage: string
+  ) => {
+    setItemDismissed(id, true);
+    try {
+      await submitOrbitFeedback(id, feedbackType);
+      void queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root });
+      notify(successMessage, {
+        tone: 'info',
+        actionLabel: 'Undo',
+        onAction: () => {
+          setItemDismissed(id, false);
+          void submitOrbitFeedback(id, 'clear')
+            .then(() => queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root }))
+            .catch(() => {
+              setItemDismissed(id, true);
+              notify(`Unable to restore "${displayTitle}" right now.`, {
+                tone: 'error',
+                persistent: false
+              });
+            });
+        }
+      });
+    } catch {
+      setItemDismissed(id, false);
+      notify('Unable to update recommendation feedback. Try again.', {
+        tone: 'error',
+        persistent: false
+      });
+    }
+  };
+
   const handleOrbitFeedback = async (
     item: BaseItemDto,
     feedbackType: OrbitFeedbackType | 'clear'
@@ -136,41 +204,13 @@ export default function HomePage() {
     if (!id) return;
 
     if (feedbackType === 'not_interested' || feedbackType === 'hide' || feedbackType === 'dislike') {
-      setDismissedIds((prev) => ({ ...prev, [id]: true }));
-      try {
-        await submitOrbitFeedback(id, feedbackType);
-        void queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root });
-        notify(`Hidden "${item.Name ?? 'title'}" from ORBIT recommendations`, {
-          tone: 'info',
-          actionLabel: 'Undo',
-          onAction: () => {
-            setDismissedIds((prev) => {
-              const next = { ...prev };
-              delete next[id];
-              return next;
-            });
-            void submitOrbitFeedback(id, 'clear')
-              .then(() => queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root }))
-              .catch(() => {
-                setDismissedIds((prev) => ({ ...prev, [id]: true }));
-                notify('Unable to restore hidden title right now.', {
-                  tone: 'error',
-                  persistent: false
-                });
-              });
-          }
-        });
-      } catch {
-        setDismissedIds((prev) => {
-          const next = { ...prev };
-          delete next[id];
-          return next;
-        });
-        notify('Unable to update recommendation feedback. Try again.', {
-          tone: 'error',
-          persistent: false
-        });
-      }
+      const title = item.Name ?? 'title';
+      await dismissWithUndo(
+        id,
+        feedbackType,
+        title,
+        `Hidden "${title}" from ORBIT recommendations`
+      );
       return;
     }
 
@@ -204,6 +244,33 @@ export default function HomePage() {
         persistent: false
       });
     }
+  };
+
+  const handleSkipOnboardingBanner = async () => {
+    if (skippingOnboarding) return;
+    setSkippingOnboarding(true);
+    setOnboardingBannerDismissed(true);
+    try {
+      await updateOrbitPreferences({ onboardingSkipped: true });
+      void queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root });
+    } catch {
+      setOnboardingBannerDismissed(false);
+      notify('Unable to save onboarding preference. Try again.', {
+        tone: 'error',
+        persistent: false
+      });
+    } finally {
+      setSkippingOnboarding(false);
+    }
+  };
+
+  const handleDismissExternal = async (dismissed: { externalId: string; title: string }) => {
+    await dismissWithUndo(
+      dismissed.externalId,
+      'not_interested',
+      dismissed.title,
+      `Hidden "${dismissed.title}" from external recommendations`
+    );
   };
 
   const heroItems = useMemo(() => {
@@ -265,10 +332,6 @@ export default function HomePage() {
     }
     return [...set].sort();
   }, [onboardingPool]);
-
-  if (!initialized || !authenticated) {
-    return <PageLoadingShell />;
-  }
 
   const orbitShelves = (orbitQuery.data?.shelves ?? []).filter((shelf) => shelf.items.length > 0);
   const usingOrbit = orbitShelves.length > 0 && orbitQuery.data?.fallbackReason !== 'personalization_disabled';
@@ -367,12 +430,8 @@ export default function HomePage() {
                 <Button
                   size="sm"
                   variant="secondary"
-                  onClick={() => {
-                    setOnboardingBannerDismissed(true);
-                    void updateOrbitPreferences({ onboardingSkipped: true }).then(() =>
-                      queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root })
-                    );
-                  }}
+                  loading={skippingOnboarding}
+                  onClick={() => void handleSkipOnboardingBanner()}
                 >
                   Skip
                 </Button>
@@ -491,16 +550,7 @@ export default function HomePage() {
                         seerrStatusQuery.data?.enabled && seerrStatusQuery.data?.canRequest
                       )}
                       cardDensity={cardDensity}
-                      onDismiss={(dismissed) => {
-                        setDismissedIds((prev) => ({ ...prev, [dismissed.externalId]: true }));
-                        void submitOrbitFeedback(dismissed.externalId, 'not_interested').then(() =>
-                          queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root })
-                        );
-                        notify(`Hidden "${dismissed.title}" from external recommendations`, {
-                          tone: 'info',
-                          persistent: false
-                        });
-                      }}
+                      onDismiss={(dismissed) => void handleDismissExternal(dismissed)}
                     />
                   ))}
                 </div>

@@ -1,4 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
+import { isAxiosError } from 'axios';
 import type { Api } from '@jellyfin/sdk';
 import {
   BaseItemKind,
@@ -175,6 +176,22 @@ export interface HomeShelvesPayload {
   becauseYouWatched: RecommendationSeedRow | null;
 }
 
+function throwIfAbortedOrUnauthorized(
+  results: PromiseSettledResult<unknown>[],
+  signal?: AbortSignal
+): void {
+  signal?.throwIfAborted();
+  for (const result of results) {
+    if (
+      result.status === 'rejected' &&
+      isAxiosError(result.reason) &&
+      result.reason.response?.status === 401
+    ) {
+      throw result.reason;
+    }
+  }
+}
+
 export async function fetchHomeShelves(
   api: Api,
   userId: string,
@@ -209,8 +226,12 @@ export async function fetchHomeShelves(
     )
   ]);
 
+  throwIfAbortedOrUnauthorized(shelves, signal);
   if (shelves.every((result) => result.status === 'rejected')) {
-    throw new Error('Unable to reach your Jellyfin library.');
+    const firstRejected = shelves.find((result) => result.status === 'rejected');
+    throw firstRejected?.reason instanceof Error
+      ? firstRejected.reason
+      : new Error('Unable to reach your Jellyfin library.');
   }
 
   const [viewsRes, resumeRes, nextUpRes, moviesRes, seriesRes] = shelves;
@@ -267,6 +288,8 @@ export async function fetchHomeFallbackShelves(
     )
   ]);
 
+  throwIfAbortedOrUnauthorized([historyRes, poolRes], signal);
+
   const historyItems =
     historyRes.status === 'fulfilled' ? (historyRes.value.data.Items ?? []) : [];
   const profile = buildTasteProfile(historyItems);
@@ -288,7 +311,11 @@ export async function fetchHomeFallbackShelves(
       if (simItems.length > 0) {
         becauseYouWatched = { seedItem: seedCandidate, items: simItems };
       }
-    } catch {
+    } catch (err) {
+      signal?.throwIfAborted();
+      if (isAxiosError(err) && err.response?.status === 401) {
+        throw err;
+      }
       becauseYouWatched = null;
     }
   }
@@ -450,6 +477,7 @@ export async function fetchMyListCollections(
   ]);
 
   const requests = myListIds.length > 0 ? [myList, favorites, resume] : [favorites, resume];
+  throwIfAbortedOrUnauthorized(requests, signal);
   if (requests.every((request) => request.status === 'rejected')) {
     const reason = requests[0]?.reason;
     throw reason instanceof Error ? reason : new Error('Unable to load collections from Jellyfin.');
