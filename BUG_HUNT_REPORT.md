@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Core functionality, security & reliability (Directive v2)`
-- **Current cycle**: `Cycle 41 — Directive v2 Home ORBIT Mutation Rollback & Query Reliability`
+- **Current cycle**: `Cycle 46 — Personalization, Seerr Admin & Account Settings Session Isolation and Locked-Server Protection`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`, `BH-75`, `BH-76`, `BH-77`, `BH-78`, `BH-79`, `BH-80`
-- **Next free Bug ID for any agent**: `BH-81`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`, `BH-75`, `BH-76`, `BH-77`, `BH-78`, `BH-79`, `BH-80`, `BH-81`, `BH-82`, `BH-83`, `BH-84`, `BH-85`
+- **Next free Bug ID for any agent**: `BH-86`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-80 fixed, verified (Vitest 49/49 files 242/242 tests + live Home & /my-list checks on video.maticcm.com 0 errors), and pushed (2a68af3) to origin/main — ready for Cycle 42` (Updated `2026-12-05 14:56 CET`)
-- **Claimed files**: `None active (BH-80 files released)`
+- **Status**: `BH-85 fixed, verified (Vitest 50/50 files 258/258 tests + live Settings & locked-server standalone check on video.maticcm.com 0 errors), and pushed (b622825) to origin/main — ready for Cycle 47` (Updated `2026-12-05 15:40 CET`)
+- **Claimed files**: `None active (BH-85 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -1639,3 +1639,21 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
   - *Unit/Integration*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**49/49 files, 255/255 tests**), and `pnpm run build:worker` (37 JS modules) all passed.
   - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + Playwright)*: Signed in with live credentials, rendered `/settings` with `0` console, page, or `>=500` errors, and verified live `POST /api/recommendations/preferences` with `[]` (`400`) and `DELETE /api/recommendations/preferences?mode=typo` (`400`).
 - **GitHub** Fix commit `fc38676e1be42abbaa7782966cdacb11832e1e4b` (`fc38676`) pushed to `origin/main` and verified by `git ls-remote origin refs/heads/main`.
+
+
+### Agent #1 Cycle 46 — BH-85
+
+- **Severity** P2 (Personalization, Seerr Admin, & Account settings session/unmount isolation + locked-server removal enforcement).
+- **Root causes**
+  1. `PersonalizationSection` (`packages/obsidian-web/src/components/settings/personalization-section.tsx`) kept the queued ORBIT preference chain (`saveChainRef`, `committedPrefsRef`, `fieldRevRef`, `pendingOpsRef`), save status/error banners, and reset/delete/onboarding dialog states unscoped across `${serverUrl}::${userId}` transitions and unchecked against `mountedRef`/`scopeRef`, allowing in-flight mutations or errors from a prior session to mutate cache, roll back fields, emit toasts, or leave stale dialogs open after switching accounts/servers or unmounting.
+  2. `SeerrAdminSettings` / `SeerrAdminForm` (`packages/obsidian-web/src/components/orbit/seerr-admin-settings.tsx`) keyed the form by `${serverUrl}::${updatedAt}::${lastHealthCheckedAt}` without `userId`, preserving unsaved API key inputs and form state when switching between administrators on the same server, and lacked `mountedRef` and monotonic request sequence guards in `handleSave` / `handleTest`.
+  3. `AccountSection` (`packages/obsidian-web/src/components/settings/account-section.tsx`) kept sign-out and remove-server dialogs/errors unscoped and unguarded against `mountedRef`/`scopeRef`, and rendered destructive `Remove` controls on non-active saved servers even when `runtimeConfig.allowServerSelection === false`; `useAuthStore.removeServer` (`packages/obsidian-web/src/store/auth-store.ts`) also lacked an explicit guard against removing operator-configured `defaultServerUrls` when `allowServerSelection === false`.
+- **Fix**
+  - Scoped `PersonalizationSection` save queue, banners, and reset/delete/onboarding dialogs by `${serverUrl}::${userId}` with `mountedRef`, `scopeRef`, and monotonic sequence guards on async actions and `OrbitOnboardingDialog.onSave`.
+  - Included `userId` in `SeerrAdminSettings` `formKey` and added `mountedRef`, `saveSeqRef`, and `testSeqRef` guards in `SeerrAdminForm`.
+  - Scoped `AccountSection` dialogs/sign-out handler by `${server?.url}::${session?.user.Id}`, replaced `Remove` with a `Configured` badge when `allowServerSelection === false`, and blocked removing `defaultServerUrls` in `useAuthStore.removeServer` when server selection is locked.
+- **Modified files** `packages/obsidian-web/src/components/settings/personalization-section.tsx`, `packages/obsidian-web/src/components/orbit/seerr-admin-settings.tsx`, `packages/obsidian-web/src/components/settings/account-section.tsx`, `packages/obsidian-web/src/store/auth-store.ts`, `packages/obsidian-web/src/components/__tests__/settings-page.test.tsx` (+2 regression tests), `packages/obsidian-web/src/components/__tests__/seerr-admin-settings.test.tsx` (new, +1 regression test), `packages/obsidian-web/src/store/__tests__/auth-verification.test.ts` (+1 assertion).
+- **Verification**
+  - *Unit/Integration*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**50/50 files, 258/258 tests**), and `pnpm run build:worker` (37 JS modules) all passed.
+  - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` with `REEL_ALLOW_SERVER_SELECTION=false` + Chromium Playwright)*: Signed in with live credentials, rendered `/settings` -> `Personalization` and `Account`, confirmed `allowServerSelection: false`, `0` destructive `Remove` buttons, and `0` console, page, or HTTP `>=500` errors.
+- **GitHub** Fix commit `b622825b52b4b4023e54c5db9e12dfa9bf73d438` (`b622825`) pushed to `origin/main` and verified by `git ls-remote origin refs/heads/main`.
