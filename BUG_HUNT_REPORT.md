@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 61
-- **Claimed IDs** BH-A2-061 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 62
+- **Claimed IDs** BH-A2-062 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** ORBIT Music catalog snapshot consistency after a database write failure
+- **Scope** First visit to Music during a Jellyfin catalog outage
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 13:38:35 +01:00
-- **Next** Inject a failure when saving the scan metadata in an isolated database and compare the accessible catalog before and after the failed refresh.
+- **Last updated** 2026-12-05 13:42:49 +01:00
+- **Next** Reproduce the initial recommendations response with an isolated Jellyfin fixture and no previously saved catalog.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -1382,3 +1382,10 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live reproduced** With a 200% root font, opening the General Settings restore confirmation focused Cancel outside the visible scroll area at 320×568, 390×844, 422×195, and 568×320. After Tab, Restore defaults was also clipped at both portrait sizes. At 320×568 the dialog had 48 px of horizontal overflow and the description exceeded its text width by 112 px. Both actions fit with regular text. Escape restored focus to Reset defaults in every case. No preferences were reset.
 - **Evidence** Agent #3 evidence includes `cycle52-restore-confirmation-320-200.png` and `cycle52-restore-confirmation-390-200.png`.
+### Agent #2 Cycle 61 — BH-A2-061
+- **Severity** Medium. A failed manual catalog scan could change the visible music recommendations while keeping scan metadata from the previous snapshot.
+- **Discovered and reproduced** 2026-12-05 13:38 CET. Seed one track in an isolated SQLite database, inject a statement failure on the scan metadata update, then force a refresh with two replacement tracks. The refresh rejected, the recorded count stayed at one, and catalog reads returned the two replacement tracks.
+- **Root cause** `packages/obsidian-web/src/orbit/music/sync.ts` published shared track features, the user track list, and scan metadata in separate writes.
+- **Fix** `packages/obsidian-web/src/orbit/music/repository.ts` now writes the three parts under a single SQLite transaction. The first publication and subsequent replacements use the same path.
+- **Regression and verification** `packages/obsidian-web/src/orbit/tests/obsidian-music.test.ts` injects a temporary SQLite statement failure at the final write and checks that previous titles, track membership, and scan metadata survive, that new features are absent, and that a retry publishes all changes. All 226 unit tests, 18 Chromium music tests, and six focused Firefox and WebKit tests passed. TypeScript, targeted ESLint, and diff checks passed. Browser checks used an isolated Jellyfin fixture.
+- **Status** Fix `b0d22b609684a8982dee73f41e1392ed4ff61883` pushed to `origin/main` and verified by fetching the remote branch.

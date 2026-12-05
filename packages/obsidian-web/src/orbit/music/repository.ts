@@ -32,8 +32,26 @@ export class OrbitMusicRepository {
     }
   }
 
-  upsertMusicFeatures(records: MusicFeatureRecord[]): number {
-    if (records.length === 0) return 0;
+  saveCatalogSnapshot(input: {
+    serverKey: string;
+    userId: string;
+    policyHash: string;
+    syncedAt: number;
+    features: MusicFeatureRecord[];
+    userItems: MusicUserItemState[];
+  }): { itemCount: number; policyHash: string } {
+    const { serverKey, userId, features, userItems, syncedAt } = input;
+    return this.runInTransaction(() => {
+      this.upsertMusicFeatures(features);
+      const { count, accessibleHash } = this.replaceUserMusicSnapshot(serverKey, userId, userItems);
+      const policyHash = `${input.policyHash}:${accessibleHash}`;
+      this.saveSyncState(serverKey, userId, syncedAt, count, policyHash);
+      return { itemCount: count, policyHash };
+    });
+  }
+
+  private upsertMusicFeatures(records: MusicFeatureRecord[]): void {
+    if (records.length === 0) return;
     const stmt = this.db.prepare(`
       INSERT INTO orbit_music_features (
         server_key, item_id, kind, title, artist_names_json, artist_ids_json,
@@ -56,32 +74,29 @@ export class OrbitMusicRepository {
         raw_dto_json = excluded.raw_dto_json,
         updated_at = excluded.updated_at
     `);
-    this.runInTransaction(() => {
-      for (const r of records) {
-        stmt.run(
-          r.serverKey,
-          r.itemId,
-          r.kind,
-          r.title,
-          JSON.stringify(r.artistNames),
-          JSON.stringify(r.artistIds),
-          r.albumId,
-          r.albumName,
-          JSON.stringify(r.genres),
-          r.productionYear,
-          r.trackNumber,
-          r.discNumber,
-          r.runtimeTicks,
-          r.dateCreatedMs,
-          r.rawDtoJson,
-          r.updatedAt
-        );
-      }
-    });
-    return records.length;
+    for (const r of records) {
+      stmt.run(
+        r.serverKey,
+        r.itemId,
+        r.kind,
+        r.title,
+        JSON.stringify(r.artistNames),
+        JSON.stringify(r.artistIds),
+        r.albumId,
+        r.albumName,
+        JSON.stringify(r.genres),
+        r.productionYear,
+        r.trackNumber,
+        r.discNumber,
+        r.runtimeTicks,
+        r.dateCreatedMs,
+        r.rawDtoJson,
+        r.updatedAt
+      );
+    }
   }
 
-  replaceUserMusicSnapshot(
+  private replaceUserMusicSnapshot(
     serverKey: string,
     userId: string,
     states: MusicUserItemState[]
@@ -105,23 +120,21 @@ export class OrbitMusicRepository {
         updated_at = excluded.updated_at
     `);
 
-    this.runInTransaction(() => {
-      for (const r of existingRows) {
-        if (!incoming.has(r.item_id)) delStmt.run(serverKey, userId, r.item_id);
-      }
-      for (const s of states) {
-        upsertStmt.run(
-          serverKey,
-          userId,
-          s.itemId,
-          s.played ? 1 : 0,
-          s.isFavorite ? 1 : 0,
-          s.playCount,
-          s.lastPlayedMs,
-          s.updatedAt
-        );
-      }
-    });
+    for (const r of existingRows) {
+      if (!incoming.has(r.item_id)) delStmt.run(serverKey, userId, r.item_id);
+    }
+    for (const s of states) {
+      upsertStmt.run(
+        serverKey,
+        userId,
+        s.itemId,
+        s.played ? 1 : 0,
+        s.isFavorite ? 1 : 0,
+        s.playCount,
+        s.lastPlayedMs,
+        s.updatedAt
+      );
+    }
 
     const hash = sha256Hex([...incoming].sort().join('|')).slice(0, 24);
     return { accessibleHash: hash, count: incoming.size };

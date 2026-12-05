@@ -294,6 +294,71 @@ describe('ORBIT Music isolated recommendation domain', () => {
     expect(albumsAfter).not.toContain('album-2');
   });
 
+  it('rolls back the catalog when writing its sync state fails and allows a clean retry', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-music-atomic-test-'));
+    tempDirs.push(dir);
+    const db = openOrbitDb(path.join(dir, 'orbit.sqlite'));
+    const repo = new OrbitMusicRepository(db);
+    const service = new OrbitMusicService(repo);
+    const user: VerifiedJellyfinUser = {
+      serverUrl: 'http://mock-music.local',
+      serverKey: 'srv-atomic',
+      serverId: 'srv-atomic',
+      serverName: 'MockMusic',
+      userId: 'atomic-user',
+      username: 'listener',
+      isAdmin: false,
+      policyHash: 'atomic-policy'
+    };
+    const catalog = () => repo.getAccessibleMusicCatalog(user.serverKey, user.userId)
+      .map(({ feature }) => ({ id: feature.itemId, title: feature.title }))
+      .sort((a, b) => a.id.localeCompare(b.id));
+    const syncState = () => repo.getSyncState(user.serverKey, user.userId);
+    const retained = makeTrack({ Id: 'original', Name: 'Original Track' });
+    const removed = makeTrack({ Id: 'retired', Name: 'Retired Track' });
+    await service.getMusicRecommendations(user, 'fixture-token', {
+      forceRefresh: true,
+      fetchImpl: async () => Response.json({ Items: [retained, removed], TotalRecordCount: 2 })
+    });
+    const previousCatalog = catalog();
+    const previousSyncState = syncState();
+    expect(previousSyncState?.itemCount).toBe(2);
+
+    db.exec(`
+      CREATE TEMP TRIGGER fail_scan_metadata
+      BEFORE UPDATE ON orbit_music_sync_state
+      BEGIN
+        SELECT RAISE(ABORT, 'fixture metadata write failure');
+      END;
+    `);
+    const changed = { ...retained, Name: 'Updated Track Title' };
+    const newTracks = [
+      changed,
+      makeTrack({ Id: 'new-a', Name: 'New Track A' }),
+      makeTrack({ Id: 'new-b', Name: 'New Track B' })
+    ];
+    const refresh = () => service.getMusicRecommendations(user, 'fixture-token', {
+      forceRefresh: true,
+      fetchImpl: async () => Response.json({ Items: newTracks, TotalRecordCount: newTracks.length })
+    });
+
+    await expect(refresh()).rejects.toThrow('Jellyfin music catalog refresh failed.');
+    expect(catalog()).toEqual(previousCatalog);
+    expect(syncState()).toEqual(previousSyncState);
+    const newFeature = db.prepare('SELECT item_id FROM orbit_music_features WHERE server_key = ? AND item_id = ?');
+    expect(newFeature.get(user.serverKey, 'new-a')).toBeUndefined();
+    expect(newFeature.get(user.serverKey, 'new-b')).toBeUndefined();
+
+    db.exec('DROP TRIGGER fail_scan_metadata');
+    await expect(refresh()).resolves.toMatchObject({ itemCount: 3 });
+    expect(syncState()?.itemCount).toBe(3);
+    expect(catalog()).toEqual([
+      { id: 'new-a', title: 'New Track A' },
+      { id: 'new-b', title: 'New Track B' },
+      { id: 'original', title: 'Updated Track Title' }
+    ]);
+  });
+
   it.each([200, 503])('queues a manual catalog scan after an earlier scan returns %i', async (status) => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-music-overlap-test-'));
     tempDirs.push(dir);
