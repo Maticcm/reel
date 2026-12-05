@@ -40,10 +40,10 @@
 - **Cycle** Agent #3 Cycle 49
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live mobile Settings profile card text and keyboard focus at enlarged sizes
+- **Scope** Live mobile Settings profile card hides identity text at enlarged sizes
 - **Reserved files** None
-- **Last updated** 2026-12-05 13:25:57 +01:00
-- **Next** Check whether the profile card shows the username, server, and role at narrow widths.
+- **Last updated** 2026-12-05 13:26:28 +01:00
+- **Next** Compare a profile row that gives identity text room to wrap while preserving keyboard entry to Account.
 
 ## Executive summary
 
@@ -942,3 +942,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The focused case passed in Chromium, Firefox, and WebKit. It covers Tab through each category, Enter to open Integrations, and focus restoration via All Settings. The initial text-only patch left a Firefox focus target obscured and covered focus in short landscape on main without the compact dock. The verified branch uses the compact navigation changes through BH-A3-037. All seven Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle48-settings-categories-320-200-2.png` with `cycle48-settings-categories-after-320-200-2.png`.
 - **Status** Verified and pushed as commit d8bf8cbc5a155478a6abe038ef083755c047abd7 on branch codex/reel-agent3-bh-a3-038. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 49 | Mobile Settings profile card at enlarged text sizes
+
+- **Live reproduced** At 320×568 and 200% root text, the mobile profile card allocated zero width to both the username and server-and-role text. At 390×844 and 568×320 the username fit, but the server and role remained truncated. Keyboard opening and returning from Account restored focus to the card at all four checked size and text combinations. No settings changed.
+- **Evidence** Agent #3 evidence includes `cycle49-settings-profile-320-200.png` and `cycle49-settings-profile-390-200.png`.
