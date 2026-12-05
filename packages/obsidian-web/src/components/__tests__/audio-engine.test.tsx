@@ -199,4 +199,32 @@ describe('ObsidianAudioEngine', () => {
     });
     expect(useMusicPlayerStore.getState().playing).toBe(true);
   });
+
+  it('reloads a failed track when Play is pressed again', () => {
+    const { container, unmount } = render(<ObsidianAudioEngine />);
+    const audio = container.querySelector('audio')!;
+    const track: BaseItemDto = { Id: 'retry-track', Name: 'Retry Track', Type: 'Audio' };
+    const sourcePath = () => new URL(audio.src).pathname;
+
+    act(() => useMusicPlayerStore.getState().playTrack(track));
+    expect(sourcePath()).toBe('/Audio/retry-track/universal');
+
+    act(() => { audio.dispatchEvent(new Event('error')); });
+    expect(sourcePath()).toBe('/Audio/retry-track/stream.mp3');
+    act(() => { audio.dispatchEvent(new Event('error')); });
+    expect(useMusicPlayerStore.getState()).toMatchObject({
+      playing: false,
+      error: 'Unable to decode or stream this audio track in the current browser.'
+    });
+
+    act(() => useMusicPlayerStore.getState().togglePlay());
+    expect(sourcePath()).toBe('/Audio/retry-track/universal');
+    expect(useMusicPlayerStore.getState()).toMatchObject({ playing: true, error: null });
+
+    act(() => { audio.dispatchEvent(new Event('error')); });
+    expect(sourcePath()).toBe('/Audio/retry-track/stream.mp3');
+    act(() => { audio.dispatchEvent(new Event('error')); });
+    expect(useMusicPlayerStore.getState().playing).toBe(false);
+    unmount();
+  });
 });

@@ -992,3 +992,15 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The new browser regression reproduced the overlap before the fix. All nine caption and player-preview Chromium tests passed after it. Targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Evidence** Local Agent #3 captures `live-cycle10-568-tracks.png`, `live-cycle10-after-568-tracks.png`, and corresponding settings and 844 px captures in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
 - **Status** Verified and pushed as commit 50c5fca8330fc8028657ef75edaa3ee26a063eaa on branch codex/reel-agent3-bh-a3-010. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 12 — BH-A3-012
+
+- **Severity and surface** P2, retry after a failed Music stream. Confirmed December 4, 2026 at 23:06 CET.
+- **Live reproduction** Play a live track that fails both stream requests, wait for the player to stop, and press Play music. Reel showed Pause without issuing a new audio request or advancing the playhead.
+- **Cause and fix** The audio engine kept its failure marker for the selected track. A Play action set the playing flag but skipped playback because the engine never reloaded that track. An explicit replay now resets the failed load and starts the primary stream again, with one fallback available for that attempt.
+- **Files** `packages/obsidian-web/src/components/music/audio-engine.tsx` and `packages/obsidian-web/src/components/__tests__/audio-engine.test.tsx`.
+- **Live verified** The same control track initially produced zero retry responses. After the fix, pressing Play issued two fresh requests. When Jellyfin rejected both, Reel returned to the stopped state rather than leaving Pause visible. Playback reporting was intercepted to protect the shared account.
+- **Fixture verified** The new audio-engine test failed before the fix and passed afterward. Seven audio-engine and music-store unit tests, three Music browser tests, targeted ESLint, TypeScript, and the production build passed.
+- **BH-A3-011 status** The original stream problem remains open. A FLAC control had runtime and an enumerated audio stream, yet its regular source returned 404 and the fallback returned 500. Direct authenticated range requests returned 404 for sampled tracks from three separate albums. No live audio decode or queue continuity is claimed.
+- **Evidence** Local Agent #3 captures `live-cycle12-retry-failure-0.png` and `live-cycle12-retry-after-failure-0.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
+- **Status** Verified and pushed as commit dacfc6ccfa0ddcc3bd8e781668d64b8602dbe12b on branch codex/reel-agent3-bh-a3-012. GitHub returned the same commit for the branch tip immediately after the push.
