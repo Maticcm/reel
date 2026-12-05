@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 50
-- **Claimed IDs** BH-A3-040
-- **Stage** Publishing
-- **Scope** Live Account detail connection text and switch action clip with enlarged text
-- **Reserved files** `packages/obsidian-web/src/components/settings/account-section.tsx`, `packages/obsidian-web/src/components/settings/settings-primitives.tsx`, `packages/obsidian-web/src/app/settings/page.tsx`, `packages/obsidian-web/e2e/settings.spec.ts`
-- **Last updated** 2026-12-05 13:34:19 +01:00
-- **Next** Verify the GitHub push and release the Account files.
+- **Cycle** Agent #3 Cycle 51
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live Account confirmation dialog layout and Escape focus with enlarged text
+- **Reserved files** None
+- **Last updated** 2026-12-05 13:34:38 +01:00
+- **Next** Open the sign-out confirmation at compact heights and dismiss it without confirming.
 
 ## Executive summary
 
@@ -969,4 +969,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** The full connection summary fit and keyboard focus reached both actions at 320×568, 390×844, and 568×320 with enlarged text and at 320×568 with regular text. In WebKit, both action centers were hit-testable after centering focused actions. No account actions were activated.
 - **Fixture verified** The focused regression passed in Chromium, Firefox, and WebKit. All nine Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle50-settings-account-320-200.png` and `cycle50-settings-account-after-320-200.png`. The branch builds on the prior Settings reflow fixes through BH-A3-039.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-040`.
+- **Status** Verified and pushed as commit 21539a006396924429102904034bc77264bee5ad on branch codex/reel-agent3-bh-a3-040. GitHub returned the same commit for the branch tip immediately after the push.
