@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 30
+- **Cycle** Agent #3 Cycle 31
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live Popular Songs row identification and repeated titles
+- **Scope** Live Related Artists navigation and focus visibility
 - **Reserved files** None
-- **Last updated** 2026-12-05 12:10:35 +01:00
-- **Next** Check whether identical visible rows represent repeated IDs or separate versions in the catalog.
+- **Last updated** 2026-12-05 12:11:19 +01:00
+- **Next** Check keyboard traversal and album-to-artist context at compact and wide sizes.
 
 ## Executive summary
 
@@ -727,3 +727,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The 320 px regression failed before the patch and passed on Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/music/track-row.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle29-artist-tracks-320.png` and `cycle29-after-artist-tracks-320.png` in the Agent #3 evidence directory.
 - **Status** Verified and pushed as commit 0d4964e60cbf3be50083de22ad3ecf62f8afb863 on branch codex/reel-agent3-bh-a3-022. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 30 | Live Popular Songs repeated titles
+
+- **Live verified** The sampled artist's Popular Songs response contained 25 track records and 25 unique Jellyfin IDs. Five pairs shared the visible title, artist, album and track number, with identical exact runtimes and album IDs. Reel presented each distinct catalog record once.
+- **Scope** The probe compared the live response with the displayed rows. It made no account changes. The catalog records alone do not establish whether the audio files are equivalent.
