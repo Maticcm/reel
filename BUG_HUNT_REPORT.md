@@ -40,10 +40,10 @@
 - **Cycle** Agent #3 Cycle 44
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live My List layout and keyboard access with enlarged text
+- **Scope** Live empty My List browse actions clip with enlarged text
 - **Reserved files** None
-- **Last updated** 2026-12-05 13:03:06 +01:00
-- **Next** Check layout and keyboard visibility at compact viewport sizes without modifying the list.
+- **Last updated** 2026-12-05 13:04:04 +01:00
+- **Next** Verify a wrapping or stacked action layout in the empty-state fixture.
 
 ## Executive summary
 
@@ -873,3 +873,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The regression originally measured 251 px of horizontal overflow. It now passes in Chromium, Firefox, and WebKit. All 26 Chromium media-detail cases, targeted ESLint, TypeScript, production build, and staged whitespace checks passed.
 - **Evidence** Compare `cycle43-technical-sheet-settled-320.png`, `cycle43-technical-sheet-after-320.png`, and `cycle43-technical-sheet-last-320.png` in the Agent #3 evidence directory.
 - **Status** Verified and pushed as commit c69cd07a2ffef0f297ab979900817a0909c912d2 on branch codex/reel-agent3-bh-a3-033. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 44 | Empty My List browse actions at enlarged text sizes
+
+- **Live reproduced** On an empty My List, Browse Movies and Browse Series both extended outside the viewport at 200% root text size. At 320×568 their bounds reached 137 px beyond the left edge and 127 px beyond the right edge, respectively. Both also clipped at 568×320. Tab reached Browse Series, but the focused link stayed clipped. Both actions fit at 320×568 with normal text and at 720×450 with enlarged text. No browse action was activated and no list data changed.
+- **Evidence** Agent #3 evidence includes `cycle44-mylist-actions-320-200.png` and `cycle44-mylist-actions-568-200.png`.
