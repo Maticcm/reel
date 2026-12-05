@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 39
+- **Claimed IDs** BH-A3-029
+- **Stage** Publishing
+- **Scope** Live chapter cards keyboard focus and compact layout
+- **Reserved files** `packages/obsidian-web/src/components/media/detail/media-sections.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
+- **Last updated** 2026-12-05 12:42:12 +01:00
+- **Next** Verify the GitHub push and release chapter files.
 
 ## Executive summary
 
@@ -801,3 +801,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/search/search-experience.tsx` and `packages/obsidian-web/e2e/reel-search.spec.ts`.
 - **Verification** The fixture and live Jellyfin browser probe reproduced lost focus before the fix. Afterward the live run verified adjacent, last-entry, and clear-all focus behavior. All 10 Chromium search cases and both focused Firefox and WebKit checks passed, including persistence across reload in the fixture. TypeScript, targeted ESLint, and diff checks passed.
 - **GitHub** Fix `8648136e4ec7d50ceeb0639a7005aad93d2a4080` pushed to `origin/main` and verified by fetching the remote branch.
+
+### BH-A3-029 | Keep the chapter card visible during keyboard navigation
+
+- **Severity** Medium. In a live movie with 24 chapters, Tab reached links with clipped focus outlines. At 320×568, four of the first eight focused cards had centers outside the hit-testable area, and a card clipped by up to 189 CSS px after the scroll settled.
+- **Cause and fix** The chapter rail clipped the surrounding outline and native focus scrolling sometimes left a card mostly outside the visible rail. Add space for the outline and bring keyboard-focused links into view using the same focus treatment as the cast strip.
+- **Live verified** In Chromium, all 24 focused cards were fully visible at 320×568, 568×320, 768×1024, and 1440×900. Each card center was hit-testable, and its horizontal and top outline edges showed zero measured clipping. No playback started or account data changed.
+- **Fixture verified** The regression failed before the patch and passed in Chromium, Firefox, and WebKit. All 26 Chromium media detail tests, including the automated accessibility audit and visual snapshots, passed. Targeted ESLint, TypeScript, and the production build passed. WebKit exercised programmatic focus because its Playwright port skips links in its default Tab order. A screen-reader walkthrough was not run.
+- **Evidence** Compare `cycle39-chapter-focus-320-2.png` and `cycle39-chapter-focus-after-320-2.png` in the Agent #3 evidence directory.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-029`.

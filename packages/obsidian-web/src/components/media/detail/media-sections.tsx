@@ -259,12 +259,22 @@ export function ChapterList({
   return (
     <section className="reel-detail-container" aria-label="Chapters">
       <h2 className="reel-detail-heading">Chapters</h2>
-      <div className="mt-5 flex gap-4 overflow-x-auto pb-3">
+      <div className="-mx-1 mt-5 flex gap-4 overflow-x-auto px-1 pt-1 pb-3">
         {item.Chapters.map((chapter, index) => {
           const query = new URLSearchParams({ t: String(chapter.StartPositionTicks ?? 0) });
           if (sourceId) query.set('source', sourceId);
           return (
-            <Link key={index} href={`/watch/${item.Id}?${query}`} className="w-52 shrink-0">
+            <Link
+              key={index}
+              href={`/watch/${item.Id}?${query}`}
+              className="w-52 shrink-0 scroll-m-1"
+              onFocus={(event) => {
+                const link = event.currentTarget;
+                if (link.matches(':focus-visible')) {
+                  link.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' });
+                }
+              }}
+            >
               <div className="aspect-video overflow-hidden rounded-xl">
                 <JellyfinImage
                   src={getChapterImageUrl(serverUrl, token, item.Id, index, chapter.ImageTag)}

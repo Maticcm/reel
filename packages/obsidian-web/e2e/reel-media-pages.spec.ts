@@ -161,6 +161,52 @@ test('keeps the focused cast link and its outline inside the strip', async ({ pa
   await expect.poll(() => outlineClipped(8)).toBe(false);
 });
 
+test('keyboard focus keeps chapter cards and their outlines visible', async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const fixture = await installMediaFixture(page);
+  const film = fixture.records.get('film')!;
+  fixture.records.set('film', {
+    ...film,
+    Chapters: Array.from({ length: 10 }, (_, index) => ({
+      Name: `Chapter ${index + 1}`,
+      StartPositionTicks: index * 60 * TICKS
+    }))
+  });
+  await visitDetail(page, '/item/film');
+
+  const links = page.getByRole('region', { name: 'Chapters' }).getByRole('link');
+  await expect(links).toHaveCount(10);
+  const expectVisibleFocus = async (index: number) => {
+    const link = links.nth(index);
+    await expect(link).toBeFocused();
+    await expect.poll(() => link.evaluate((card) => {
+      const rail = card.parentElement!.getBoundingClientRect();
+      const bounds = card.getBoundingClientRect();
+      const style = getComputedStyle(card);
+      const outline = parseFloat(style.outlineWidth) + parseFloat(style.outlineOffset);
+      const tolerance = 1;
+      return card.matches(':focus-visible') && outline > 0 &&
+        bounds.left - outline >= rail.left - tolerance &&
+        bounds.right + outline <= rail.right + tolerance &&
+        bounds.top - outline >= rail.top - tolerance &&
+        bounds.bottom + outline <= rail.bottom + tolerance;
+    })).toBe(true);
+  };
+
+  await page.keyboard.press('Shift');
+  await links.first().focus();
+  await expectVisibleFocus(0);
+  for (let index = 1; index < 10; index++) {
+    // Playwright's WebKit port skips links in its default Tab order.
+    if (browserName === 'webkit') await links.nth(index).focus();
+    else await page.keyboard.press('Tab');
+    await expectVisibleFocus(index);
+  }
+  if (browserName === 'webkit') await links.nth(8).focus();
+  else await page.keyboard.press('Shift+Tab');
+  await expectVisibleFocus(8);
+});
+
 test('movie resume, progress, version persistence, and player source handoff', async ({ page }) => {
   const fixture = await installMediaFixture(page);
   await visitDetail(page, '/item/film');
