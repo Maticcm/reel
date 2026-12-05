@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 46
-- **Claimed IDs** BH-A3-036
-- **Stage** Publishing
-- **Scope** Live fixed header obscures content in very short mobile viewports
-- **Reserved files** `packages/obsidian-web/src/app/globals.css`, `packages/obsidian-web/src/components/layout/floating-nav.tsx`, `packages/obsidian-web/e2e/settings.spec.ts`
-- **Last updated** 2026-12-05 13:13:59 +01:00
-- **Next** Verify the GitHub push and release the header files.
+- **Cycle** Agent #3 Cycle 47
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live Playback quality selector option layout with enlarged text
+- **Reserved files** None
+- **Last updated** 2026-12-05 13:14:16 +01:00
+- **Next** Check whether the option menu fits, the final option is visible under keyboard focus, and Escape restores focus.
 
 ## Executive summary
 
@@ -913,4 +913,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** At 422×195 and 568×240, the focused Playback setting was hit-testable and cleared the dock by 18 and 40 px, respectively. All five dock targets remained hit-testable. Header search could receive focus and open, and Escape returned focus. At 568×280 the header remained fixed and the Settings check passed. The first Movies poster was hit-testable at all three landscape sizes. From the Movies header, Tab moved from Reel Home to search. No live settings changed.
 - **Fixture verified** My List and Settings passed nine Chromium cases, with the opt-in live write audit skipped. The focused case passed in Firefox and WebKit. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle46-settings-dock-422-195.png` with `cycle46-settings-after-422-195.png`. The topic branch builds on BH-A3-035 for the compact dock.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-036`.
+- **Status** Verified and pushed as commit 15d0aa96f8470e7f73f3412ce4a9e5b41db33fcf on branch codex/reel-agent3-bh-a3-036. GitHub returned the same commit for the branch tip immediately after the push.
