@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 52
-- **Claimed IDs** BH-A2-052 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 53
+- **Claimed IDs** BH-A2-053 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Track menu Instant Mix feedback and source track retention
+- **Scope** Music genre routes with literal percent sequences
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 13:07:41 +01:00
-- **Next** Verify what the track menu does when an authenticated mix response contains no recommendations.
+- **Last updated** 2026-12-05 13:09:53 +01:00
+- **Next** Open genre links containing percent signs and compare the selected label with the route heading and Jellyfin filter.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -882,3 +882,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** `packages/obsidian-web/src/store/music-player-store.ts` owns pending mix results and invalidates them on newer mixes, explicit playback commands, clearing the queue, and account changes. Automatic track advancement keeps a pending mix valid. The album, artist, and track menu use the same guarded action.
 - **Regression and verification** The music browser test covers all three entry points. The player-store tests cover out-of-order mixes, stale and current errors, pause, manual advance, queue clearing, account reset, and automatic advance. Eleven Chromium music cases, four focused Firefox and WebKit cases, 27 unit tests, TypeScript, ESLint, and diff checks passed. In an authenticated Chromium check, a delayed real 25-track album mix did not reopen the locally cleared queue and emitted zero playback reports.
 - **Status** Fix `ef524d77ddbe74226533c625017e1955c0e40606` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 52 — BH-A2-052
+
+- **Severity** Medium. The track menu Instant Mix action gave no feedback when Jellyfin returned an empty mix. This is the track-menu entry point of the behavior addressed on the album and artist pages in BH-A2-050.
+- **Discovered** 2026-12-05 13:07 CET. In authenticated Chromium, open a track menu and select Instant Mix after having the test browser replace the live HTTP 200 response with an empty list. The underlying server supplied 25 tracks, and the simulated empty response produced no feedback or playback requests.
+- **Root cause** `TrackRow` announced only the started and error outcomes, leaving the empty outcome silent.
+- **Fix** `packages/obsidian-web/src/components/music/track-row.tsx` announces the empty result through the existing notification and polite live region. The shared player returns before changing the queue.
+- **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` checks the notice, the return of keyboard focus to the track menu button, the paused track, and unchanged two-track queue order. Eleven Chromium music cases, the focused Firefox and WebKit cases, 20 unit tests, TypeScript, ESLint, and diff checks passed. Authenticated Chromium confirmed the announcement and focus after an injected empty response, with zero playback requests.
+- **Status** Fix `cee199bf03c29ad31e70d1a11f76bf6ba9a97f4c` pushed to `origin/main` and verified by fetching the remote branch.
