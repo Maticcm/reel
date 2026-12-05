@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 50
-- **Claimed IDs** BH-A2-050 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 51
+- **Claimed IDs** BH-A2-051 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Artist Radio response feedback and queue safety
+- **Scope** Delayed mix response and newer music playback selections
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 13:00:07 +01:00
-- **Next** Check the Artist Radio response in an authenticated test browser, and simulate an empty mix without sending playback activity.
+- **Last updated** 2026-12-05 13:03:14 +01:00
+- **Next** Hold an Instant Mix response in the local browser fixture, start a different track, and see which selection plays when the response arrives.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -864,3 +864,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** `packages/obsidian-web/src/components/music/music-overview.tsx` shares the native disclosure between the album and artist pages. Album pages expose the full text through Album notes when an overview exists.
 - **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies Tab into Album notes, Enter to reveal all text, Space to close, and Tab onward to Play Album. It also checks the track list and that albums without overviews have no empty disclosure. Nine Chromium music cases, four focused Firefox and WebKit cases, five supporting unit tests, TypeScript, ESLint, and diff checks passed. An authenticated Chromium probe exposed synthetic notes added to one real album response in the test browser and verified the full text and focus order.
 - **Status** Fix `84ef99ea9bee112d77066eef16e3d05ae9269932` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 50 — BH-A2-050
+
+- **Severity** Medium. Artist Radio and Album Instant Mix gave no feedback when Jellyfin returned an empty mix.
+- **Discovered** 2026-12-05 13:00 CET. In authenticated Chromium, click Artist Radio or Instant Mix after having the test browser substitute an otherwise successful response with an empty list. The real requests each returned HTTP 200 with 25 tracks. The substituted responses produced no feedback and sent zero playback requests.
+- **Root cause** Both handlers handled populated lists and exceptions, and returned silently when the successful response contained zero tracks.
+- **Fix** `packages/obsidian-web/src/app/music/artist/[id]/page.tsx` and `packages/obsidian-web/src/app/music/album/[id]/page.tsx` show a specific informational notification through the existing polite announcement region and return before touching the queue.
+- **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies the visible and announced messages, button focus, the current paused track, and unchanged two-track queue order. Ten Chromium music cases, the focused Firefox and WebKit cases, five supporting unit tests, TypeScript, ESLint, and diff checks passed. Both authenticated Chromium probes reported feedback and zero playback requests with the injected empty data.
+- **Status** Fix `85e05531a4f26840b784ed79bb5cd466d51555f7` pushed to `origin/main` and verified by fetching the remote branch.
