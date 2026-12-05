@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 49
-- **Claimed IDs** BH-A2-049 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 50
+- **Claimed IDs** BH-A2-050 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live album overview readability and keyboard access
+- **Scope** Artist Radio response feedback and queue safety
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:57:08 +01:00
-- **Next** Sample live album pages at a narrow viewport and check whether full album notes can be reached.
+- **Last updated** 2026-12-05 13:00:07 +01:00
+- **Next** Check the Artist Radio response in an authenticated test browser, and simulate an empty mix without sending playback activity.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -855,3 +855,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** `packages/obsidian-web/src/app/music/artist/[id]/page.tsx` provides a native, collapsed Biography disclosure with keyboard focus styling and displays the full overview when open.
 - **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies Tab reaches the disclosure, Enter reveals the full text without clipping, and Space closes it while focus stays on the control. Eight Chromium music cases, the focused Firefox and WebKit checks, five supporting unit tests, TypeScript, ESLint, and diff checks passed. An authenticated Chromium probe also verified keyboard interaction with a synthetic biography added to one real artist response in the test browser. No catalog data was changed.
 - **Status** Fix `7670f37ab3a74689030762f3a3d88498e8c85820` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 49 — BH-A2-049
+
+- **Severity** Medium. Long album notes were clipped with no way to read the remainder.
+- **Discovered** 2026-12-05 12:57 CET. Five sampled live albums had empty overviews. At 390 × 844, an album fixture with a long overview exposed only the first three lines (60 pixels) and offered no disclosure.
+- **Root cause** The album detail page permanently applied a three-line clamp to the only overview.
+- **Fix** `packages/obsidian-web/src/components/music/music-overview.tsx` shares the native disclosure between the album and artist pages. Album pages expose the full text through Album notes when an overview exists.
+- **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies Tab into Album notes, Enter to reveal all text, Space to close, and Tab onward to Play Album. It also checks the track list and that albums without overviews have no empty disclosure. Nine Chromium music cases, four focused Firefox and WebKit cases, five supporting unit tests, TypeScript, ESLint, and diff checks passed. An authenticated Chromium probe exposed synthetic notes added to one real album response in the test browser and verified the full text and focus order.
+- **Status** Fix `84ef99ea9bee112d77066eef16e3d05ae9269932` pushed to `origin/main` and verified by fetching the remote branch.
