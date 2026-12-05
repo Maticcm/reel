@@ -5,6 +5,16 @@ import { ObsidianAudioEngine } from '../music/audio-engine';
 import { useAuthStore } from '@/store/auth-store';
 import { useMusicPlayerStore } from '@/store/music-player-store';
 
+const sessionSpies = vi.hoisted(() => ({
+  reportPlaybackStart: vi.fn().mockResolvedValue(undefined),
+  reportPlaybackProgress: vi.fn().mockResolvedValue(undefined),
+  reportPlaybackStopped: vi.fn().mockResolvedValue(undefined)
+}));
+
+vi.mock('@jellyfin/sdk/lib/utils/api/session-api', () => ({
+  getSessionApi: () => sessionSpies
+}));
+
 vi.mock('@/orbit/client/orbit-client', () => ({
   trackOrbitMusicEvent: vi.fn().mockResolvedValue(undefined)
 }));
@@ -15,6 +25,9 @@ describe('ObsidianAudioEngine', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     localStorage.clear();
+    sessionSpies.reportPlaybackStart.mockClear();
+    sessionSpies.reportPlaybackProgress.mockClear();
+    sessionSpies.reportPlaybackStopped.mockClear();
 
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
@@ -226,5 +239,193 @@ describe('ObsidianAudioEngine', () => {
     act(() => { audio.dispatchEvent(new Event('error')); });
     expect(useMusicPlayerStore.getState().playing).toBe(false);
     unmount();
+  });
+
+  it('BH-78: reports pause/resume progress, track-switch/ended/unmount stop telemetry, and repeat-one restarts', () => {
+    const { container, unmount } = render(<ObsidianAudioEngine />);
+    const audio = container.querySelector('audio')!;
+    const t1: BaseItemDto = { Id: 'trk-1', Name: 'Track 1', Type: 'Audio', RunTimeTicks: 100 * 10_000_000 };
+    const t2: BaseItemDto = { Id: 'trk-2', Name: 'Track 2', Type: 'Audio', RunTimeTicks: 200 * 10_000_000 };
+
+    // 1. Start Track 1
+    act(() => {
+      useMusicPlayerStore.getState().playQueue([t1, t2], 0);
+    });
+    act(() => {
+      fireEvent.playing(audio);
+    });
+    expect(sessionSpies.reportPlaybackStart).toHaveBeenCalledTimes(1);
+    expect(sessionSpies.reportPlaybackStart).toHaveBeenCalledWith({
+      playbackStartInfo: { ItemId: 'trk-1', IsPaused: false, PositionTicks: 0 }
+    });
+
+    // Advance time and pause/resume -> reports IsPaused: true then IsPaused: false
+    Object.defineProperty(audio, 'currentTime', { configurable: true, writable: true, value: 42 });
+    Object.defineProperty(audio, 'duration', { configurable: true, writable: true, value: 100 });
+    act(() => {
+      fireEvent.timeUpdate(audio);
+      useMusicPlayerStore.getState().pause();
+    });
+    expect(sessionSpies.reportPlaybackProgress).toHaveBeenCalledWith({
+      playbackProgressInfo: { ItemId: 'trk-1', PositionTicks: 42 * 10_000_000, IsPaused: true }
+    });
+
+    act(() => {
+      useMusicPlayerStore.getState().resume();
+    });
+    act(() => {
+      fireEvent.playing(audio);
+    });
+    expect(sessionSpies.reportPlaybackProgress).toHaveBeenLastCalledWith({
+      playbackProgressInfo: { ItemId: 'trk-1', PositionTicks: 42 * 10_000_000, IsPaused: false }
+    });
+
+    // 2. Skip to Track 2 -> reports stop on Track 1 before Track 2 starts
+    act(() => {
+      useMusicPlayerStore.getState().next(false);
+    });
+    expect(sessionSpies.reportPlaybackStopped).toHaveBeenCalledWith({
+      playbackStopInfo: { ItemId: 'trk-1', PositionTicks: 42 * 10_000_000 }
+    });
+
+    Object.defineProperty(audio, 'currentTime', { configurable: true, writable: true, value: 0 });
+    Object.defineProperty(audio, 'duration', { configurable: true, writable: true, value: 200 });
+    act(() => {
+      fireEvent.playing(audio);
+    });
+    expect(sessionSpies.reportPlaybackStart).toHaveBeenLastCalledWith({
+      playbackStartInfo: { ItemId: 'trk-2', IsPaused: false, PositionTicks: 0 }
+    });
+
+    // 3. Complete Track 2 with repeat-one -> reports stop at full 200s and re-arms start on replay
+    sessionSpies.reportPlaybackStopped.mockClear();
+    sessionSpies.reportPlaybackStart.mockClear();
+    act(() => {
+      useMusicPlayerStore.getState().setRepeatMode('one');
+      fireEvent.ended(audio);
+    });
+    expect(sessionSpies.reportPlaybackStopped).toHaveBeenCalledWith({
+      playbackStopInfo: { ItemId: 'trk-2', PositionTicks: 200 * 10_000_000 }
+    });
+
+    Object.defineProperty(audio, 'currentTime', { configurable: true, writable: true, value: 0 });
+    act(() => {
+      fireEvent.playing(audio);
+    });
+    expect(sessionSpies.reportPlaybackStart).toHaveBeenCalledWith({
+      playbackStartInfo: { ItemId: 'trk-2', IsPaused: false, PositionTicks: 0 }
+    });
+
+    // 4. Revoking auth triggers stop immediately using captured session; abrupt unmount while playing also reports stopped
+    Object.defineProperty(audio, 'currentTime', { configurable: true, writable: true, value: 15 });
+    sessionSpies.reportPlaybackStopped.mockClear();
+    act(() => {
+      fireEvent.timeUpdate(audio);
+      useAuthStore.setState({ sessions: {} });
+    });
+    expect(sessionSpies.reportPlaybackStopped).toHaveBeenCalledWith({
+      playbackStopInfo: { ItemId: 'trk-2', PositionTicks: 15 * 10_000_000 }
+    });
+
+    const srv = {
+      id: 'srv-1',
+      name: 'Music Box',
+      url: 'https://jellyfin.local',
+      version: '10.9.11',
+      startupWizardCompleted: true,
+      quickConnectEnabled: false,
+      branding: {},
+      publicUsers: []
+    };
+    useAuthStore.setState({
+      servers: [srv],
+      activeServerUrl: srv.url,
+      sessions: { [srv.url]: { accessToken: 'music-token', user: { Id: 'u-music', Name: 'Listener' } } }
+    });
+    act(() => {
+      useMusicPlayerStore.getState().playTrack(t1);
+    });
+    Object.defineProperty(audio, 'currentTime', { configurable: true, writable: true, value: 0 });
+    act(() => {
+      fireEvent.playing(audio);
+    });
+    Object.defineProperty(audio, 'currentTime', { configurable: true, writable: true, value: 22 });
+    sessionSpies.reportPlaybackStopped.mockClear();
+    act(() => {
+      fireEvent.timeUpdate(audio);
+    });
+    unmount();
+    expect(sessionSpies.reportPlaybackStopped).toHaveBeenCalledWith({
+      playbackStopInfo: { ItemId: 'trk-1', PositionTicks: 22 * 10_000_000 }
+    });
+  });
+
+  it('BH-78: clears MediaSession metadata, playbackState, and action handlers on clearQueue and unmount', () => {
+    const setActionHandler = vi.fn();
+    const setPositionState = vi.fn();
+    const fakeMediaSession = {
+      metadata: null as unknown,
+      playbackState: 'none',
+      setActionHandler,
+      setPositionState
+    };
+    const originalMediaSession = navigator.mediaSession;
+    const originalMediaMetadata = globalThis.MediaMetadata;
+
+    Object.defineProperty(navigator, 'mediaSession', {
+      configurable: true,
+      value: fakeMediaSession
+    });
+    vi.stubGlobal(
+      'MediaMetadata',
+      class MockMediaMetadata {
+        constructor(public init: Record<string, unknown>) {}
+      }
+    );
+
+    try {
+      const { unmount } = render(<ObsidianAudioEngine />);
+      const track: BaseItemDto = { Id: 'ms-1', Name: 'Session Track', Album: 'Glass LP', Type: 'Audio' };
+
+      act(() => {
+        useMusicPlayerStore.getState().playTrack(track);
+      });
+      expect(fakeMediaSession.metadata).toBeTruthy();
+      expect(fakeMediaSession.playbackState).toBe('playing');
+      expect(setActionHandler.mock.calls.some(([action, fn]) => action === 'play' && typeof fn === 'function')).toBe(true);
+
+      setActionHandler.mockClear();
+      act(() => {
+        useMusicPlayerStore.getState().clearQueue();
+      });
+      expect(fakeMediaSession.metadata).toBeNull();
+      expect(fakeMediaSession.playbackState).toBe('none');
+      expect(setPositionState).toHaveBeenCalled();
+      expect(setActionHandler).toHaveBeenCalledTimes(8);
+      for (const [, handler] of setActionHandler.mock.calls) {
+        expect(handler).toBeNull();
+      }
+
+      // Also cleans up when unmounted abruptly while playing
+      act(() => {
+        useMusicPlayerStore.getState().playTrack(track);
+      });
+      expect(fakeMediaSession.metadata).toBeTruthy();
+      setActionHandler.mockClear();
+      unmount();
+      expect(fakeMediaSession.metadata).toBeNull();
+      expect(fakeMediaSession.playbackState).toBe('none');
+      expect(setActionHandler).toHaveBeenCalledTimes(8);
+    } finally {
+      Object.defineProperty(navigator, 'mediaSession', {
+        configurable: true,
+        value: originalMediaSession
+      });
+      if (originalMediaMetadata) {
+        vi.stubGlobal('MediaMetadata', originalMediaMetadata);
+      } else {
+        vi.unstubAllGlobals();
+      }
+    }
   });
 });

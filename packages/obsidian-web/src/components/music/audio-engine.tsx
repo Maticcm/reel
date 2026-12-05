@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
+import type { Api } from '@jellyfin/sdk';
 import { getSessionApi } from '@jellyfin/sdk/lib/utils/api/session-api';
 import { notify } from '@/components/obsidian/toast-provider';
 import { getObsidianDeviceId } from '@/lib/jellyfin/client';
@@ -11,17 +12,92 @@ import { trackOrbitMusicEvent } from '@/orbit/client/orbit-client';
 import { useAuthStore } from '@/store/auth-store';
 import { useMusicPlayerStore } from '@/store/music-player-store';
 
+const MEDIA_SESSION_ACTIONS = [
+  'play',
+  'pause',
+  'nexttrack',
+  'previoustrack',
+  'stop',
+  'seekto',
+  'seekbackward',
+  'seekforward'
+] as const;
+
+function clearMediaSession(): void {
+  if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
+  navigator.mediaSession.metadata = null;
+  navigator.mediaSession.playbackState = 'none';
+  try {
+    navigator.mediaSession.setPositionState?.();
+  } catch {
+    // Ignore browsers rejecting empty position state resets.
+  }
+  for (const action of MEDIA_SESSION_ACTIONS) {
+    try {
+      navigator.mediaSession.setActionHandler(action, null);
+    } catch {
+      // Ignore unsupported media session actions.
+    }
+  }
+}
+
 export function ObsidianAudioEngine() {
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const fadeTimerRef = useRef<number | null>(null);
   const retriedIdRef = useRef<string | null>(null);
   const lastProgressSentRef = useRef<number>(0);
   const startedTrackIdRef = useRef<string | null>(null);
+  const activeSessionRef = useRef<{
+    api: Api;
+    serverUrl: string;
+    accessToken: string;
+    trackId: string;
+    positionSec: number;
+    durationSec: number;
+    isPaused: boolean;
+  } | null>(null);
   const lastPlayNonceRef = useRef<number>(0);
   const lastSyncedTimeRef = useRef<number>(-1);
   const lastPositionUpdateRef = useRef<number>(0);
   const volumeRef = useRef<number>(0.9);
   const mutedRef = useRef<boolean>(false);
+
+  const reportAudioStopped = useCallback((overridePositionSec?: number, useBeacon = false) => {
+    const active = activeSessionRef.current;
+    activeSessionRef.current = null;
+    startedTrackIdRef.current = null;
+    if (!active) return;
+
+    const rawSec =
+      typeof overridePositionSec === 'number' && Number.isFinite(overridePositionSec)
+        ? overridePositionSec
+        : active.positionSec;
+    const positionTicks = secondsToTicks(Math.max(0, rawSec));
+
+    if (
+      useBeacon &&
+      typeof navigator !== 'undefined' &&
+      typeof navigator.sendBeacon === 'function' &&
+      active.serverUrl &&
+      active.accessToken
+    ) {
+      const url = `${active.serverUrl.replace(/\/+$/, '')}/Sessions/Playing/Stopped?api_key=${encodeURIComponent(active.accessToken)}`;
+      const blob = new Blob(
+        [JSON.stringify({ ItemId: active.trackId, PositionTicks: positionTicks })],
+        { type: 'application/json' }
+      );
+      if (navigator.sendBeacon(url, blob)) return;
+    }
+
+    void getSessionApi(active.api)
+      .reportPlaybackStopped({
+        playbackStopInfo: {
+          ItemId: active.trackId,
+          PositionTicks: positionTicks
+        }
+      })
+      .catch(() => {});
+  }, []);
 
   const stopFade = (restoreTargetVolume: boolean) => {
     if (fadeTimerRef.current !== null) {
@@ -80,8 +156,22 @@ export function ObsidianAudioEngine() {
     audio.muted = muted;
   }, [volume, muted]);
 
-  // Clear fade timers if component unmounts
-  useEffect(() => () => stopFade(false), []);
+  // Clear fade timers, report stop, and release MediaSession on unmount or pagehide
+  useEffect(() => {
+    const audio = audioRef.current;
+    const onPageHide = () => reportAudioStopped(undefined, true);
+    window.addEventListener('pagehide', onPageHide);
+    return () => {
+      window.removeEventListener('pagehide', onPageHide);
+      stopFade(false);
+      reportAudioStopped();
+      clearMediaSession();
+      if (audio) {
+        audio.pause();
+        audio.removeAttribute('src');
+      }
+    };
+  }, [reportAudioStopped]);
 
   // Apply explicit seek requests
   useEffect(() => {
@@ -104,11 +194,11 @@ export function ObsidianAudioEngine() {
 
     if (!streamUrl || !trackId) {
       stopFade(false);
+      reportAudioStopped();
       audio.pause();
       audio.removeAttribute('src');
       delete audio.dataset.trackId;
       retriedIdRef.current = null;
-      startedTrackIdRef.current = null;
       lastSyncedTimeRef.current = -1;
       audio.load();
       return;
@@ -122,6 +212,9 @@ export function ObsidianAudioEngine() {
     const retryingFailedTrack = playing && retriedIdRef.current === `${trackId}:failed`;
     if (audio.dataset.trackId !== trackId || retryingFailedTrack) {
       stopFade(false);
+      if (activeSessionRef.current && activeSessionRef.current.trackId !== trackId) {
+        reportAudioStopped();
+      }
       retriedIdRef.current = null;
       startedTrackIdRef.current = null;
       lastSyncedTimeRef.current = -1;
@@ -172,12 +265,33 @@ export function ObsidianAudioEngine() {
     } else if (!playing) {
       stopFade(true);
       audio.pause();
+      const active = activeSessionRef.current;
+      if (active && active.trackId === trackId && !active.isPaused) {
+        active.isPaused = true;
+        if (Number.isFinite(audio.currentTime) && audio.currentTime >= 0) {
+          active.positionSec = audio.currentTime;
+        }
+        lastProgressSentRef.current = Date.now();
+        void getSessionApi(active.api)
+          .reportPlaybackProgress({
+            playbackProgressInfo: {
+              ItemId: trackId,
+              PositionTicks: secondsToTicks(Math.max(0, active.positionSec)),
+              IsPaused: true
+            }
+          })
+          .catch(() => {});
+      }
     }
-  }, [streamUrl, trackId, playing, playNonce, crossfadeSeconds]);
+  }, [streamUrl, trackId, playing, playNonce, crossfadeSeconds, reportAudioStopped]);
 
   // Media Session API + hardware media-key support
   useEffect(() => {
-    if (typeof navigator === 'undefined' || !('mediaSession' in navigator) || !currentTrack) {
+    if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) {
+      return;
+    }
+    if (!currentTrack) {
+      clearMediaSession();
       return;
     }
     const artwork =
@@ -185,27 +299,39 @@ export function ObsidianAudioEngine() {
         ? getItemImageUrl(server.url, session.accessToken, currentTrack, undefined, { maxWidth: 512 }).url
         : null;
 
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: currentTrack.Name ?? 'Unknown Track',
-      artist: getTrackArtistLabel(currentTrack),
-      album: currentTrack.Album ?? 'Reel Music',
-      artwork: artwork ? [{ src: artwork, sizes: '512x512', type: 'image/webp' }] : []
-    });
+    if (typeof MediaMetadata !== 'undefined') {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: currentTrack.Name ?? 'Unknown Track',
+        artist: getTrackArtistLabel(currentTrack),
+        album: currentTrack.Album ?? 'Reel Music',
+        artwork: artwork ? [{ src: artwork, sizes: '512x512', type: 'image/webp' }] : []
+      });
+    }
     navigator.mediaSession.playbackState = playing ? 'playing' : 'paused';
 
     const store = useMusicPlayerStore.getState();
-    navigator.mediaSession.setActionHandler('play', () => store.resume());
-    navigator.mediaSession.setActionHandler('pause', () => store.pause());
-    navigator.mediaSession.setActionHandler('nexttrack', () => store.next(false));
-    navigator.mediaSession.setActionHandler('previoustrack', () => store.previous());
-    navigator.mediaSession.setActionHandler('stop', () => store.pause());
-    navigator.mediaSession.setActionHandler('seekto', (details) => {
+    const bindAction = (
+      action: MediaSessionAction,
+      handler: MediaSessionActionHandler | null
+    ) => {
+      try {
+        navigator.mediaSession.setActionHandler(action, handler);
+      } catch {
+        // Ignore unsupported media session actions.
+      }
+    };
+    bindAction('play', () => store.resume());
+    bindAction('pause', () => store.pause());
+    bindAction('nexttrack', () => store.next(false));
+    bindAction('previoustrack', () => store.previous());
+    bindAction('stop', () => store.pause());
+    bindAction('seekto', (details) => {
       if (typeof details.seekTime === 'number') store.seek(details.seekTime);
     });
-    navigator.mediaSession.setActionHandler('seekbackward', () => {
+    bindAction('seekbackward', () => {
       store.seek(Math.max(0, (audioRef.current?.currentTime ?? 0) - 10));
     });
-    navigator.mediaSession.setActionHandler('seekforward', () => {
+    bindAction('seekforward', () => {
       store.seek((audioRef.current?.currentTime ?? 0) + 10);
     });
   }, [currentTrack, playing, server?.url, session?.accessToken]);
@@ -215,37 +341,84 @@ export function ObsidianAudioEngine() {
       ref={audioRef}
       data-obsidian-audio="true"
       preload={playing ? 'auto' : 'metadata'}
-      onPlaying={() => {
+      onPlaying={(e) => {
+        const audio = e.currentTarget;
         const state = useMusicPlayerStore.getState();
         state.setAudioFlags({ buffering: false, error: null });
-        if (trackId && startedTrackIdRef.current !== trackId) {
+        if (!trackId) return;
+
+        const now = Date.now();
+        if (startedTrackIdRef.current !== trackId) {
           startedTrackIdRef.current = trackId;
+          lastProgressSentRef.current = now;
           void trackOrbitMusicEvent({ eventType: 'music_play_start', itemId: trackId });
           const api = getApi();
           if (api) {
+            const startSec = Number.isFinite(audio.currentTime) ? Math.max(0, audio.currentTime) : 0;
+            const durationSec =
+              Number.isFinite(audio.duration) && audio.duration > 0
+                ? audio.duration
+                : typeof currentTrack?.RunTimeTicks === 'number'
+                  ? currentTrack.RunTimeTicks / 10_000_000
+                  : 0;
+            activeSessionRef.current = {
+              api,
+              serverUrl: server?.url ?? '',
+              accessToken: session?.accessToken ?? '',
+              trackId,
+              positionSec: startSec,
+              durationSec,
+              isPaused: false
+            };
             void getSessionApi(api)
               .reportPlaybackStart({
                 playbackStartInfo: {
                   ItemId: trackId,
                   IsPaused: false,
-                  PositionTicks: 0
+                  PositionTicks: secondsToTicks(startSec)
                 }
               })
               .catch(() => {});
           }
+        } else if (activeSessionRef.current?.trackId === trackId && activeSessionRef.current.isPaused) {
+          const active = activeSessionRef.current;
+          active.isPaused = false;
+          if (Number.isFinite(audio.currentTime) && audio.currentTime >= 0) {
+            active.positionSec = audio.currentTime;
+          }
+          lastProgressSentRef.current = now;
+          void getSessionApi(active.api)
+            .reportPlaybackProgress({
+              playbackProgressInfo: {
+                ItemId: trackId,
+                PositionTicks: secondsToTicks(Math.max(0, active.positionSec)),
+                IsPaused: false
+              }
+            })
+            .catch(() => {});
         }
       }}
       onWaiting={() => useMusicPlayerStore.getState().setAudioFlags({ buffering: true })}
       onCanPlay={() => useMusicPlayerStore.getState().setAudioFlags({ buffering: false })}
       onLoadedMetadata={(e) => {
         const audio = e.currentTarget;
-        lastSyncedTimeRef.current = audio.currentTime || 0;
-        useMusicPlayerStore.getState().syncTime(audio.currentTime || 0, audio.duration || 0);
+        const t = audio.currentTime || 0;
+        const d = Number.isFinite(audio.duration) ? audio.duration : 0;
+        if (activeSessionRef.current?.trackId === trackId) {
+          activeSessionRef.current.positionSec = t;
+          if (d > 0) activeSessionRef.current.durationSec = d;
+        }
+        lastSyncedTimeRef.current = t;
+        useMusicPlayerStore.getState().syncTime(t, d);
       }}
       onTimeUpdate={(e) => {
         const audio = e.currentTarget;
         const t = audio.currentTime || 0;
         const d = Number.isFinite(audio.duration) ? audio.duration : 0;
+        if (activeSessionRef.current?.trackId === trackId) {
+          activeSessionRef.current.positionSec = t;
+          if (d > 0) activeSessionRef.current.durationSec = d;
+        }
         if (Math.abs(t - lastSyncedTimeRef.current) >= 0.25 || t === 0) {
           lastSyncedTimeRef.current = t;
           useMusicPlayerStore.getState().syncTime(t, d);
@@ -287,7 +460,13 @@ export function ObsidianAudioEngine() {
           }
         }
       }}
-      onEnded={() => {
+      onEnded={(e) => {
+        const audio = e.currentTarget;
+        const endSec =
+          Number.isFinite(audio.duration) && audio.duration > 0
+            ? audio.duration
+            : (activeSessionRef.current?.durationSec || audio.currentTime || 0);
+        reportAudioStopped(endSec);
         if (trackId) {
           void trackOrbitMusicEvent({ eventType: 'music_play_complete', itemId: trackId });
         }
