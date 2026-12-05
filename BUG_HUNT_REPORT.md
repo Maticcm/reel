@@ -40,10 +40,10 @@
 - **Cycle** Agent #3 Cycle 43
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live Technical file specifications dialog reflow and keyboard dismissal
+- **Scope** Live Technical file specifications sheet clips metadata with enlarged text
 - **Reserved files** None
-- **Last updated** 2026-12-05 12:58:53 +01:00
-- **Next** Check compact landscape and enlarged text, including access to the last row and returning focus.
+- **Last updated** 2026-12-05 13:00:02 +01:00
+- **Next** Identify which rows cause horizontal overflow and verify how the track labels wrap.
 
 ## Executive summary
 
@@ -843,3 +843,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** Before the fix, only 41% of the final item was visible in the Firefox case. The opening and resize-while-open regressions passed in Chromium, Firefox, and WebKit. All 27 Chromium media-detail cases, targeted ESLint, TypeScript, production build, and staged whitespace checks passed.
 - **Evidence** Compare `cycle42-movie-menu-webkit-422-195.png` with `cycle42-movie-menu-after-webkit-422-195.png`. The topic branch builds on BH-A3-031 for the width fix.
 - **Status** Verified and pushed as commit 393ba758e04aa306f1f184a6b40eabfcafaa1163 on branch codex/reel-agent3-bh-a3-032. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 43 | Technical specifications sheet reflow lead
+
+- **Live reproduced** Keyboard opening and Escape restored focus at all four checked sizes with a 200% root font. At 320×568 the settled sheet had 53 px of internal horizontal overflow and 26 of 27 track labels were clipped. Truncation also occurred at 422×195, 568×320, and 720×450. The sheet exterior stayed within the viewport. No account data changed.
+- **Evidence** Agent #3 evidence includes `cycle43-technical-sheet-settled-320.png`. Investigate the container grid and track label wrapping.
