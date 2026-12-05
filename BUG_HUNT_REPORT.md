@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Core functionality, security & reliability (Directive v2)`
-- **Current cycle**: `Cycle 40 — Directive v2 Seerr Request Integrity & Route Validation`
+- **Current cycle**: `Cycle 41 — Directive v2 Home ORBIT Mutation Rollback & Query Reliability`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`, `BH-75`, `BH-76`, `BH-77`, `BH-78`, `BH-79`
-- **Next free Bug ID for any agent**: `BH-80`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`, `BH-75`, `BH-76`, `BH-77`, `BH-78`, `BH-79`, `BH-80`
+- **Next free Bug ID for any agent**: `BH-81`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-79 fixed, verified (Vitest 48/48 files 240/240 tests + live Seerr route validation & /discover checks on video.maticcm.com 0 errors), and pushed (1b4d9b8) to origin/main — ready for Cycle 41` (Updated `2026-12-05 14:49 CET`)
-- **Claimed files**: `None active (BH-79 files released)`
+- **Status**: `BH-80 fixed, verified (Vitest 49/49 files 242/242 tests + live Home & /my-list checks on video.maticcm.com 0 errors), and pushed (2a68af3) to origin/main — ready for Cycle 42` (Updated `2026-12-05 14:56 CET`)
+- **Claimed files**: `None active (BH-80 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -1552,3 +1552,18 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
   - *Unit/Integration (mocked Seerr/Jellyfin `fetch` + temporary SQLite)*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**48/48 files, 240/240 tests**), and `pnpm run build:worker` (37 JS modules) all passed. Note: TVDB duplicate request blocking and `syncUserRequests` Seerr progress sync used controlled mock `fetch` responses because Seerr is disabled on the live instance.
   - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + Playwright)*: Verified `GET /api/orbit/seerr/title/movie/{550abc,0,12.3}` returned HTTP `400`, authenticated `POST /api/orbit/seerr/request` with live token returned HTTP `400` across 4 malformed `tmdbId`/`seasons` payloads and HTTP `403` for a valid disabled/non-admin request, and `/discover/movie/550` + `/discover/movie/550abc` rendered clean disabled/invalid states with `0` console, page, or HTTP `>=500` errors.
 - **GitHub** Fix commit `1b4d9b8727033f6f1e0dd07e2a5e8506f87dc924` (`1b4d9b8`) pushed to `origin/main` and verified by `git ls-remote origin refs/heads/main`.
+
+### Agent #1 Cycle 41 — BH-80
+
+- **Severity** P2 (UI mutation data consistency, cross-user state isolation, and React Query `AbortError` / `401` propagation).
+- **Root causes**
+  1. On `/` (`packages/obsidian-web/src/app/page.tsx`), both the ORBIT onboarding banner `Skip` action (`updateOrbitPreferences({ onboardingSkipped: true })`) and `ExternalMediaCard`'s `onDismiss` (`submitOrbitFeedback(..., 'not_interested')`) dismissed UI state optimistically with `.then(...)` and no `.catch()`, triggering unhandled promise rejections without rollback or error notifications if the server failed (and `onDismiss` offered no Undo). Additionally, `dismissedIds`, `feedbackOverrides`, `onboardingOpen`, and `onboardingBannerDismissed` lived directly on `HomePage` without keying by `server.url::user.Id`, persisting across in-place account switches.
+  2. `fetchHomeShelves`, `fetchHomeFallbackShelves`, and `fetchMyListCollections` (`packages/obsidian-web/src/lib/jellyfin/queries.ts`) swallowed `AbortError` and partial `401 Unauthorized` `Promise.allSettled` rejections (and replaced total `fetchHomeShelves` failures with `new Error('Unable to reach your Jellyfin library.')`, stripping Axios `response.status` so `createObsidianQueryClient`'s retry guard could not suppress retries on `401`/`403`/`404`).
+- **Fix**
+  - Extracted `HomeContent` keyed by `${server.url}::${session.user.Id}` inside `HomePage` so all Home ORBIT UI state resets automatically across account/server transitions, and added `handleSkipOnboardingBanner` and shared `dismissWithUndo` helpers with `loading` state, server-error rollback, toast notifications, and `Undo` (`'clear'`) support.
+  - Added `throwIfAbortedOrUnauthorized` in `queries.ts` across `fetchHomeShelves`, `fetchHomeFallbackShelves`, and `fetchMyListCollections` (including `getSimilarItems`), and preserved original `AxiosError`/error instances when all Home shelf queries fail.
+- **Modified files** `packages/obsidian-web/src/app/page.tsx`, `packages/obsidian-web/src/lib/jellyfin/queries.ts`, `packages/obsidian-web/src/components/__tests__/home-reliability.test.tsx` (new, 2 tests).
+- **Verification**
+  - *Unit/Integration ([home-reliability.test.tsx](file:///C:/Users/Matic/AppData/Local/Temp/reel-agent1-wt/packages/obsidian-web/src/components/__tests__/home-reliability.test.tsx))*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**49/49 files, 242/242 tests**), and `pnpm run build:worker` (37 JS modules) all passed.
+  - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + Playwright)*: Signed in with live credentials and verified `/` and `/my-list` navigation completed with `0` console, page, or HTTP `>=500` errors (the live `test` account already has Jellyfin watch history, so `onboardingRecommended` is `false`; `Skip` rollback and external-card dismiss rollback/`Undo` were exercised in Vitest).
+- **GitHub** Fix commit `2a68af3c2b420bad695e21386d0a21a88e3469ea` (`2a68af3`) pushed to `origin/main` and verified by `git ls-remote origin refs/heads/main`.
