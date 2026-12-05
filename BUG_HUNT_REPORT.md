@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 40
-- **Claimed IDs** BH-A3-030
-- **Stage** Publishing
-- **Scope** Live chapter artwork fallbacks repeat visible titles
-- **Reserved files** `packages/obsidian-web/src/components/media/detail/media-sections.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
-- **Last updated** 2026-12-05 12:45:00 +01:00
-- **Next** Verify the GitHub push and release chapter files.
+- **Cycle** Agent #3 Cycle 41
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live detail action menus at enlarged text and compact viewport sizes
+- **Reserved files** None
+- **Last updated** 2026-12-05 12:45:29 +01:00
+- **Next** Check that the action menu remains reachable and keyboard dismissible when the viewport is short.
 
 ## Executive summary
 
@@ -818,4 +818,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** All 86 placeholders across the same four movies showed one chapter title each at 1440×900. The 24-card movie also passed at 320×568 and 568×320. Placeholder heights remained consistent and the page had no horizontal overflow. No playback started or account data changed.
 - **Fixture verified** Before the patch the new regression found two copies of the title. Afterward the case passed in Chromium, Firefox, and WebKit, covering the title, timestamp, and chapter URL. All 26 Chromium media detail cases, targeted ESLint, TypeScript, and staged whitespace checks passed.
 - **Evidence** Compare `cycle40-chapter-gallery-0.png` and `cycle40-chapter-gallery-after-0.png` in the Agent #3 evidence directory.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-030`.
+- **Status** Verified and pushed as commit 7a08defd4ede874155b0370a14a4663887cc7318 on branch codex/reel-agent3-bh-a3-030. GitHub returned the same commit for the branch tip immediately after the push.
