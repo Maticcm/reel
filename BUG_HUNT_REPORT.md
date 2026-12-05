@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 35
-- **Claimed IDs** BH-A2-035 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 36
+- **Claimed IDs** BH-A2-036 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live signed-in reload during a brief session-validation network interruption
+- **Scope** Cross-tab sign-out consistency in a shared browser profile
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:14:23 +01:00
-- **Next** Check that a temporary transport error during a signed-in reload leaves the account recoverable without mistaken sign-out.
+- **Last updated** 2026-12-05 12:15:25 +01:00
+- **Next** Open two tabs with an isolated session and check whether sign-out in one clears stale signed-in content in the other.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -735,3 +735,10 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/navigation/navigation-runtime.tsx`, `packages/obsidian-web/src/components/search/search-experience.tsx`, and `packages/obsidian-web/e2e/reel-search.spec.ts`.
 - **Verification** Live Chromium and fixture reproduced lost focus before the fix. The final live run restored the same focused movie link and the 2,648 px scroll offset. Chromium Search and navigation suites passed 18/18. The focused case passed in Firefox and WebKit. Chromium and Firefox also verified subsequent Tab order. The WebKit runner skips links in its default Tab order, so its check covered restored focus and scroll. TypeScript, targeted ESLint, and diff checks passed.
 - **GitHub** Fix `b32b072b779d0ae004b8b0f4311b264d16c8a679` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 35 — BH-A2-035
+
+- **Scope** Live signed-in reload with interrupted session validation and temporary catalog transport failures.
+- **Result** Interrupting only session validation preserved the stored session, the protected Movies route, and rendered catalog cards. Interrupting validation and catalog requests together kept the Movies route and session intact, exposed Retry, and restored the catalog once the browser fault was removed. A subsequent validation request succeeded.
+- **Verification** Two Chromium browser probes against live Jellyfin passed. Simulated failures affected only the isolated browser. No product defect was confirmed.
+- **GitHub** Report-only cycle.
