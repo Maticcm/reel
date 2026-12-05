@@ -1039,3 +1039,18 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live verified** Reset learned preferences and Delete local ORBIT history each focused Cancel on open, fit within the viewport, and restored focus to their trigger after Escape and keyboard Cancel respectively. Both flows passed at 320×568, 568×320, 768×1024, and 1440×900.
 - **Scope** The probe dismissed both dialogs. It observed zero attempted recommendation preference writes. Reset and deletion remain covered by the isolated Settings audit.
+
+### BH-A3-016 | Keep Movies in place when sorted results arrive
+
+- **Severity** Medium. In live Chromium, scrolling the old Movies results while A–Z was loading could jump the catalog from 620 px to 0 px. Opening a title immediately afterward made Back return to 0 px.
+- **Cause** The browser chose a visible card as a scroll anchor. When the delayed server response reordered that card, the browser scrolled to follow it while Movies was still the active route. The route correctly saved the position it received.
+- **Fix** Exclude the catalog card grid from scroll anchoring in `packages/obsidian-web/src/components/media/browse-library-view.tsx`. Add a delayed-sort regression to `packages/obsidian-web/e2e/navigation-ready.spec.ts`.
+- **Live verified** A gated live sort at 1440×900 twice jumped to 0 px before the change, while a temporary CSS override held at 620 px. With the source fix, sorted results and browser Back both kept 620 px at 390×844, 1024×768, 1280×720, 1440×900, 1920×1080, and 2560×1440. A–Z remained selected on every return. No account data was changed.
+- **Fixture verified** The new Chromium regression failed at 244 px before the patch and passed at 620 px afterward. All 10 Chromium navigation tests passed. Targeted ESLint, TypeScript, the production build, and the staged diff check passed.
+- **Evidence** Agent #3 evidence directory contains the desktop fixture failure under `BH-A3-016-before` and the live return screenshot `BH-A3-016-live-desktop-after-back.png`.
+- **Status** Verified and pushed as commit f73b9562bea1cce31d3bf6d84f37e9c0756f47a2 on branch codex/reel-agent3-bh-a3-016. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 18 | Live My List keyboard navigation
+
+- **Live verified** Arrow keys selected Favorites and Continue Watching. Browse Movies activated by keyboard from the empty Continue Watching panel. Back restored the selected collection at 320×568, 390×844, 768×1024, and 1440×900. The focused Browse Movies link sat above the mobile dock at both mobile sizes. No collection data changed.
+- **Integration status** The 320 px action row still extends slightly beyond its card on the current main-based build. This matches BH-A3-014, whose verified fix is on `codex/reel-agent3-bh-a3-014`.
