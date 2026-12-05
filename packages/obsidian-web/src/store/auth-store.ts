@@ -135,6 +135,23 @@ function writePersistedAuth(state: PersistedAuthState): void {
 
 export const useAuthStore = create<AuthStoreState>((set, get) => {
   let quickConnectRequest = 0;
+
+  function refreshStoredUser(serverUrl: string, accessToken: string, user: UserDto): boolean {
+    const current = get();
+    const saved = readPersistedAuth();
+    if (current.sessions[serverUrl]?.accessToken !== accessToken ||
+        saved.sessions[serverUrl]?.accessToken !== accessToken) return false;
+
+    const session = { user, accessToken };
+    set({ sessions: { ...current.sessions, [serverUrl]: session } });
+    writePersistedAuth({
+      servers: current.servers,
+      activeServerUrl: current.activeServerUrl,
+      sessions: { ...saved.sessions, [serverUrl]: session }
+    });
+    return true;
+  }
+
   setUnauthorizedHandler((failedBaseUrl, failedToken) => {
     const { activeServerUrl, sessions } = get();
     const targetUrl = unauthorizedSessionTarget(
@@ -253,20 +270,7 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
           try {
             const api = createJellyfinApi(fastServerUrl, fastSession.accessToken);
             const userRes = await getUserApi(api).getCurrentUser();
-            if (get().sessions[fastServerUrl]?.accessToken !== fastSession.accessToken) return;
-            const updatedSessions = {
-              ...get().sessions,
-              [fastServerUrl]: {
-                user: userRes.data,
-                accessToken: fastSession.accessToken
-              }
-            };
-            set({ sessions: updatedSessions });
-            writePersistedAuth({
-              servers: get().servers,
-              activeServerUrl: get().activeServerUrl,
-              sessions: updatedSessions
-            });
+            refreshStoredUser(fastServerUrl, fastSession.accessToken, userRes.data);
           } catch {
             // Keep persisted session intact on transient offline failures; 401 interceptor handles revocation.
           }
@@ -307,26 +311,13 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
           try {
             const api = createJellyfinApi(initialServerUrl, existingSession.accessToken);
             const userRes = await getUserApi(api).getCurrentUser();
-            const updatedSessions = {
-              ...get().sessions,
-              [initialServerUrl]: {
-                user: userRes.data,
-                accessToken: existingSession.accessToken
-              }
-            };
-
-            set({ sessions: updatedSessions });
-            writePersistedAuth({
-              servers: get().servers,
-              activeServerUrl: initialServerUrl,
-              sessions: updatedSessions
-            });
-
-            obsidianSocket.connect(
-              initialServerUrl,
-              existingSession.accessToken,
-              getObsidianDeviceId()
-            );
+            if (refreshStoredUser(initialServerUrl, existingSession.accessToken, userRes.data)) {
+              obsidianSocket.connect(
+                initialServerUrl,
+                existingSession.accessToken,
+                getObsidianDeviceId()
+              );
+            }
           } catch {
             // Keep persisted session intact cleanly.
           }
@@ -625,3 +616,32 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
     clearError: () => set({ error: null })
   };
 });
+
+export function subscribeToAuthRevocations(): () => void {
+  const syncSessions = (event: StorageEvent) => {
+    if (event.storageArea !== window.localStorage ||
+        (event.key !== AUTH_STORAGE_KEY && event.key !== null)) return;
+
+    const { sessions, activeServerUrl } = useAuthStore.getState();
+    const savedSessions = readPersistedAuth().sessions;
+    const retained = Object.entries(sessions).filter(
+      ([url, session]) => savedSessions[url]?.accessToken === session.accessToken
+    );
+    if (retained.length === Object.keys(sessions).length) return;
+
+    const nextSessions = Object.fromEntries(retained);
+    const activeRevoked = activeServerUrl && sessions[activeServerUrl] && !nextSessions[activeServerUrl];
+    if (activeRevoked) {
+      obsidianSocket.disconnect();
+      useNavStateStore.getState().resetNavigationState();
+    }
+    clearJellyfinApiCache();
+    useAuthStore.setState({
+      sessions: nextSessions,
+      ...(activeRevoked ? { quickConnect: null, error: null } : {})
+    });
+  };
+
+  window.addEventListener('storage', syncSessions);
+  return () => window.removeEventListener('storage', syncSessions);
+}

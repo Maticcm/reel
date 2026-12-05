@@ -17,7 +17,7 @@ import { PwaRegister } from '@/components/brand/pwa-register';
 import { createObsidianQueryClient, obsidianQueryKeys } from '@/lib/jellyfin/queries';
 import { resetOrbitClientForSessionChange } from '@/orbit/client/orbit-client';
 import { obsidianSocket } from '@/lib/jellyfin/socket';
-import { useAuthStore } from '@/store/auth-store';
+import { subscribeToAuthRevocations, useAuthStore } from '@/store/auth-store';
 import { useMusicPlayerStore } from '@/store/music-player-store';
 import { usePreferencesStore } from '@/store/preferences-store';
 import { usePlaybackStore } from '@/store/playback-store';
@@ -83,6 +83,8 @@ export function Providers({ children }: { children: ReactNode }) {
   const hasQuickInfo = useUiStore((s) => Boolean(s.quickInfoItem));
   const prevSessionScopeRef = useRef<string | null>(null);
   const prevUserDataMutationRef = useRef(userDataMutationVersion);
+
+  useEffect(subscribeToAuthRevocations, []);
 
   useEffect(() => {
     void initializeAuth();
