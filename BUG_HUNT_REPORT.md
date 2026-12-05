@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 42
-- **Claimed IDs** BH-A2-042 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 43
+- **Claimed IDs** BH-A2-043 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Keyboard focus after removing a recent search
+- **Scope** Live music queue persistence without starting playback
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:33:14 +01:00
-- **Next** Populate recent searches in an isolated browser, remove one by keyboard, and check where focus moves.
+- **Last updated** 2026-12-05 12:35:55 +01:00
+- **Next** Add tracks to an isolated local queue and check that order and selection survive reload without playback or shared account writes.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -792,3 +792,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/media/detail/episode-list.tsx` and `packages/obsidian-web/e2e/reel-media-pages.spec.ts`.
 - **Verification** The live browser probe and fixture reproduced lost focus before the fix. Live Chromium restored focus, the season query, and scroll. The Chromium media detail suite passed 25/25, and focused Firefox and WebKit fixtures restored both links and the selected season. TypeScript, targeted ESLint, and diff checks passed. No playback was started.
 - **GitHub** Fix `8cea103fab508ac78981f0c7eeb97881de75989b` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 42 — BH-A2-042
+
+- **Severity** P3. Reproduced 2026-12-05 CET.
+- **Reproduction and cause** Submit several searches, clear the field, and activate Remove on a recent entry with Enter. The focused DOM node is removed and browser focus falls out of the list. Clearing history has the same unmount behavior.
+- **Fix** Move focus to the next removal button, or the previous button at the end of the list. Removing the last entry or clearing history restores focus to the search field.
+- **Modified files** `packages/obsidian-web/src/components/search/search-experience.tsx` and `packages/obsidian-web/e2e/reel-search.spec.ts`.
+- **Verification** The fixture and live Jellyfin browser probe reproduced lost focus before the fix. Afterward the live run verified adjacent, last-entry, and clear-all focus behavior. All 10 Chromium search cases and both focused Firefox and WebKit checks passed, including persistence across reload in the fixture. TypeScript, targeted ESLint, and diff checks passed.
+- **GitHub** Fix `8648136e4ec7d50ceeb0639a7005aad93d2a4080` pushed to `origin/main` and verified by fetching the remote branch.
