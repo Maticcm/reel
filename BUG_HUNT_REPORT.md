@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 59
-- **Claimed IDs** BH-A2-059 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 60
+- **Claimed IDs** BH-A2-060 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** ORBIT Music refresh when the Jellyfin catalog is unavailable
+- **Scope** Concurrent manual ORBIT Music catalog scans
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 13:29:47 +01:00
-- **Next** Simulate a Jellyfin catalog failure behind a manual Refresh Picks request and check whether ORBIT reports the failed rescan.
+- **Last updated** 2026-12-05 13:34:48 +01:00
+- **Next** Hold an earlier catalog response while a second tab requests a refresh and check whether older results can overwrite the newer snapshot.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -944,3 +944,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** Refresh Picks now requests `refresh=1` through the same account-scoped query cache. Ordinary page loads and navigation prefetch continue using the normal cached recommendation path.
 - **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies the initial request uses the cached path, inserts a track into the isolated Jellyfin fixture, and confirms only manual refresh requests a rescan. The local ORBIT endpoint returned one additional catalog item and the new track appeared in Discover New Music. Sixteen Chromium music cases, four focused Firefox and WebKit cases, four ORBIT Music unit tests, TypeScript, ESLint, and diff checks passed. Authenticated Chromium confirmed the explicit refresh flag with the forced request intercepted in the browser so that check did not rescan the live catalog.
 - **Status** Fix `4ef982715dacce2a7dd7ff4d4d2160cd9dc237d0` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 59 — BH-A2-059
+
+- **Severity** Medium. Refresh Picks appeared to succeed when Jellyfin rejected the catalog scan.
+- **Discovered** 2026-12-05 13:29 CET. In the isolated Jellyfin fixture, load Music Home, make the upstream catalog endpoint return HTTP 503, and activate Refresh Picks. ORBIT returned HTTP 200 with the cached catalog and the page showed no error. After exposing the upstream failure, the browser suite also showed the automatic retry switching to the normal cache-eligible request.
+- **Root cause** `packages/obsidian-web/src/orbit/music/service.ts` swallowed both routine and explicit scan failures. The shared observer in `packages/obsidian-web/src/app/music/page.tsx` could replace the explicit refresh query function before the automatic retry.
+- **Fix** Explicit scans propagate failure through the existing API error response and refresh alert. The separate manual operation retries the explicit scan and only replaces picks when it succeeds for the originating account. Ordinary reads can still use the last valid snapshot.
+- **Regression and verification** `packages/obsidian-web/src/orbit/tests/obsidian-music.test.ts` verifies the background fallback and that a failed explicit scan leaves the snapshot unchanged. `packages/obsidian-web/e2e/music.spec.ts` uses a real ORBIT endpoint backed by an isolated Jellyfin fixture and verifies two failed forced attempts, cached picks and genres, the alert, and recovery. Seventeen Chromium music cases, six focused Firefox and WebKit cases, five ORBIT Music unit tests, TypeScript, ESLint, and diff checks passed. The upstream outage was simulated locally.
+- **Status** Fix `084a426f6368940a782dbd49d8e0ae51875a929a` pushed to `origin/main` and verified by fetching the remote branch.
