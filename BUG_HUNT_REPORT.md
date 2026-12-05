@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 52
-- **Claimed IDs** BH-A3-042
-- **Stage** Verified
-- **Scope** Restore defaults confirmation at 200% root text size
-- **Reserved files** Settings confirmation source and browser regression
-- **Last updated** 2026-12-05 13:54:39 +01:00
-- **Next** Verify the push and release the files.
+- **Cycle** Agent #3 Cycle 53
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Personalization privacy confirmations at enlarged text and short viewports
+- **Reserved files** None. Read-only browser verification.
+- **Last updated** 2026-12-05 13:54:42 +01:00
+- **Next** Inspect both ORBIT confirmations and dismiss with Escape.
 
 ## Executive summary
 
@@ -1413,4 +1413,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** Reused the scrollable details and fixed action area from Account confirmations. General and Account now share the responsive action layout. The General description and error remain in the scrollable details area.
 - **Verification** The new browser regression failed before the fix with focused Cancel at 0% visibility. After the fix, all 12 isolated Settings Chromium cases and all 227 unit tests passed. TypeScript, targeted ESLint, and diff checks passed. The fixture checks both actions, keyboard scrolling, and opener focus restoration. The separate read-only probe against live Jellyfin verified both visible actions and zero horizontal overflow at all four enlarged viewports and at the 320×568 default text size. It restored focus on Escape and recorded zero writes.
 - **Evidence** Compare `cycle52-restore-confirmation-320-200.png` and `cycle52-restore-confirmation-after-320-200.png`.
-- **Status** Verified. Publishing to `main`.
+- **Status** Verified and pushed as commit 6846bf42b3162ea532f186584414622a536346a5 on branch main. GitHub returned the same commit for the branch tip immediately after the push.
