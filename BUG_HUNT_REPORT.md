@@ -40,10 +40,10 @@
 - **Cycle** Agent #3 Cycle 50
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live Account details reflow at enlarged text
+- **Scope** Live Account detail connection text and switch action clip with enlarged text
 - **Reserved files** None
-- **Last updated** 2026-12-05 13:29:03 +01:00
-- **Next** Check whether the Account page shows the server identity and action labels without overflow.
+- **Last updated** 2026-12-05 13:29:39 +01:00
+- **Next** Compare Account detail layouts that preserve the full connection summary and keep actions inside compact viewports.
 
 ## Executive summary
 
@@ -956,3 +956,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The server-and-role element had no visible width before the patch. The focused case and adjacent category regression passed in Chromium, Firefox, and WebKit. All eight Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle49-settings-profile-320-200.png` and `cycle49-settings-profile-after-320-200.png`. The branch builds on the category reflow in BH-A3-038.
 - **Status** Verified and pushed as commit fb63c30ed712b7ad34adb3309c437aa9bf978359 on branch codex/reel-agent3-bh-a3-039. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 50 | Account detail text and actions at enlarged sizes
+
+- **Live reproduced** The Account connection summary still clipped inside the detail view. At 320×568 and 200% root text it had 20 px of available width. At that size and at 390×844, the focused Switch profile or server button extended to x=479 and was partly outside the viewport. It fit at 568×320 with enlarged text and at 320×568 with regular text. No account actions were activated.
+- **Evidence** Agent #3 evidence includes `cycle50-settings-account-320-200.png` and `cycle50-settings-account-390-200.png`.
