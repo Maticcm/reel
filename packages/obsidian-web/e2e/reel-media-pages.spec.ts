@@ -99,6 +99,29 @@ test('recovers cached movie details from a temporary refresh error and respects 
   await expect(alert).toBeHidden();
 });
 
+for (const [description, items] of [
+  ['a missing item list', null],
+  ['unusable entries', [null, { item: {} }]]
+] as const) {
+  test(`uses Jellyfin recommendations when ORBIT returns ${description}`, async ({ page }) => {
+    const { records } = await installMediaFixture(page);
+    const recommended = records.get('completed')!;
+    await page.route('**/api/recommendations/similar/film?**', (route) =>
+      fulfillMedia(route, { json: { items } })
+    );
+    await page.route(`${MEDIA_SERVER}/Items/film/Similar?**`, (route) =>
+      fulfillMedia(route, { json: { Items: [recommended] } })
+    );
+
+    await visitDetail(page, '/item/film');
+    const detail = page.getByTestId('media-detail-page');
+    await expect(detail.getByRole('heading', { name: 'Night Crossing', exact: true })).toBeVisible();
+    const shelf = detail.getByRole('region', { name: 'More Like This', exact: true });
+    await expect(shelf.getByRole('link', { name: recommended.Name!, exact: true }).first()).toBeVisible();
+    await expect(detail.getByTestId('media-actions').getByRole('button', { name: 'More actions' })).toBeVisible();
+  });
+}
+
 test('keeps the focused cast link and its outline inside the strip', async ({ page, browserName }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const fixture = await installMediaFixture(page);

@@ -211,10 +211,18 @@ export async function fetchOrbitSimilar(
   limit = 16,
   signal?: AbortSignal
 ): Promise<OrbitSimilarResponse> {
-  return orbitFetch<OrbitSimilarResponse>(
+  const response = await orbitFetch<OrbitSimilarResponse | null>(
     `/api/recommendations/similar/${encodeURIComponent(itemId)}?limit=${limit}`,
     { signal }
   );
+  if (!Array.isArray(response?.items)) {
+    throw new Error('ORBIT returned an invalid similar items response.');
+  }
+
+  return {
+    ...response,
+    items: response.items.filter((entry) => typeof entry?.item?.Id === 'string' && entry.item.Id)
+  };
 }
 
 export async function fetchOrbitExplanation(
