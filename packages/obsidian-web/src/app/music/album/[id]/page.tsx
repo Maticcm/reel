@@ -7,6 +7,7 @@ import { ArrowLeft, Heart, ListPlus, Play, Radio, Shuffle } from 'lucide-react';
 import { AuthGuard } from '@/components/auth/auth-guard';
 import { AddToPlaylistDialog } from '@/components/music/add-to-playlist-dialog';
 import { MusicAlbumCard } from '@/components/music/music-cards';
+import { MusicOverview } from '@/components/music/music-overview';
 import { MusicSubnav } from '@/components/music/music-subnav';
 import { TrackRow } from '@/components/music/track-row';
 import { JellyfinImage } from '@/components/obsidian/jellyfin-image';
@@ -210,9 +211,7 @@ function AlbumDetailContent({ albumId }: { albumId: string }) {
               {multiDisc ? ` · ${discGroups.length} discs` : ''}
             </p>
 
-            {album.Overview ? (
-              <p className="max-w-2xl text-sm text-text-muted line-clamp-3">{album.Overview}</p>
-            ) : null}
+            <MusicOverview label="Album notes" text={album.Overview} />
 
             <div className="flex flex-wrap items-center gap-2.5 pt-2">
               <Button

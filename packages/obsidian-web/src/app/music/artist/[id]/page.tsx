@@ -6,6 +6,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Heart, Play, Radio, Shuffle, User } from 'lucide-react';
 import { AuthGuard } from '@/components/auth/auth-guard';
 import { MusicAlbumCard, MusicArtistCard } from '@/components/music/music-cards';
+import { MusicOverview } from '@/components/music/music-overview';
 import { MusicSubnav } from '@/components/music/music-subnav';
 import { TrackRow } from '@/components/music/track-row';
 import { JellyfinImage } from '@/components/obsidian/jellyfin-image';
@@ -189,16 +190,7 @@ function ArtistDetailContent({ artistId }: { artistId: string }) {
               {artist.Name ?? 'Unknown Artist'}
             </h1>
 
-            {artist.Overview ? (
-              <details className="max-w-2xl text-sm">
-                <summary className="w-fit cursor-pointer rounded-sm py-1 font-medium text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-                  Biography
-                </summary>
-                <p className="mt-2 whitespace-pre-line [overflow-wrap:anywhere] text-text-muted">
-                  {artist.Overview}
-                </p>
-              </details>
-            ) : null}
+            <MusicOverview label="Biography" text={artist.Overview} />
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
               <Button

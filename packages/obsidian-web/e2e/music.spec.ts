@@ -88,6 +88,13 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
     {
       Id: 'album-double',
       Name: 'Glass Horizons (Deluxe Edition)',
+      Overview: [
+        'Recorded in a converted observatory, these tracks were built around short, imperfect tape loops.',
+        'The musicians worked through each arrangement with minimal overdubs and kept the room sound audible in the quieter passages.',
+        'The first disc pairs the studio recordings with two pieces written during rehearsals for the following tour.',
+        'The second disc preserves a complete live performance, including the transitions between tracks.',
+        'The final recording uses the original room microphone.'
+      ].join(' '),
       Type: 'MusicAlbum',
       AlbumArtist: 'Kinetix Echo',
       Artists: ['Kinetix Echo'],
@@ -784,6 +791,46 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
       await page.keyboard.press('Space');
       await expect(paragraph).toBeHidden();
       await expect(disclosure).toBeFocused();
+    } finally {
+      await mock.close();
+    }
+  });
+
+  test('reveals full album notes with the keyboard', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+
+      await page.goto('/music/album/album-double');
+      await expect(page.getByRole('heading', { name: 'Glass Horizons (Deluxe Edition)' })).toBeVisible();
+      const paragraph = page.getByText('The final recording uses the original room microphone.', { exact: false });
+      const disclosure = page.locator('summary').filter({ hasText: 'Album notes' });
+      await expect(disclosure).toBeVisible();
+      await expect(paragraph).toBeHidden();
+      await page.getByRole('link', { name: 'Kinetix Echo', exact: true }).focus();
+      await page.keyboard.press('Tab');
+      await expect(disclosure).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(paragraph).toBeVisible();
+      expect(await paragraph.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
+      await page.keyboard.press('Space');
+      await expect(paragraph).toBeHidden();
+      await expect(disclosure).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(page.getByRole('button', { name: 'Play Album', exact: true })).toBeFocused();
+      await expect(page.getByRole('region', { name: 'Tracklist' }).getByText('Telemetry One', { exact: true })).toBeVisible();
+
+      await page.goto('/music/album/album-comp');
+      await expect(page.getByRole('heading', { name: 'Night Drive Anthology', exact: true })).toBeVisible();
+      await expect(disclosure).toHaveCount(0);
     } finally {
       await mock.close();
     }
