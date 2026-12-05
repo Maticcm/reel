@@ -513,6 +513,15 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
     },
 
     removeServer: (url) => {
+      const { runtimeConfig } = get();
+      if (runtimeConfig.allowServerSelection === false) {
+        const canonicalTarget = canonicalizeServerUrl(url);
+        const configuredUrls = new Set(runtimeConfig.defaultServerUrls.map(canonicalizeServerUrl));
+        if (configuredUrls.has(canonicalTarget)) {
+          return;
+        }
+      }
+
       const nextServers = get().servers.filter((s) => s.url !== url);
       const nextSessions = { ...get().sessions };
       delete nextSessions[url];

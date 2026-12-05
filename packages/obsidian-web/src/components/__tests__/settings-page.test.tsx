@@ -4,6 +4,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SettingsPage from '@/app/settings/page';
 import { OrbitOnboardingDialog } from '@/components/orbit/orbit-onboarding-dialog';
 import { AdministrationSection } from '@/components/settings/administration-section';
+import { AccountSection } from '@/components/settings/account-section';
+import { PersonalizationSection } from '@/components/settings/personalization-section';
 import { useToastStore } from '@/components/obsidian/toast-provider';
 import * as orbitClient from '@/orbit/client/orbit-client';
 import { useAuthStore } from '@/store/auth-store';
@@ -260,5 +262,200 @@ describe('Settings UI architecture, permissions, and onboarding', () => {
     } finally {
       statusSpy.mockRestore();
     }
+  });
+
+  it('BH-85: isolates PersonalizationSection queued preference writes and errors across user switch', async () => {
+    useToastStore.setState({ toasts: [], announcement: '', alertAnnouncement: '' });
+    const makePrefs = (enabled: boolean) => ({
+      personalizationEnabled: enabled,
+      detailedTrackingEnabled: true,
+      explorationRatio: 0.12,
+      retentionDays: 180,
+      favoriteGenres: [] as string[],
+      seedItemIds: [] as string[],
+      preferredMediaTypes: ['Movie', 'Series'] as ('Movie' | 'Series')[],
+      onboardingCompleted: true,
+      onboardingSkipped: false
+    });
+    const makeStatus = (enabled: boolean) =>
+      ({
+        modelVersion: 'orbit-v1',
+        semanticProvider: 'local',
+        indexedItems: 10,
+        embeddedItems: 10,
+        accessibleItems: 10,
+        eventCount: 5,
+        feedbackCount: 1,
+        confidence: { tier: 'high', score: 0.9 },
+        lastSyncAt: Date.now(),
+        lastWorkerRunAt: Date.now(),
+        latency: { p50Ms: 10, p95Ms: 20, sampleCount: 1 },
+        metrics: { qualifiedDiscoveryRate: 0.6 },
+        preferences: makePrefs(enabled)
+      }) as unknown as Awaited<ReturnType<typeof orbitClient.fetchOrbitStatus>>;
+
+    useAuthStore.setState({
+      sessions: {
+        'https://jf.unit.local': {
+          accessToken: 'tok-user-a',
+          user: {
+            Id: 'user-a',
+            Name: 'UserA',
+            Policy: {
+              IsAdministrator: false,
+              AuthenticationProviderId: 'default',
+              PasswordResetProviderId: 'default'
+            }
+          }
+        }
+      }
+    });
+
+    let rejectUpdate!: (err: Error) => void;
+    const statusSpy = vi.spyOn(orbitClient, 'fetchOrbitStatus').mockImplementation(async () => {
+      const uid = useAuthStore.getState().getActiveSession()?.user.Id;
+      return makeStatus(uid === 'user-a');
+    });
+    const updateSpy = vi.spyOn(orbitClient, 'updateOrbitPreferences').mockImplementation(
+      () =>
+        new Promise((_, reject) => {
+          rejectUpdate = reject;
+        })
+    );
+
+    try {
+      renderWithQuery(<PersonalizationSection />);
+      const toggle = await screen.findByRole('switch', { name: /Personalized recommendations/i });
+      expect(toggle).toHaveAttribute('aria-checked', 'true');
+
+      fireEvent.click(toggle);
+      await waitFor(() => {
+        expect(updateSpy).toHaveBeenCalledTimes(1);
+      });
+
+      act(() => {
+        useAuthStore.setState({
+          sessions: {
+            'https://jf.unit.local': {
+              accessToken: 'tok-user-b',
+              user: {
+                Id: 'user-b',
+                Name: 'UserB',
+                Policy: {
+                  IsAdministrator: false,
+                  AuthenticationProviderId: 'default',
+                  PasswordResetProviderId: 'default'
+                }
+              }
+            }
+          }
+        });
+      });
+
+      await waitFor(() => {
+        expect(screen.getByRole('switch', { name: /Personalized recommendations/i })).toHaveAttribute(
+          'aria-checked',
+          'false'
+        );
+      });
+
+      await act(async () => {
+        rejectUpdate(new Error('Stale User A write error'));
+        await Promise.resolve();
+        await Promise.resolve();
+      });
+
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(useToastStore.getState().toasts).toHaveLength(0);
+      expect(screen.getByRole('switch', { name: /Personalized recommendations/i })).toHaveAttribute(
+        'aria-checked',
+        'false'
+      );
+    } finally {
+      statusSpy.mockRestore();
+      updateSpy.mockRestore();
+    }
+  });
+
+  it('BH-85: hides Remove on locked servers and scopes AccountSection sign-out errors per user', async () => {
+    let rejectLogout!: (err: Error) => void;
+    const logoutSpy = vi.fn(
+      () =>
+        new Promise<void>((_, reject) => {
+          rejectLogout = reject;
+        })
+    );
+    useAuthStore.setState({
+      runtimeConfig: {
+        defaultServerUrls: ['https://jf.unit.local', 'https://second.unit.local'],
+        allowServerSelection: false
+      },
+      servers: [
+        {
+          url: 'https://jf.unit.local',
+          id: 'srv-unit',
+          name: 'Unit JF',
+          version: '10.10.0',
+          startupWizardCompleted: true,
+          quickConnectEnabled: false,
+          branding: {},
+          publicUsers: []
+        },
+        {
+          url: 'https://second.unit.local',
+          id: 'srv-second',
+          name: 'Second Locked JF',
+          version: '10.10.0',
+          startupWizardCompleted: true,
+          quickConnectEnabled: false,
+          branding: {},
+          publicUsers: []
+        }
+      ],
+      logout: logoutSpy
+    });
+
+    renderWithQuery(<AccountSection />);
+
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+    expect(screen.getByText('Configured')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Sign out' }));
+    const dialog = screen.getByRole('alertdialog');
+    expect(dialog).toBeInTheDocument();
+
+    const buttons = screen.getAllByRole('button', { name: 'Sign out' });
+    fireEvent.click(buttons[buttons.length - 1]!);
+
+    // Switch session while logout() is still pending
+    act(() => {
+      useAuthStore.setState({
+        sessions: {
+          'https://jf.unit.local': {
+            accessToken: 'tok-user-2',
+            user: {
+              Id: 'user-2',
+              Name: 'SecondUser',
+              Policy: {
+                IsAdministrator: false,
+                AuthenticationProviderId: 'default',
+                PasswordResetProviderId: 'default'
+              }
+            }
+          }
+        }
+      });
+    });
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+
+    await act(async () => {
+      rejectLogout(new Error('Network logout failure'));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Unable to sign out cleanly/i)).not.toBeInTheDocument();
   });
 });

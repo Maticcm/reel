@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
@@ -92,6 +92,17 @@ function SeerrAdminForm({
       : null
   );
 
+  const mountedRef = useRef(true);
+  const saveSeqRef = useRef(0);
+  const testSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const trimmedUrl = baseUrl.trim();
   const urlFormatError = trimmedUrl ? validateHttpUrl(trimmedUrl) : null;
   const normalizedTrimmedUrl = trimmedUrl.replace(/\/+$/, '');
@@ -126,6 +137,8 @@ function SeerrAdminForm({
     cacheTtlMinutes !== initial.cacheTtlMinutes;
 
   const resetUnsaved = () => {
+    saveSeqRef.current += 1;
+    testSeqRef.current += 1;
     setEnabled(initial.enabled);
     setBaseUrl(initial.baseUrl);
     setApiKeyInput('');
@@ -159,6 +172,7 @@ function SeerrAdminForm({
       return;
     }
 
+    const seq = ++saveSeqRef.current;
     setSaving(true);
     setSaveError(null);
     try {
@@ -180,16 +194,20 @@ function SeerrAdminForm({
         syncIntervalMinutes,
         cacheTtlMinutes
       });
+      if (!mountedRef.current || saveSeqRef.current !== seq) return;
       setApiKeyInput('');
       setClearStoredApiKey(false);
       onSaved();
       notify('ORBIT × Seerr settings saved', { tone: 'success', persistent: false });
     } catch (err) {
+      if (!mountedRef.current || saveSeqRef.current !== seq) return;
       const msg = err instanceof Error ? err.message : 'Unable to save Seerr configuration.';
       setSaveError(msg);
       notify(msg, { tone: 'error' });
     } finally {
-      setSaving(false);
+      if (mountedRef.current && saveSeqRef.current === seq) {
+        setSaving(false);
+      }
     }
   };
 
@@ -210,6 +228,7 @@ function SeerrAdminForm({
       return;
     }
 
+    const seq = ++testSeqRef.current;
     setTesting(true);
     setSaveError(null);
     try {
@@ -217,14 +236,18 @@ function SeerrAdminForm({
         baseUrl: trimmedUrl || initial.baseUrl,
         ...(apiKeyInput.trim() ? { apiKey: apiKeyInput.trim() } : {})
       });
+      if (!mountedRef.current || testSeqRef.current !== seq) return;
       setTestResult({ ok: res.ok, message: res.message, latencyMs: res.latencyMs });
       notify(res.message, { tone: res.ok ? 'success' : 'error', persistent: !res.ok });
     } catch (err) {
+      if (!mountedRef.current || testSeqRef.current !== seq) return;
       const msg = err instanceof Error ? err.message : 'Connection test failed';
       setTestResult({ ok: false, message: msg });
       notify(msg, { tone: 'error' });
     } finally {
-      setTesting(false);
+      if (mountedRef.current && testSeqRef.current === seq) {
+        setTesting(false);
+      }
     }
   };
 
@@ -645,7 +668,7 @@ export function SeerrAdminSettings({
   }
 
   const formKey = configQuery.data
-    ? `${serverUrl ?? ''}::${configQuery.data.updatedAt}::${configQuery.data.lastHealthCheckedAt ?? 0}`
+    ? `${serverUrl ?? ''}::${userId ?? ''}::${configQuery.data.updatedAt}::${configQuery.data.lastHealthCheckedAt ?? 0}`
     : 'loading';
 
   return (

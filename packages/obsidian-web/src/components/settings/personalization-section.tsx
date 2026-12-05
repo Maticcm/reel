@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import dynamic from 'next/dynamic';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { BaseItemKind, ItemFields, ItemSortBy, SortOrder } from '@jellyfin/sdk/lib/generated-client';
@@ -60,26 +60,71 @@ export function PersonalizationSection() {
 
   const serverUrl = server?.url;
   const userId = session?.user.Id;
+  const scopeKey = `${serverUrl ?? ''}::${userId ?? ''}`;
   const statusKey = orbitQueryKeys.status(serverUrl, userId);
 
-  const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
-  const [saveError, setSaveError] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<{
+    scope: string;
+    state: 'idle' | 'saving' | 'saved' | 'error';
+    error: string | null;
+  }>({ scope: scopeKey, state: 'idle', error: null });
+  const saveState = saveStatus.scope === scopeKey ? saveStatus.state : 'idle';
+  const saveError = saveStatus.scope === scopeKey ? saveStatus.error : null;
 
-  const [confirmResetOpen, setConfirmResetOpen] = useState(false);
-  const [resettingProfile, setResettingProfile] = useState(false);
-  const [resetDialogError, setResetDialogError] = useState<string | null>(null);
+  const [resetDialog, setResetDialog] = useState<{
+    scope: string;
+    open: boolean;
+    pending: boolean;
+    error: string | null;
+  }>({ scope: scopeKey, open: false, pending: false, error: null });
+  const confirmResetOpen = resetDialog.scope === scopeKey && resetDialog.open;
+  const resettingProfile = resetDialog.scope === scopeKey && resetDialog.pending;
+  const resetDialogError = resetDialog.scope === scopeKey ? resetDialog.error : null;
 
-  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
-  const [deletingHistory, setDeletingHistory] = useState(false);
-  const [deleteDialogError, setDeleteDialogError] = useState<string | null>(null);
+  const [deleteDialog, setDeleteDialog] = useState<{
+    scope: string;
+    open: boolean;
+    pending: boolean;
+    error: string | null;
+  }>({ scope: scopeKey, open: false, pending: false, error: null });
+  const confirmDeleteOpen = deleteDialog.scope === scopeKey && deleteDialog.open;
+  const deletingHistory = deleteDialog.scope === scopeKey && deleteDialog.pending;
+  const deleteDialogError = deleteDialog.scope === scopeKey ? deleteDialog.error : null;
 
-  const [onboardingOpen, setOnboardingOpen] = useState(false);
+  const [onboardingDialog, setOnboardingDialog] = useState<{ scope: string; open: boolean }>({
+    scope: scopeKey,
+    open: false
+  });
+  const onboardingOpen = onboardingDialog.scope === scopeKey && onboardingDialog.open;
 
+  const mountedRef = useRef(true);
+  const scopeRef = useRef(scopeKey);
+  const queueScopeRef = useRef(scopeKey);
   const saveChainRef = useRef<Promise<void>>(Promise.resolve());
   const pendingOpsRef = useRef(0);
   const opCounterRef = useRef(0);
   const fieldRevRef = useRef<Record<string, number>>({});
   const committedPrefsRef = useRef<OrbitUserPreferences | null>(null);
+  const resetSeqRef = useRef(0);
+  const deleteSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    scopeRef.current = scopeKey;
+    if (queueScopeRef.current !== scopeKey) {
+      queueScopeRef.current = scopeKey;
+      saveChainRef.current = Promise.resolve();
+      pendingOpsRef.current = 0;
+      fieldRevRef.current = {};
+      committedPrefsRef.current = null;
+    }
+  }, [scopeKey]);
 
   const orbitStatusQuery = useQuery({
     queryKey: statusKey,
@@ -112,6 +157,16 @@ export function PersonalizationSection() {
     const currentData = queryClient.getQueryData<OrbitStatusPayload>(statusKey);
     if (!currentData) return;
 
+    const capturedScope = scopeKey;
+    const capturedStatusKey = statusKey;
+    if (queueScopeRef.current !== capturedScope) {
+      queueScopeRef.current = capturedScope;
+      saveChainRef.current = Promise.resolve();
+      pendingOpsRef.current = 0;
+      fieldRevRef.current = {};
+      committedPrefsRef.current = null;
+    }
+
     if (pendingOpsRef.current === 0) {
       committedPrefsRef.current = currentData.preferences;
     }
@@ -122,25 +177,30 @@ export function PersonalizationSection() {
       fieldRevRef.current[k] = opId;
     }
 
-    void queryClient.cancelQueries({ queryKey: statusKey });
-    queryClient.setQueryData<OrbitStatusPayload>(statusKey, (prev) =>
+    void queryClient.cancelQueries({ queryKey: capturedStatusKey });
+    queryClient.setQueryData<OrbitStatusPayload>(capturedStatusKey, (prev) =>
       prev ? { ...prev, preferences: { ...prev.preferences, ...patch } } : prev
     );
 
     pendingOpsRef.current += 1;
-    setSaveState('saving');
-    setSaveError(null);
+    setSaveStatus({ scope: capturedScope, state: 'saving', error: null });
 
     saveChainRef.current = saveChainRef.current.then(async () => {
+      if (!mountedRef.current || scopeRef.current !== capturedScope) {
+        return;
+      }
       let failed = false;
       try {
         const res = await updateOrbitPreferences(patch);
+        if (!mountedRef.current || scopeRef.current !== capturedScope) {
+          return;
+        }
         const committedNext: OrbitUserPreferences = {
           ...(committedPrefsRef.current ?? res.preferences),
           ...res.preferences
         };
         committedPrefsRef.current = committedNext;
-        queryClient.setQueryData<OrbitStatusPayload>(statusKey, (curr) => {
+        queryClient.setQueryData<OrbitStatusPayload>(capturedStatusKey, (curr) => {
           if (!curr) return curr;
           const nextPrefs = { ...curr.preferences };
           for (const k of keys) {
@@ -152,9 +212,12 @@ export function PersonalizationSection() {
         });
       } catch (err) {
         failed = true;
+        if (!mountedRef.current || scopeRef.current !== capturedScope) {
+          return;
+        }
         const rollback = committedPrefsRef.current;
         if (rollback) {
-          queryClient.setQueryData<OrbitStatusPayload>(statusKey, (curr) => {
+          queryClient.setQueryData<OrbitStatusPayload>(capturedStatusKey, (curr) => {
             if (!curr) return curr;
             const restored = { ...curr.preferences };
             for (const k of keys) {
@@ -171,62 +234,117 @@ export function PersonalizationSection() {
             : err instanceof Error
               ? err.message
               : 'Unable to save ORBIT preferences. Previous values were restored.';
-        setSaveError(msg);
-        setSaveState('error');
+        setSaveStatus({ scope: capturedScope, state: 'error', error: msg });
         notify(msg, { tone: 'error' });
       } finally {
-        pendingOpsRef.current = Math.max(0, pendingOpsRef.current - 1);
-        if (pendingOpsRef.current === 0) {
-          if (!failed) {
-            setSaveState('saved');
+        if (scopeRef.current === capturedScope) {
+          pendingOpsRef.current = Math.max(0, pendingOpsRef.current - 1);
+          if (pendingOpsRef.current === 0) {
+            if (!failed && mountedRef.current) {
+              setSaveStatus({ scope: capturedScope, state: 'saved', error: null });
+            }
+            if (mountedRef.current) {
+              void queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root });
+            }
           }
-          void queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root });
         }
       }
     });
   };
 
   const handleConfirmResetProfile = async () => {
-    setResettingProfile(true);
-    setResetDialogError(null);
+    const capturedScope = scopeKey;
+    const seq = ++resetSeqRef.current;
+    setResetDialog({ scope: capturedScope, open: true, pending: true, error: null });
     try {
       await resetOrbitProfile();
+      if (!mountedRef.current || scopeRef.current !== capturedScope || seq !== resetSeqRef.current) {
+        return;
+      }
       await queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root });
-      setConfirmResetOpen(false);
+      if (!mountedRef.current || scopeRef.current !== capturedScope || seq !== resetSeqRef.current) {
+        return;
+      }
+      setResetDialog({ scope: capturedScope, open: false, pending: false, error: null });
       notify('Learned ORBIT preferences reset to cold start', {
         tone: 'success',
         persistent: false
       });
     } catch (err) {
-      setResetDialogError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to reset learned preferences right now. Please try again.'
-      );
+      if (!mountedRef.current || scopeRef.current !== capturedScope || seq !== resetSeqRef.current) {
+        return;
+      }
+      setResetDialog({
+        scope: capturedScope,
+        open: true,
+        pending: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to reset learned preferences right now. Please try again.'
+      });
     } finally {
-      setResettingProfile(false);
+      if (mountedRef.current) {
+        if (scopeRef.current !== capturedScope) {
+          setResetDialog((prev) =>
+            prev.scope === capturedScope
+              ? { scope: capturedScope, open: false, pending: false, error: null }
+              : prev
+          );
+        } else if (seq === resetSeqRef.current) {
+          setResetDialog((prev) =>
+            prev.scope === capturedScope ? { ...prev, pending: false } : prev
+          );
+        }
+      }
     }
   };
 
   const handleConfirmDeleteHistory = async () => {
-    setDeletingHistory(true);
-    setDeleteDialogError(null);
+    const capturedScope = scopeKey;
+    const seq = ++deleteSeqRef.current;
+    setDeleteDialog({ scope: capturedScope, open: true, pending: true, error: null });
     try {
       await deleteOrbitHistory();
+      if (!mountedRef.current || scopeRef.current !== capturedScope || seq !== deleteSeqRef.current) {
+        return;
+      }
       await queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root });
-      setConfirmDeleteOpen(false);
+      if (!mountedRef.current || scopeRef.current !== capturedScope || seq !== deleteSeqRef.current) {
+        return;
+      }
+      setDeleteDialog({ scope: capturedScope, open: false, pending: false, error: null });
       notify('Local ORBIT recommendation history deleted', {
         tone: 'success',
         persistent: false
       });
     } catch (err) {
-      setDeleteDialogError(
-        err instanceof Error
-          ? err.message
-          : 'Unable to delete local ORBIT history right now. Please try again.'
-      );
+      if (!mountedRef.current || scopeRef.current !== capturedScope || seq !== deleteSeqRef.current) {
+        return;
+      }
+      setDeleteDialog({
+        scope: capturedScope,
+        open: true,
+        pending: false,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Unable to delete local ORBIT history right now. Please try again.'
+      });
     } finally {
-      setDeletingHistory(false);
+      if (mountedRef.current) {
+        if (scopeRef.current !== capturedScope) {
+          setDeleteDialog((prev) =>
+            prev.scope === capturedScope
+              ? { scope: capturedScope, open: false, pending: false, error: null }
+              : prev
+          );
+        } else if (seq === deleteSeqRef.current) {
+          setDeleteDialog((prev) =>
+            prev.scope === capturedScope ? { ...prev, pending: false } : prev
+          );
+        }
+      }
     }
   };
 
@@ -274,7 +392,7 @@ export function PersonalizationSection() {
             size="sm"
             variant="glass"
             disabled={!statusData}
-            onClick={() => setOnboardingOpen(true)}
+            onClick={() => setOnboardingDialog({ scope: scopeKey, open: true })}
           >
             <Sparkles className="size-3.5 text-accent" aria-hidden="true" />
             <span>Tune taste seeds</span>
@@ -523,8 +641,7 @@ export function PersonalizationSection() {
                   variant="secondary"
                   size="sm"
                   onClick={() => {
-                    setResetDialogError(null);
-                    setConfirmResetOpen(true);
+                    setResetDialog({ scope: scopeKey, open: true, pending: false, error: null });
                   }}
                 >
                   <ShieldCheck className="size-3.5" aria-hidden="true" />
@@ -542,8 +659,7 @@ export function PersonalizationSection() {
                   variant="destructive"
                   size="sm"
                   onClick={() => {
-                    setDeleteDialogError(null);
-                    setConfirmDeleteOpen(true);
+                    setDeleteDialog({ scope: scopeKey, open: true, pending: false, error: null });
                   }}
                 >
                   <Trash2 className="size-3.5" aria-hidden="true" />
@@ -560,8 +676,12 @@ export function PersonalizationSection() {
         open={confirmResetOpen}
         onOpenChange={(open) => {
           if (!resettingProfile) {
-            setConfirmResetOpen(open);
-            if (!open) setResetDialogError(null);
+            setResetDialog({
+              scope: scopeKey,
+              open,
+              pending: false,
+              error: open ? resetDialogError : null
+            });
           }
         }}
       >
@@ -600,8 +720,12 @@ export function PersonalizationSection() {
         open={confirmDeleteOpen}
         onOpenChange={(open) => {
           if (!deletingHistory) {
-            setConfirmDeleteOpen(open);
-            if (!open) setDeleteDialogError(null);
+            setDeleteDialog({
+              scope: scopeKey,
+              open,
+              pending: false,
+              error: open ? deleteDialogError : null
+            });
           }
         }}
       >
@@ -638,7 +762,7 @@ export function PersonalizationSection() {
       {onboardingOpen ? (
         <OrbitOnboardingDialog
           open={onboardingOpen}
-          onOpenChange={setOnboardingOpen}
+          onOpenChange={(open) => setOnboardingDialog({ scope: scopeKey, open })}
           mode="edit"
           initialPreferences={
             prefs
@@ -665,12 +789,19 @@ export function PersonalizationSection() {
             seedItemIds: string[];
             preferredMediaTypes: OrbitMediaType[];
           }) => {
+            const capturedScope = scopeKey;
             await updateOrbitPreferences({
               ...payload,
               onboardingCompleted: true,
               onboardingSkipped: false
             });
+            if (!mountedRef.current || scopeRef.current !== capturedScope) {
+              return;
+            }
             await queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root });
+            if (!mountedRef.current || scopeRef.current !== capturedScope) {
+              return;
+            }
             notify('ORBIT taste seeds updated', { tone: 'success', persistent: false });
           }}
         />

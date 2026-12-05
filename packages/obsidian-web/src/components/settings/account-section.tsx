@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, type FocusEvent } from 'react';
+import { useEffect, useRef, useState, type FocusEvent } from 'react';
 import { LogOut, Server, Shield, Trash2, UserCheck, Users } from 'lucide-react';
 import { getObsidianDeviceId } from '@/lib/jellyfin/client';
 import { notify } from '@/components/obsidian/toast-provider';
@@ -28,14 +28,46 @@ export function AccountSection() {
   const server = useAuthStore(selectActiveServer);
   const session = useAuthStore(selectActiveSession);
   const servers = useAuthStore((s) => s.servers);
+  const allowServerSelection = useAuthStore((s) => s.runtimeConfig.allowServerSelection);
   const removeServer = useAuthStore((s) => s.removeServer);
   const switchUser = useAuthStore((s) => s.switchUser);
   const logout = useAuthStore((s) => s.logout);
 
-  const [confirmSignOutOpen, setConfirmSignOutOpen] = useState(false);
-  const [signingOut, setSigningOut] = useState(false);
-  const [signOutError, setSignOutError] = useState<string | null>(null);
-  const [serverToRemove, setServerToRemove] = useState<{ url: string; name: string } | null>(null);
+  const scopeKey = `${server?.url ?? ''}::${session?.user.Id ?? ''}`;
+
+  const [signOutState, setSignOutState] = useState<{
+    scope: string;
+    open: boolean;
+    signingOut: boolean;
+    error: string | null;
+  }>({ scope: scopeKey, open: false, signingOut: false, error: null });
+  const confirmSignOutOpen = signOutState.scope === scopeKey && signOutState.open;
+  const signingOut = signOutState.scope === scopeKey && signOutState.signingOut;
+  const signOutError = signOutState.scope === scopeKey ? signOutState.error : null;
+
+  const [removeServerState, setRemoveServerState] = useState<{
+    scope: string;
+    target: { url: string; name: string } | null;
+  }>({ scope: scopeKey, target: null });
+  const serverToRemove =
+    removeServerState.scope === scopeKey && allowServerSelection !== false
+      ? removeServerState.target
+      : null;
+
+  const mountedRef = useRef(true);
+  const scopeRef = useRef(scopeKey);
+  const signOutSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    scopeRef.current = scopeKey;
+  }, [scopeKey]);
 
   const username = session?.user.Name ?? 'Reel Profile';
   const initials = username.slice(0, 2).toUpperCase();
@@ -43,15 +75,39 @@ export function AccountSection() {
   const deviceId = typeof window !== 'undefined' ? getObsidianDeviceId() : 'obsidian-ssr-device';
 
   const handleConfirmSignOut = async () => {
-    setSigningOut(true);
-    setSignOutError(null);
+    const capturedScope = scopeKey;
+    const seq = ++signOutSeqRef.current;
+    setSignOutState({ scope: capturedScope, open: true, signingOut: true, error: null });
     try {
       await logout();
-      setConfirmSignOutOpen(false);
+      if (!mountedRef.current || scopeRef.current !== capturedScope || signOutSeqRef.current !== seq) {
+        return;
+      }
+      setSignOutState({ scope: capturedScope, open: false, signingOut: false, error: null });
     } catch {
-      setSignOutError('Unable to sign out cleanly. Try again.');
+      if (!mountedRef.current || scopeRef.current !== capturedScope || signOutSeqRef.current !== seq) {
+        return;
+      }
+      setSignOutState({
+        scope: capturedScope,
+        open: true,
+        signingOut: false,
+        error: 'Unable to sign out cleanly. Try again.'
+      });
     } finally {
-      setSigningOut(false);
+      if (mountedRef.current) {
+        if (scopeRef.current !== capturedScope) {
+          setSignOutState((prev) =>
+            prev.scope === capturedScope
+              ? { scope: capturedScope, open: false, signingOut: false, error: null }
+              : prev
+          );
+        } else if (signOutSeqRef.current === seq) {
+          setSignOutState((prev) =>
+            prev.scope === capturedScope ? { ...prev, signingOut: false } : prev
+          );
+        }
+      }
     }
   };
 
@@ -142,13 +198,20 @@ export function AccountSection() {
                 control={
                   isActive ? (
                     <Badge variant="success">Active</Badge>
+                  ) : allowServerSelection === false ? (
+                    <Badge variant="neutral">Configured</Badge>
                   ) : (
                     <Button
                       size="sm"
                       variant="ghost"
                       className={accountActionClass}
                       onFocus={revealFocusedAccountAction}
-                      onClick={() => setServerToRemove({ url: entry.url, name: entry.name })}
+                      onClick={() =>
+                        setRemoveServerState({
+                          scope: scopeKey,
+                          target: { url: entry.url, name: entry.name }
+                        })
+                      }
                     >
                       <Trash2 className="size-3.5" aria-hidden="true" />
                       <span>Remove</span>
@@ -192,8 +255,7 @@ export function AccountSection() {
               className={accountActionClass}
               onFocus={revealFocusedAccountAction}
               onClick={() => {
-                setSignOutError(null);
-                setConfirmSignOutOpen(true);
+                setSignOutState({ scope: scopeKey, open: true, signingOut: false, error: null });
               }}
             >
               <LogOut className="size-[min(0.875rem,14px)]" aria-hidden="true" />
@@ -207,8 +269,12 @@ export function AccountSection() {
         open={confirmSignOutOpen}
         onOpenChange={(open) => {
           if (!signingOut) {
-            setConfirmSignOutOpen(open);
-            if (!open) setSignOutError(null);
+            setSignOutState({
+              scope: scopeKey,
+              open,
+              signingOut: false,
+              error: open ? signOutError : null
+            });
           }
         }}
       >
@@ -246,7 +312,7 @@ export function AccountSection() {
       <AlertDialog
         open={Boolean(serverToRemove)}
         onOpenChange={(open) => {
-          if (!open) setServerToRemove(null);
+          if (!open) setRemoveServerState({ scope: scopeKey, target: null });
         }}
       >
         <AlertDialogContent
@@ -260,7 +326,7 @@ export function AccountSection() {
                 onClick={() => {
                   if (!serverToRemove) return;
                   removeServer(serverToRemove.url);
-                  setServerToRemove(null);
+                  setRemoveServerState({ scope: scopeKey, target: null });
                   notify('Saved Jellyfin server removed', { tone: 'info', persistent: false });
                 }}
               >

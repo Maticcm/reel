@@ -215,5 +215,10 @@ describe('background session verification', () => {
     const persistedCold = JSON.parse(localStorage.getItem('obsidian.auth.v1')!);
     expect(persistedCold.servers.map((s: { url: string }) => s.url)).toEqual(['https://allowed.test']);
     expect(persistedCold.activeServerUrl).toBe('https://allowed.test');
+
+    // 4. BH-85: removeServer must not delete operator-configured servers when allowServerSelection=false
+    useAuthStore.getState().removeServer('https://allowed.test');
+    expect(useAuthStore.getState().servers.map((s) => s.url)).toEqual(['https://allowed.test']);
+    expect(useAuthStore.getState().activeServerUrl).toBe('https://allowed.test');
   });
 });
