@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle Integration
-- **Claimed IDs** BH-A3-043
-- **Stage** Verified
-- **Scope** Featured rotation toggle interaction after branch integration
-- **Reserved files** packages/obsidian-web/src/components/media/hero-billboard.tsx
-- **Last updated** 2026-12-05 13:51:50 +01:00
-- **Next** Publish the tested integration to main and release the Featured file.
+- **Cycle** Agent #3 Cycle 52
+- **Claimed IDs** BH-A3-042
+- **Stage** Fixing
+- **Scope** Restore defaults confirmation at 200% root text size
+- **Reserved files** packages/obsidian-web/src/components/settings/general-section.tsx, packages/obsidian-web/src/components/settings/account-section.tsx, packages/obsidian-web/src/components/ui/alert-dialog.tsx, packages/obsidian-web/e2e/settings.spec.ts
+- **Last updated** 2026-12-05 13:52:17 +01:00
+- **Next** Add a regression and reuse the responsive confirmation layout.
 
 ## Executive summary
 
@@ -1382,6 +1382,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live reproduced** With a 200% root font, opening the General Settings restore confirmation focused Cancel outside the visible scroll area at 320×568, 390×844, 422×195, and 568×320. After Tab, Restore defaults was also clipped at both portrait sizes. At 320×568 the dialog had 48 px of horizontal overflow and the description exceeded its text width by 112 px. Both actions fit with regular text. Escape restored focus to Reset defaults in every case. No preferences were reset.
 - **Evidence** Agent #3 evidence includes `cycle52-restore-confirmation-320-200.png` and `cycle52-restore-confirmation-390-200.png`.
+
 ### Agent #2 Cycle 61 — BH-A2-061
 - **Severity** Medium. A failed manual catalog scan could change the visible music recommendations while keeping scan metadata from the previous snapshot.
 - **Discovered and reproduced** 2026-12-05 13:38 CET. Seed one track in an isolated SQLite database, inject a statement failure on the scan metadata update, then force a refresh with two replacement tracks. The refresh rejected, the recorded count stayed at one, and catalog reads returned the two replacement tracks.
@@ -1397,4 +1398,10 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Root cause** The shared Button focuses itself during pointerdown. The carousel could still see :focus-visible before the browser switched input modality, pause on focus, then reverse that state when the click toggled it.
 - **Fix** The carousel ignores focus-driven pausing while pointerdown is being dispatched. Hover pausing, keyboard focus pausing, and the explicit Pause and Resume control each retain their behavior.
 - **Verification** All three Featured Chromium regressions passed three times each. TypeScript, targeted ESLint, and diff checks passed.
-- **Status** Verified. Publishing to `main`.
+- **Status** Verified and pushed as commit 41a18bb59b47406e1b43a4702bdb7b86aec7bc94 on branch main. GitHub returned the same commit for the branch tip immediately after the push.
+
+### December 5 branch integration
+
+- Merged every GitHub branch into `main` through an isolated worktree. A fresh fetch confirmed that all 40 other GitHub branch tips were ancestors of the pushed integration.
+- The integration suite passed 227 unit tests. TypeScript, targeted ESLint, and production compilation passed. The Chromium suite passed 110 cases, skipped two dedicated live-server opt-ins, and exposed one Featured Pause regression. All three affected Featured cases passed three times after BH-A3-043.
+- The local-only legacy `feat/obsidian` branch remains local by request. The shared checkout retained its in-progress edits.
