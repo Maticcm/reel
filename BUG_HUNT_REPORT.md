@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 38
-- **Claimed IDs** BH-A2-038 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 39
+- **Claimed IDs** BH-A2-039 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live movie detail action layout at narrow and short viewports
+- **Scope** Live movie details recovery after an interrupted metadata request
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:20:49 +01:00
-- **Next** Open a long-titled movie from the live catalog and verify that the details and available action controls fit at narrow and short sizes.
+- **Last updated** 2026-12-05 12:21:27 +01:00
+- **Next** Interrupt the browser request for movie metadata, then test the visible recovery action without starting playback.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -758,3 +758,10 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Result** A native socket reopened after a browser-initiated close. A second run kept the browser offline through one unsuccessful reconnect, restored connectivity, and observed a second successful socket open in the same signed-in page.
 - **Verification** Both live browser probes passed. The transport interruption was confined to the browser. No server changes or regressions were found.
 - **GitHub** Report-only cycle.
+
+### Agent #2 Cycle 38 — BH-A2-038
+
+- **Scope** Live movie detail title and action geometry at 320 × 568 and 568 × 320 CSS pixels.
+- **Result** A 43-character title and the action controls fit horizontally at both sizes. The More actions control received a real tap after scrolling into view, and Escape closed the menu. The browser reported no horizontal document overflow.
+- **Verification** One Playwright Chromium touch-viewport probe against live Jellyfin passed in 4.6s. The check opened and dismissed the action menu without activating a library or playback action.
+- **GitHub** Report-only cycle. No product defect was confirmed.
