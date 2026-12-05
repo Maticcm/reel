@@ -492,6 +492,7 @@ export function MediaDetailPage({ id }: { id: string }) {
             ) : primary ? (
               <Button asChild size="lg" className="min-w-36">
                 <Link
+                  data-reel-return-focus={`detail-playback:${id}`}
                   href={playbackHref(primary, primary.Id === id ? playbackSourceId : undefined)}
                 >
                   <Play className="size-4" fill="currentColor" aria-hidden="true" />

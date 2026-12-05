@@ -38,12 +38,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 53
-- **Claimed IDs** None
-- **Stage** Investigating
-- **Scope** Personalization privacy confirmations at enlarged text and short viewports
-- **Reserved files** None. Read-only browser verification.
-- **Last updated** 2026-12-05 13:54:42 +01:00
-- **Next** Inspect both ORBIT confirmations and dismiss with Escape.
+- **Claimed IDs** BH-A3-044
+- **Stage** Verified
+- **Scope** Keyboard focus restoration after leaving playback for details
+- **Reserved files** packages/obsidian-web/src/components/media/detail/media-detail-page.tsx, packages/obsidian-web/e2e/navigation-ready.spec.ts
+- **Last updated** 2026-12-05 14:00:12 +01:00
+- **Next** Verify again after synchronizing and release the files.
 
 ## Executive summary
 
@@ -1414,3 +1414,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Verification** The new browser regression failed before the fix with focused Cancel at 0% visibility. After the fix, all 12 isolated Settings Chromium cases and all 227 unit tests passed. TypeScript, targeted ESLint, and diff checks passed. The fixture checks both actions, keyboard scrolling, and opener focus restoration. The separate read-only probe against live Jellyfin verified both visible actions and zero horizontal overflow at all four enlarged viewports and at the 320×568 default text size. It restored focus on Escape and recorded zero writes.
 - **Evidence** Compare `cycle52-restore-confirmation-320-200.png` and `cycle52-restore-confirmation-after-320-200.png`.
 - **Status** Verified and pushed as commit 6846bf42b3162ea532f186584414622a536346a5 on branch main. GitHub returned the same commit for the branch tip immediately after the push.
+
+### BH-A3-044 | Return focus to the detail playback action on player exit
+
+- **Severity** Medium. After activating Play or Resume by keyboard and leaving cinema through Back to details, the correct detail page returned with focus on the document body. The next Tab restarted the page tab order.
+- **Root cause** The detail playback link lacked a return-focus key, so Reel's navigation runtime had no element to restore when returning to the detail entry.
+- **Fix** Give the primary playback link a stable key scoped to the detail page. The existing history logic restores it for keyboard launches while preserving the previous scroll position and pointer behavior.
+- **Verification** The fixture regression failed before the change. All 22 navigation and search Chromium cases passed afterward, including direct entry to the player. A live Jellyfin browser probe at 1440×900 and 390×844 verified decoded video, keyboard pause, focus restoration on exit, and subsequent Back to the exact search result. It recorded zero console or page errors and intercepted ten playback progress requests. TypeScript, targeted ESLint, and diff checks passed.
+- **Evidence** Compare `live-cycle53-detail-focus-1440.png` and `live-cycle53-after-detail-focus-1440.png`. On the post-fix sample film, the first observed playback after 0.5 seconds of decoded video was reached in 6.49 s on desktop and 5.17 s on mobile-sized Chromium. Both samples used the local development app and live Jellyfin.
+- **Status** Verified. Publishing to `main`.

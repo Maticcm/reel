@@ -125,6 +125,19 @@ test('keeps the same chrome through the cinema route and restores it on exit', a
   expect(await shell!.evaluate((element) => element.isConnected && element === document.querySelector('[aria-label="Primary navigation"]'))).toBe(true);
 });
 
+test('returns keyboard focus to the detail playback action on player exit', async ({ page }) => {
+  await installMediaFixture(page);
+  await page.goto('/item/film');
+  const resume = page.getByTestId('media-actions').getByRole('link', { name: 'Resume', exact: true });
+  await resume.press('Enter');
+  await expect(page).toHaveURL(/\/watch\/film/);
+
+  await page.getByRole('button', { name: 'Back to details', exact: true }).press('Enter');
+  await expect(page).toHaveURL('/item/film');
+  await expect(resume).toBeFocused();
+  await expect(resume).toBeInViewport();
+});
+
 test('restores scroll after query-only history changes without fading the page', async ({ page }) => {
   await installMediaFixture(page);
   await page.goto('/settings');
