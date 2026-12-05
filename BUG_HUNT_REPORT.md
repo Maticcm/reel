@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 36
+- **Claimed IDs** BH-A3-028
+- **Stage** Verified and preparing the GitHub push
+- **Scope** Carousel scroll arrows drop focus when reaching a boundary
+- **Reserved files** packages/obsidian-web/src/components/media/media-carousel.tsx, packages/obsidian-web/e2e/carousel-interaction.spec.ts
+- **Last updated** 2026-12-05 12:35:15 +01:00
+- **Next** Push the independently verified fix and update its report entry.
 
 ## Executive summary
 
@@ -783,3 +783,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/orbit/client/orbit-client.ts` and `packages/obsidian-web/e2e/reel-media-pages.spec.ts`.
 - **Verification** Both malformed response fixtures failed before the patch. In Chromium connected to live Jellyfin, a malformed optional response reached the route error boundary before the fix. Afterward the browser fault triggered 16 real fallback recommendations, and the details and action menu remained usable when the fallback also failed. All 24 Chromium media detail cases and all four focused Firefox and WebKit checks passed. Ten supporting unit tests, TypeScript, targeted ESLint, and diff checks passed. The malformed response was supplied only by the test browser.
 - **GitHub** Fix `6f67f27e9e325c1803dfdaff0e03b13717a39612` pushed to `origin/main` and verified by fetching the remote branch.
+
+### BH-A3-028 | Keep focus at both ends of a media shelf
+
+- **Severity** Medium. In live More Like This, pressing Enter on the right arrow through the last page dropped keyboard focus to the document body.
+- **Cause and fix** A native disabled state blurred the focused button as soon as the shelf reached its boundary. The arrows now expose an unavailable direction through aria-disabled, skip it in sequential navigation, and ignore activation there. A focused arrow keeps its full-strength focus ring.
+- **Live verified** Keyboard Enter reached both boundaries and retained focus at 768×1024 and 1440×900. The opposite direction stayed available and another Enter at the boundary left its state unchanged. No account data changed.
+- **Fixture verified** The regression failed before the patch and passed in Chromium, Firefox, and WebKit. All six Chromium shelf tests passed on rerun. One initial concurrent run timed out opening a movie from the existing pointer test. The first live retest returned an unspecific assertion error, and two subsequent probes completed. Targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/media/media-carousel.tsx` and `packages/obsidian-web/e2e/carousel-interaction.spec.ts`. Compare `cycle36-recommendation-end-1440.png` and `cycle36-recommendation-after-right-1440.png` in the Agent #3 evidence directory.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-028`.

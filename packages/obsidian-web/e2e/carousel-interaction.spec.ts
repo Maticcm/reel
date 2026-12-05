@@ -110,3 +110,24 @@ test('card lift interpolates smoothly and reduced motion keeps the artwork still
   await expect(surface).toHaveCSS('translate', 'none');
   await expect(card.locator('.reel-media-image')).toHaveCSS('scale', '1');
 });
+
+test('keeps focus on each shelf arrow when it reaches the boundary', async ({ page }) => {
+  const title = 'Recently Added Movies';
+  const shelf = page.getByRole('region', { name: title, exact: true });
+  const left = shelf.getByRole('button', { name: `Scroll ${title} left` });
+  const right = shelf.getByRole('button', { name: `Scroll ${title} right` });
+
+  for (const [arrow, opposite] of [[right, left], [left, right]] as const) {
+    await expect(arrow).toBeEnabled();
+    await arrow.focus();
+    for (let step = 0; step < 24 && await arrow.isEnabled(); step++) {
+      await page.keyboard.press('Enter');
+    }
+    await expect(arrow).toBeDisabled();
+    await expect(arrow).toBeFocused();
+    await expect(arrow).toHaveCSS('opacity', '1');
+    await page.keyboard.press('Enter');
+    await expect(arrow).toBeDisabled();
+    await expect(opposite).toBeEnabled();
+  }
+});
