@@ -1411,6 +1411,7 @@ html[data-reel-reduce-motion="true"] .reel-media-image { scale: 1; }
   margin-block: 0.8rem 0.2rem;
 }
 .reel-search-dialog {
+  top: calc(var(--reel-search-viewport-top, 0px) + var(--reel-search-viewport-height, 100dvh) / 2);
   max-height: calc(var(--reel-search-viewport-height, 100dvh) - 2rem);
   overflow-y: auto;
   overscroll-behavior: contain;
