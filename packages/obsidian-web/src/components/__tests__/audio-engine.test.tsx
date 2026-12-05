@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 import { ObsidianAudioEngine } from '../music/audio-engine';
@@ -111,5 +111,92 @@ describe('ObsidianAudioEngine', () => {
       useMusicPlayerStore.getState().playTrack(track);
     });
     expect(audio.getAttribute('src')).toContain('track-repeat');
+  });
+
+  it('BH-68: allows retrying a track after primary and fallback streams both fail', () => {
+    render(<ObsidianAudioEngine />);
+    const audio = document.querySelector('audio[data-obsidian-audio="true"]') as HTMLAudioElement;
+    const playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play');
+    const loadSpy = vi.spyOn(HTMLMediaElement.prototype, 'load');
+
+    const track: BaseItemDto = {
+      Id: 'track-retry',
+      Name: 'Retry Anthem',
+      Type: 'Audio',
+      RunTimeTicks: 180 * 10_000_000
+    };
+
+    act(() => {
+      useMusicPlayerStore.getState().playTrack(track);
+    });
+    expect(audio.getAttribute('src')).toContain('/universal');
+
+    // Primary error switches to fallback stream.mp3
+    act(() => {
+      fireEvent.error(audio);
+    });
+    expect(audio.getAttribute('src')).toContain('/stream.mp3');
+
+    // Fallback error pauses playback and surfaces error
+    act(() => {
+      fireEvent.error(audio);
+    });
+    expect(useMusicPlayerStore.getState().playing).toBe(false);
+    expect(useMusicPlayerStore.getState().error).toBeTruthy();
+
+    playSpy.mockClear();
+    loadSpy.mockClear();
+
+    // User retries playback -> resets to primary /universal and invokes load() + play()
+    act(() => {
+      useMusicPlayerStore.getState().togglePlay();
+    });
+    expect(audio.getAttribute('src')).toContain('/universal');
+    expect(loadSpy).toHaveBeenCalledTimes(1);
+    expect(playSpy).toHaveBeenCalledTimes(1);
+    expect(useMusicPlayerStore.getState().error).toBeNull();
+    expect(useMusicPlayerStore.getState().buffering).toBe(true);
+
+    act(() => {
+      fireEvent.playing(audio);
+    });
+    expect(useMusicPlayerStore.getState().buffering).toBe(false);
+    expect(useMusicPlayerStore.getState().playing).toBe(true);
+  });
+
+  it('BH-68: resets playing on non-abort play() rejection and preserves playing on AbortError', async () => {
+    render(<ObsidianAudioEngine />);
+    const playSpy = vi.spyOn(HTMLMediaElement.prototype, 'play');
+
+    playSpy.mockRejectedValueOnce(new DOMException('Autoplay blocked', 'NotAllowedError'));
+    act(() => {
+      useMusicPlayerStore.getState().playTrack({
+        Id: 'track-blocked',
+        Name: 'Blocked',
+        Type: 'Audio',
+        RunTimeTicks: 100 * 10_000_000
+      });
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(useMusicPlayerStore.getState().playing).toBe(false);
+    expect(useMusicPlayerStore.getState().buffering).toBe(false);
+
+    playSpy.mockRejectedValueOnce(new DOMException('Interrupted by new load', 'AbortError'));
+    act(() => {
+      useMusicPlayerStore.getState().playTrack({
+        Id: 'track-abort',
+        Name: 'Interrupted',
+        Type: 'Audio',
+        RunTimeTicks: 100 * 10_000_000
+      });
+    });
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(useMusicPlayerStore.getState().playing).toBe(true);
   });
 });

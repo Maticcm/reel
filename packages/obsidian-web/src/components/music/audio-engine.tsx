@@ -119,10 +119,15 @@ export function ObsidianAudioEngine() {
       return;
     }
 
-    if (audio.dataset.trackId !== trackId) {
+    const retryingFailedTrack = playing && retriedIdRef.current === `${trackId}:failed`;
+    if (audio.dataset.trackId !== trackId || retryingFailedTrack) {
       stopFade(false);
       retriedIdRef.current = null;
+      startedTrackIdRef.current = null;
       lastSyncedTimeRef.current = -1;
+      if (retryingFailedTrack) {
+        useMusicPlayerStore.getState().setAudioFlags({ buffering: true, error: null });
+      }
       audio.dataset.trackId = trackId;
       audio.src = streamUrl;
       audio.load();
@@ -158,8 +163,11 @@ export function ObsidianAudioEngine() {
     }
 
     if (playing && retriedIdRef.current !== `${trackId}:failed`) {
-      void audio.play().catch(() => {
-        useMusicPlayerStore.getState().setAudioFlags({ buffering: false });
+      void audio.play().catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        useMusicPlayerStore.getState().setAudioFlags({ buffering: false, playing: false });
       });
     } else if (!playing) {
       stopFade(true);
