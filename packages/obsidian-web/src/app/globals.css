@@ -79,6 +79,33 @@ html {
   }
 }
 
+@media (width < 48rem) and (height <= 360px) {
+  html:has([data-mobile-navigation]) {
+    --reel-compact-dock-inset: max(12px, env(safe-area-inset-bottom));
+    scroll-padding-block-start: min(6rem, 44dvh);
+    scroll-padding-block-end: calc(64px + var(--reel-compact-dock-inset));
+  }
+
+  [data-mobile-navigation] {
+    padding-bottom: var(--reel-compact-dock-inset);
+  }
+
+  .reel-mobile-dock-surface {
+    padding: 6px 8px;
+  }
+
+  [data-mobile-navigation] :is(a, button) {
+    min-height: 44px;
+    padding-block: 4px;
+    gap: 2px;
+  }
+
+  [data-mobile-navigation] svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
 body {
   min-height: 100dvh;
   background-color: var(--color-canvas);

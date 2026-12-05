@@ -38,12 +38,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 45
-- **Claimed IDs** None
-- **Stage** Investigating
+- **Claimed IDs** BH-A3-035
+- **Stage** Publishing
 - **Scope** Live mobile dock overlaps focused page content at short heights
-- **Reserved files** None
-- **Last updated** 2026-12-05 13:07:53 +01:00
-- **Next** Validate the compact dock on other signed-in pages and test a regression before changing shared navigation.
+- **Reserved files** `packages/obsidian-web/src/app/globals.css`, `packages/obsidian-web/src/components/layout/floating-nav.tsx`, `packages/obsidian-web/e2e/my-list.spec.ts`
+- **Last updated** 2026-12-05 13:10:38 +01:00
+- **Next** Verify the GitHub push and release the navigation files.
 
 ## Executive summary
 
@@ -889,3 +889,13 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live reproduced** At 568×320 with 200% root text, the My List header ended at y=138 and the floating dock began at y=182. The focused Browse Series link spanned y=148–236, with its center hit-testing to the dock.
 - **Browser-only prototype** At the same size, a compact dock with 44 px controls and matching document scroll padding moved the dock top to y=250. The focused link fit from y=148–236 and its center was hit-testable. The prototype also kept the target clear at 100% and 150% root text and at 568×360 with 200% root text. The prototype was injected into the test browser.
 - **Evidence** Compare `cycle45-mylist-focus-568-320-200.png` and `cycle45-mylist-focus-compact-insets-568-320-200.png`.
+
+### BH-A3-035 | Clear focused content above the mobile dock in short viewports
+
+- **Severity** Medium. At 568×320 with a 200% root font, the empty My List Browse Series link received keyboard focus while the mobile dock covered its center. The Chromium fixture measured 54 px of overlap.
+- **Fix** At mobile widths and up to 360 px high, keep the dock compact with 44 px controls, preserve the bottom safe-area allowance, and use matching document scroll padding. Keep the existing layout at taller heights.
+- **Live verified** At 568×320 and 200% root text, the dock top moved from y=182 to y=250 and the focused link fit from y=148 through y=236. At 568×320 and 667×360 with enlarged text, the Playback Settings quality control cleared the dock by 13 and 24 px, respectively. All five dock controls were hit-testable. Search opened and Escape returned focus to the launcher. My List also passed at regular text and 150% at 568×320.
+- **Fixture verified** My List and Settings passed eight Chromium cases, with the opt-in live write audit skipped. The focused case passed in Firefox and WebKit. WebKit exercised programmatic focus because its Playwright port skips links in its default Tab order. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Shorter viewport follow-up** Live Playback Settings at 200% text still had an obscured quality control at 422×195 and 568×240. The same control cleared the dock at 568×280. The fixed header and dock consume much of the available space at the two shorter sizes.
+- **Evidence** Compare `cycle45-mylist-focus-568-320-200.png` and `cycle45-mylist-focus-after-568-320-200.png` in the Agent #3 evidence directory. This topic branch builds on BH-A3-034 for My List reflow.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-035`.

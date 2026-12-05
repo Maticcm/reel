@@ -263,7 +263,7 @@ export function FloatingNav() {
         <LiquidGlassSurface
           tier="prominent"
           glassQuality={glassQuality}
-          className="mx-auto max-w-md rounded-full px-2 py-1.5"
+          className="reel-mobile-dock-surface mx-auto max-w-md rounded-full px-2 py-1.5"
         >
           <div className="grid w-full grid-cols-5 gap-1">
             {[
