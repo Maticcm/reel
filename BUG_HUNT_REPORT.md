@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 40
+- **Claimed IDs** BH-A3-030
+- **Stage** Publishing
+- **Scope** Live chapter artwork fallbacks repeat visible titles
+- **Reserved files** `packages/obsidian-web/src/components/media/detail/media-sections.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
+- **Last updated** 2026-12-05 12:45:00 +01:00
+- **Next** Verify the GitHub push and release chapter files.
 
 ## Executive summary
 
@@ -810,3 +810,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/music/queue-drawer.tsx` and `packages/obsidian-web/e2e/music.spec.ts`.
 - **Verification** The fixture and live Chromium reproduced lost focus before the fix. Afterward the live run kept focus at the boundary, preserved three reordered tracks and the selected track after reload, and made zero audio requests. All four Chromium music cases and both focused Firefox and WebKit checks passed. The Firefox runner initially crashed while resolving a role-based queue-order locator; reading the same ordered button labels directly from the dialog passed on rerun. Seven music store unit tests, TypeScript, targeted ESLint, and diff checks passed.
 - **GitHub** Fix `d29708ca8eff0c260c6f18b18c0b4c95c507a71b` pushed to `origin/main` and verified by fetching the remote branch.
+
+### BH-A3-030 | Remove repeated chapter titles in artwork placeholders
+
+- **Severity** Low. When Jellyfin provides chapter metadata without thumbnails, Reel printed the same title inside the placeholder and directly below it. Reproduced on all 86 chapter cards across four live movies.
+- **Fix** Keep the film icon and decorative fallback background. Display the chapter title and timestamp once, in the caption below the artwork.
+- **Live verified** All 86 placeholders across the same four movies showed one chapter title each at 1440×900. The 24-card movie also passed at 320×568 and 568×320. Placeholder heights remained consistent and the page had no horizontal overflow. No playback started or account data changed.
+- **Fixture verified** Before the patch the new regression found two copies of the title. Afterward the case passed in Chromium, Firefox, and WebKit, covering the title, timestamp, and chapter URL. All 26 Chromium media detail cases, targeted ESLint, TypeScript, and staged whitespace checks passed.
+- **Evidence** Compare `cycle40-chapter-gallery-0.png` and `cycle40-chapter-gallery-after-0.png` in the Agent #3 evidence directory.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-030`.

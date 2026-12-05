@@ -161,6 +161,25 @@ test('keeps the focused cast link and its outline inside the strip', async ({ pa
   await expect.poll(() => outlineClipped(8)).toBe(false);
 });
 
+test('chapter artwork fallback leaves one visible title and keeps the chapter link', async ({ page }) => {
+  const fixture = await installMediaFixture(page);
+  const film = fixture.records.get('film')!;
+  fixture.records.set('film', {
+    ...film,
+    Chapters: [{ Name: 'A message ashore', StartPositionTicks: 1200 * TICKS }]
+  });
+  await visitDetail(page, '/item/film');
+
+  const chapter = page.getByRole('region', { name: 'Chapters' }).getByRole('link', {
+    name: 'A message ashore 20:00',
+    exact: true
+  });
+  await expect(chapter.locator('[data-slot="reel-poster-fallback"]')).toBeVisible();
+  await expect(chapter.getByText('A message ashore', { exact: true })).toHaveCount(1);
+  await expect(chapter.getByText('A message ashore', { exact: true })).toBeVisible();
+  await expect(chapter).toHaveAttribute('href', `/watch/film?t=${1200 * TICKS}&source=theatrical`);
+});
+
 test('movie resume, progress, version persistence, and player source handoff', async ({ page }) => {
   const fixture = await installMediaFixture(page);
   await visitDetail(page, '/item/film');
