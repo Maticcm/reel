@@ -40,10 +40,15 @@ import type { OrbitExternalShelf } from '../seerr/types';
 import { computeOnlineEvaluationMetrics, evaluateOfflineChronological } from './evaluation';
 
 export class OrbitAccessError extends Error {
-  constructor(message: string, public readonly statusCode: 403 | 404 = 404) {
+  constructor(message: string, public readonly statusCode: 403 | 404 | 503 = 404) {
     super(message);
     this.name = 'OrbitAccessError';
   }
+}
+
+interface CachedHomeMemoryEntry {
+  policyHash: string;
+  response: OrbitHomeResponse;
 }
 
 export class OrbitService {
@@ -83,6 +88,38 @@ export class OrbitService {
     };
   }
 
+  private hasPolicyMismatch(storedPolicyHash: string | null | undefined, userPolicyHash: string): boolean {
+    return Boolean(
+      storedPolicyHash
+      && storedPolicyHash !== userPolicyHash
+      && !storedPolicyHash.startsWith(`${userPolicyHash}:`)
+    );
+  }
+
+  private readMemoryHomeCache(
+    serverKey: string,
+    userId: string,
+    cacheKey: string,
+    now = Date.now()
+  ): CachedHomeMemoryEntry | null {
+    const raw = this.memoryCache.get<CachedHomeMemoryEntry | OrbitHomeResponse>(
+      serverKey,
+      userId,
+      cacheKey,
+      now
+    );
+    if (
+      raw
+      && typeof raw === 'object'
+      && 'response' in raw
+      && 'policyHash' in raw
+      && typeof raw.policyHash === 'string'
+    ) {
+      return raw;
+    }
+    return null;
+  }
+
   private async ensureSynced(
     user: VerifiedJellyfinUser,
     accessToken: string,
@@ -91,8 +128,10 @@ export class OrbitService {
   ): Promise<{ policyHash: string; degraded: boolean }> {
     const syncState = this.repo.getSyncState(user.serverKey, user.userId);
     const now = Date.now();
-    const policyPrefixMismatch =
-      syncState?.policyHash && !syncState.policyHash.startsWith(`${user.policyHash}:`);
+    const policyPrefixMismatch = this.hasPolicyMismatch(syncState?.policyHash, user.policyHash);
+    if (policyPrefixMismatch) {
+      this.memoryCache.invalidateUser(user.serverKey, user.userId);
+    }
     const isStale =
       forceRefresh
       || !syncState?.lastSyncAt
@@ -103,7 +142,7 @@ export class OrbitService {
       return { policyHash: syncState.policyHash || user.policyHash, degraded: syncState.status === 'degraded' };
     }
 
-    const syncKey = `${user.serverKey}::${user.userId}`;
+    const syncKey = `${user.serverKey}::${user.userId}::${user.policyHash}`;
     if (!forceRefresh) {
       const pending = this.foregroundSyncs.get(syncKey);
       if (pending) {
@@ -113,6 +152,9 @@ export class OrbitService {
 
     const job = (async () => {
       const res = await syncUserJellyfinCatalog(this.repo, user, accessToken, { fetchImpl });
+      if (res.permissionsChanged) {
+        this.memoryCache.invalidateUser(user.serverKey, user.userId);
+      }
       return { policyHash: res.policyHash, degraded: res.degraded };
     })();
 
@@ -204,9 +246,7 @@ export class OrbitService {
 
   private isSyncStale(serverKey: string, userId: string, userPolicyHash: string, now = Date.now()): boolean {
     const syncState = this.repo.getSyncState(serverKey, userId);
-    const policyPrefixMismatch = Boolean(
-      syncState?.policyHash && !syncState.policyHash.startsWith(`${userPolicyHash}:`)
-    );
+    const policyPrefixMismatch = this.hasPolicyMismatch(syncState?.policyHash, userPolicyHash);
     return (
       !syncState?.lastSyncAt
       || now - syncState.lastSyncAt > CACHE_TTL_MS.syncFreshnessMs
@@ -284,6 +324,7 @@ export class OrbitService {
     const hasSessionOverride = Boolean(
       options?.sessionContext?.selectedGenre
       || options?.sessionContext?.recentSearchTerms?.length
+      || options?.sessionContext?.preferredMediaTypes?.length
       || options?.sessionContext?.maxRuntimeMinutes
     );
 
@@ -291,45 +332,25 @@ export class OrbitService {
 
     // Stale-while-revalidate fast path: check per-user LRU and SQLite snapshot BEFORE blocking on network sync
     if (!options?.forceRefresh && !hasSessionOverride) {
-      const cachedCatalog = this.repo.getAccessibleCatalog(user.serverKey, user.userId);
-      if (cachedCatalog.length > 0) {
-        const cachedAccessibleIds = new Set(cachedCatalog.map((c) => c.feature.itemId));
-        const cachedFeedback = this.repo.getUserFeedback(user.serverKey, user.userId);
-        const { hardExcluded: cachedExcluded } = getExcludedFeedbackSet(cachedFeedback);
-        const stale = this.isSyncStale(user.serverKey, user.userId, user.policyHash, now);
+      const syncState = this.repo.getSyncState(user.serverKey, user.userId);
+      const policyMismatch = this.hasPolicyMismatch(syncState?.policyHash, user.policyHash);
+      if (policyMismatch) {
+        this.memoryCache.invalidateUser(user.serverKey, user.userId);
+      } else {
+        const cachedCatalog = this.repo.getAccessibleCatalog(user.serverKey, user.userId);
+        if (cachedCatalog.length > 0) {
+          const cachedAccessibleIds = new Set(cachedCatalog.map((c) => c.feature.itemId));
+          const cachedFeedback = this.repo.getUserFeedback(user.serverKey, user.userId);
+          const { hardExcluded: cachedExcluded } = getExcludedFeedbackSet(cachedFeedback);
+          const stale = this.isSyncStale(user.serverKey, user.userId, user.policyHash, now);
 
-        const memHit = this.memoryCache.get<OrbitHomeResponse>(user.serverKey, user.userId, cacheKey, now);
-        if (memHit) {
-          if (stale) {
-            this.scheduleBackgroundSync(user, accessToken, options?.fetchImpl);
-          }
-          const sanitized = this.filterCachedHomeResponse(
-            memHit,
-            user.serverKey,
-            user.userId,
-            cachedAccessibleIds,
-            cachedExcluded
-          );
-          const latencyMs = Math.round((performance.now() - startedAt) * 100) / 100;
-          this.recordLatency(latencyMs);
-          return { ...sanitized, cacheHit: true, latencyMs };
-        }
-
-        const dbHit = this.repo.getRecommendationCache(user.serverKey, user.userId, cacheKey);
-        if (
-          dbHit
-          && dbHit.policyHash.startsWith(`${user.policyHash}:`)
-          && dbHit.modelVersion === this.config.modelVersion
-          && dbHit.expiresAt > now
-        ) {
-          try {
-            const parsed = JSON.parse(dbHit.payloadJson) as OrbitHomeResponse;
-            this.memoryCache.set(user.serverKey, user.userId, cacheKey, parsed, CACHE_TTL_MS.homeRecommendationsMs, now);
+          const memHit = this.readMemoryHomeCache(user.serverKey, user.userId, cacheKey, now);
+          if (memHit && memHit.policyHash.startsWith(`${user.policyHash}:`)) {
             if (stale) {
               this.scheduleBackgroundSync(user, accessToken, options?.fetchImpl);
             }
             const sanitized = this.filterCachedHomeResponse(
-              parsed,
+              memHit.response,
               user.serverKey,
               user.userId,
               cachedAccessibleIds,
@@ -338,8 +359,41 @@ export class OrbitService {
             const latencyMs = Math.round((performance.now() - startedAt) * 100) / 100;
             this.recordLatency(latencyMs);
             return { ...sanitized, cacheHit: true, latencyMs };
-          } catch {
-            // Fall through cleanly on corrupted JSON cache row.
+          }
+
+          const dbHit = this.repo.getRecommendationCache(user.serverKey, user.userId, cacheKey);
+          if (
+            dbHit
+            && dbHit.policyHash.startsWith(`${user.policyHash}:`)
+            && dbHit.modelVersion === this.config.modelVersion
+            && dbHit.expiresAt > now
+          ) {
+            try {
+              const parsed = JSON.parse(dbHit.payloadJson) as OrbitHomeResponse;
+              this.memoryCache.set<CachedHomeMemoryEntry>(
+                user.serverKey,
+                user.userId,
+                cacheKey,
+                { policyHash: dbHit.policyHash, response: parsed },
+                CACHE_TTL_MS.homeRecommendationsMs,
+                now
+              );
+              if (stale) {
+                this.scheduleBackgroundSync(user, accessToken, options?.fetchImpl);
+              }
+              const sanitized = this.filterCachedHomeResponse(
+                parsed,
+                user.serverKey,
+                user.userId,
+                cachedAccessibleIds,
+                cachedExcluded
+              );
+              const latencyMs = Math.round((performance.now() - startedAt) * 100) / 100;
+              this.recordLatency(latencyMs);
+              return { ...sanitized, cacheHit: true, latencyMs };
+            } catch {
+              // Fall through cleanly on corrupted JSON cache row.
+            }
           }
         }
       }
@@ -352,6 +406,36 @@ export class OrbitService {
       options?.fetchImpl
     );
 
+    if (degraded && this.hasPolicyMismatch(policyHash, user.policyHash)) {
+      this.memoryCache.invalidateUser(user.serverKey, user.userId);
+      this.repo.invalidateRecommendationCache(user.serverKey, user.userId);
+      const latencyMs = Math.round((performance.now() - startedAt) * 100) / 100;
+      this.recordLatency(latencyMs);
+      return {
+        modelVersion: this.config.modelVersion,
+        generatedAt: now,
+        cacheHit: false,
+        latencyMs,
+        coldStart: true,
+        onboardingRecommended: false,
+        confidence: {
+          score: 0,
+          tier: 'cold_start',
+          uniqueTitles: 0,
+          signalStrength: 0,
+          recency: 0,
+          consistency: 0,
+          diversity: 0,
+          metadataCompleteness: 0
+        },
+        shelves: [],
+        externalShelves: [],
+        seerrEnabled: this.repo.getSeerrConfig(user.serverKey).enabled,
+        excludedIds: [],
+        fallbackReason: 'policy_sync_unavailable'
+      };
+    }
+
     const catalog = this.repo.getAccessibleCatalog(user.serverKey, user.userId);
     const accessibleIds = new Set(catalog.map((c) => c.feature.itemId));
     const feedback = this.repo.getUserFeedback(user.serverKey, user.userId);
@@ -359,10 +443,10 @@ export class OrbitService {
 
     // Check caches after sync as well (covers post-sync cold hit with session/DB policy check)
     if (!options?.forceRefresh && !hasSessionOverride) {
-      const memHit = this.memoryCache.get<OrbitHomeResponse>(user.serverKey, user.userId, cacheKey, now);
-      if (memHit) {
+      const memHit = this.readMemoryHomeCache(user.serverKey, user.userId, cacheKey, now);
+      if (memHit && memHit.policyHash === policyHash) {
         const sanitized = this.filterCachedHomeResponse(
-          memHit,
+          memHit.response,
           user.serverKey,
           user.userId,
           accessibleIds,
@@ -377,7 +461,14 @@ export class OrbitService {
       if (dbHit && dbHit.policyHash === policyHash && dbHit.modelVersion === this.config.modelVersion && dbHit.expiresAt > now) {
         try {
           const parsed = JSON.parse(dbHit.payloadJson) as OrbitHomeResponse;
-          this.memoryCache.set(user.serverKey, user.userId, cacheKey, parsed, CACHE_TTL_MS.homeRecommendationsMs, now);
+          this.memoryCache.set<CachedHomeMemoryEntry>(
+            user.serverKey,
+            user.userId,
+            cacheKey,
+            { policyHash: dbHit.policyHash, response: parsed },
+            CACHE_TTL_MS.homeRecommendationsMs,
+            now
+          );
           const sanitized = this.filterCachedHomeResponse(
             parsed,
             user.serverKey,
@@ -542,7 +633,14 @@ export class OrbitService {
     };
 
     if (!hasSessionOverride && catalog.length > 0) {
-      this.memoryCache.set(user.serverKey, user.userId, cacheKey, response, CACHE_TTL_MS.homeRecommendationsMs, now);
+      this.memoryCache.set<CachedHomeMemoryEntry>(
+        user.serverKey,
+        user.userId,
+        cacheKey,
+        { policyHash, response },
+        CACHE_TTL_MS.homeRecommendationsMs,
+        now
+      );
       this.repo.saveRecommendationCache({
         serverKey: user.serverKey,
         userId: user.userId,
@@ -565,7 +663,12 @@ export class OrbitService {
     limit = 16,
     fetchImpl?: typeof fetch
   ): Promise<OrbitSimilarResponse> {
-    await this.ensureSynced(user, accessToken, false, fetchImpl);
+    const { policyHash, degraded } = await this.ensureSynced(user, accessToken, false, fetchImpl);
+    if (degraded && this.hasPolicyMismatch(policyHash, user.policyHash)) {
+      this.memoryCache.invalidateUser(user.serverKey, user.userId);
+      this.repo.invalidateRecommendationCache(user.serverKey, user.userId);
+      throw new OrbitAccessError('Unable to verify updated library permissions with Jellyfin.', 503);
+    }
 
     if (!this.repo.hasUserAccessToItem(user.serverKey, user.userId, seedItemId)) {
       throw new OrbitAccessError('Media item is unavailable or outside user permissions.', 404);
@@ -665,7 +768,12 @@ export class OrbitService {
     breakdown: ScoreBreakdown;
     topGenres: Array<{ name: string; weight: number }>;
   }> {
-    await this.ensureSynced(user, accessToken, false, fetchImpl);
+    const { policyHash, degraded } = await this.ensureSynced(user, accessToken, false, fetchImpl);
+    if (degraded && this.hasPolicyMismatch(policyHash, user.policyHash)) {
+      this.memoryCache.invalidateUser(user.serverKey, user.userId);
+      this.repo.invalidateRecommendationCache(user.serverKey, user.userId);
+      throw new OrbitAccessError('Unable to verify updated library permissions with Jellyfin.', 503);
+    }
 
     if (!this.repo.hasUserAccessToItem(user.serverKey, user.userId, itemId)) {
       throw new OrbitAccessError('Media item is unavailable or outside user permissions.', 404);
@@ -772,7 +880,12 @@ export class OrbitService {
     input: { itemId: string; feedbackType: OrbitFeedbackType | 'clear'; reason?: string },
     fetchImpl?: typeof fetch
   ): Promise<{ updated: boolean; feedbackType: OrbitFeedbackType | null }> {
-    await this.ensureSynced(user, accessToken, false, fetchImpl);
+    const { policyHash, degraded } = await this.ensureSynced(user, accessToken, false, fetchImpl);
+    if (degraded && this.hasPolicyMismatch(policyHash, user.policyHash)) {
+      this.memoryCache.invalidateUser(user.serverKey, user.userId);
+      this.repo.invalidateRecommendationCache(user.serverKey, user.userId);
+      throw new OrbitAccessError('Unable to verify updated library permissions with Jellyfin.', 503);
+    }
 
     if (
       !isExternalMediaId(input.itemId)
@@ -889,7 +1002,7 @@ export class OrbitService {
         exposureCounts.set(imp.itemId, (exposureCounts.get(imp.itemId) ?? 0) + 1);
       }
 
-      const cachedHome = this.memoryCache.get<OrbitHomeResponse>(user.serverKey, user.userId, 'home_default');
+      const cachedHome = this.readMemoryHomeCache(user.serverKey, user.userId, 'home_default')?.response;
       const online = computeOnlineEvaluationMetrics({
         modelVersion: this.config.modelVersion,
         impressions,

@@ -293,4 +293,122 @@ describe('ORBIT SQLite storage, authentication, privacy, multi-user isolation & 
     } as unknown as Request;
     expect(() => extractAuthCredentials(syntheticNewlineReq)).toThrow();
   });
+
+  it('fails closed on policy revocation during Jellyfin outage and isolates preferredMediaTypes session filters (BH-74)', async () => {
+    const fullItems: BaseItemDto[] = [
+      ...aliceCatalog,
+      {
+        Id: 'series-1',
+        Name: 'Deep Relay',
+        Type: 'Series',
+        Genres: ['Sci-Fi', 'Drama'],
+        Overview: 'Long-range communications station investigates anomalies.',
+        ProductionYear: 2024,
+        CommunityRating: 8.4,
+        DateCreated: new Date().toISOString(),
+        UserData: { Key: 'series-1', Played: true, IsFavorite: true }
+      }
+    ];
+    const restrictedItems = fullItems.filter((item) => item.Id !== 'alice-secret-1');
+    let serveRestricted = false;
+    let simulateOutage = false;
+
+    const dynamicFetch = makeMockJellyfinFetch({
+      'token-dyn': {
+        user: { Id: 'alice-id', Name: 'Alice', Policy: { IsAdministrator: false, EnableAllFolders: false } },
+        items: fullItems
+      }
+    });
+
+    const controlledFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/Items') && simulateOutage) {
+        return new Response('Jellyfin temporarily unavailable', { status: 500 });
+      }
+      if (url.includes('/Items')) {
+        const parsed = new URL(url);
+        if (parsed.searchParams.get('IncludeItemTypes') === 'Episode') {
+          return new Response(JSON.stringify({ Items: [], TotalRecordCount: 0 }), { status: 200 });
+        }
+        const payload = serveRestricted ? restrictedItems : fullItems;
+        return new Response(JSON.stringify({ Items: payload, TotalRecordCount: payload.length }), { status: 200 });
+      }
+      return dynamicFetch(input, init);
+    }) as typeof fetch;
+
+    const { repo } = createTempRepo();
+    const service = new OrbitService(repo, new OrbitMemoryCache());
+
+    // 1. preferredMediaTypes boost on a cold cache must NOT poison the default unfiltered home cache
+    const moviesBoosted = await service.getHomeRecommendations(aliceUser, 'token-dyn', {
+      sessionContext: { preferredMediaTypes: ['Movie'] },
+      fetchImpl: controlledFetch
+    });
+    expect(moviesBoosted.cacheHit).toBe(false);
+    expect(moviesBoosted.shelves.length).toBeGreaterThan(0);
+    expect(repo.getRecommendationCache(aliceUser.serverKey, aliceUser.userId, 'home_default')).toBeNull();
+    expect(service.memoryCache.get(aliceUser.serverKey, aliceUser.userId, 'home_default')).toBeNull();
+
+    // Next unfiltered request must still compute default unfiltered shelves rather than hitting session cache
+    const unfiltered = await service.getHomeRecommendations(aliceUser, 'token-dyn', {
+      fetchImpl: controlledFetch
+    });
+    expect(unfiltered.cacheHit).toBe(false);
+    const unfilteredIds = unfiltered.shelves.flatMap((s) => s.items.map((entry) => entry.item.Id));
+    expect(unfilteredIds).toContain('series-1');
+    expect(unfilteredIds).toContain('alice-secret-1');
+
+    // Warm default cache should now hit for unfiltered calls, but bypass when preferredMediaTypes is provided
+    const warmHit = await service.getHomeRecommendations(aliceUser, 'token-dyn', {
+      fetchImpl: controlledFetch
+    });
+    expect(warmHit.cacheHit).toBe(true);
+
+    const seriesBoosted = await service.getHomeRecommendations(aliceUser, 'token-dyn', {
+      sessionContext: { preferredMediaTypes: ['Series'] },
+      fetchImpl: controlledFetch
+    });
+    expect(seriesBoosted.cacheHit).toBe(false);
+    expect(seriesBoosted.shelves.length).toBeGreaterThan(0);
+
+    // 2. When admin restricts policyHash, SWR fast-path must bypass warm cache & enforce updated Jellyfin access
+    serveRestricted = true;
+    const restrictedUser: VerifiedJellyfinUser = {
+      ...aliceUser,
+      policyHash: 'alice-pol-restricted'
+    };
+    const afterRestriction = await service.getHomeRecommendations(restrictedUser, 'token-dyn', {
+      fetchImpl: controlledFetch
+    });
+    expect(afterRestriction.cacheHit).toBe(false);
+    const restrictedIds = afterRestriction.shelves.flatMap((s) => s.items.map((entry) => entry.item.Id));
+    expect(restrictedIds).not.toContain('alice-secret-1');
+
+    // 3. When policy changes again while Jellyfin sync is failing, fail closed instead of returning stale snapshot
+    simulateOutage = true;
+    const strictKidsUser: VerifiedJellyfinUser = {
+      ...aliceUser,
+      policyHash: 'alice-pol-strict-kids'
+    };
+    const degradedHome = await service.getHomeRecommendations(strictKidsUser, 'token-dyn', {
+      fetchImpl: controlledFetch
+    });
+    expect(degradedHome.shelves).toEqual([]);
+    expect(degradedHome.fallbackReason).toBe('policy_sync_unavailable');
+
+    await expect(
+      service.getSimilarRecommendations(strictKidsUser, 'token-dyn', 'shared-1', 10, controlledFetch)
+    ).rejects.toMatchObject({ statusCode: 503 });
+    await expect(
+      service.explainRecommendation(strictKidsUser, 'token-dyn', 'shared-1', controlledFetch)
+    ).rejects.toMatchObject({ statusCode: 503 });
+    await expect(
+      service.submitFeedback(
+        strictKidsUser,
+        'token-dyn',
+        { itemId: 'shared-1', feedbackType: 'like' },
+        controlledFetch
+      )
+    ).rejects.toMatchObject({ statusCode: 503 });
+  });
 });

@@ -615,4 +615,90 @@ describe('ORBIT x Seerr Integration (Opt-In, Encrypted Secrets, Deduplication, R
     const mapped = await client.findUserByJellyfin('A1B2C3D4-E5F6-7890-ABCD-EF1234567890');
     expect(mapped?.id).toBe(77);
   });
+
+  it('isolates per-user Seerr seed recommendations so one user never inherits another user watch history (BH-74)', async () => {
+    const env = makeTestEnv();
+    env.service.seerr.updateAdminConfig(env.adminUser, {
+      enabled: true,
+      baseUrl: 'http://seerr.local:5055',
+      apiKey: 'valid-seerr-secret-key',
+      externalRecsEnabled: true
+    });
+
+    const aliceItems: BaseItemDto[] = [
+      ...env.jfItems,
+      {
+        Id: 'jf-private-seed',
+        Name: 'Private Restricted Thriller',
+        Type: 'Movie',
+        Genres: ['Thriller', 'Mystery'],
+        Overview: 'Strictly restricted to Alice.',
+        ProductionYear: 2024,
+        CommunityRating: 9.1,
+        ProviderIds: { Tmdb: '8801' },
+        DateCreated: new Date().toISOString(),
+        UserData: { Key: 'jf-private-seed', Played: true, IsFavorite: true }
+      }
+    ];
+    const bobItems: BaseItemDto[] = env.jfItems.map((item) => ({
+      ...item,
+      UserData: { Key: item.Id!, Played: false, IsFavorite: false }
+    }));
+
+    const isolatedFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.startsWith('https://jf.local')) {
+        const headers = init?.headers as Record<string, string> | undefined;
+        const token = headers?.['X-Emby-Token'] ?? headers?.['x-emby-token'] ?? '';
+        if (url.includes('IncludeItemTypes=Episode')) {
+          return new Response(JSON.stringify({ Items: [], TotalRecordCount: 0 }), { status: 200 });
+        }
+        if (url.includes('/Items')) {
+          const items = token === 'tok-alice' ? aliceItems : bobItems;
+          return new Response(JSON.stringify({ Items: items, TotalRecordCount: items.length }), { status: 200 });
+        }
+      }
+      if (url.includes('/api/v1/movie/8801/recommendations')) {
+        return new Response(
+          JSON.stringify({
+            results: [
+              {
+                id: 9950,
+                mediaType: 'movie',
+                title: 'Dark Secret Sequel',
+                genreIds: [53, 9648],
+                overview: 'Only suggested via Alice private watched seed.',
+                releaseDate: '2025-10-01',
+                voteAverage: 9.0,
+                posterPath: '/p9950.jpg'
+              }
+            ]
+          }),
+          { status: 200 }
+        );
+      }
+      return env.mockFetch(input, init);
+    }) as typeof fetch;
+
+    const aliceHome = await env.service.getHomeRecommendations(env.adminUser, 'tok-alice', {
+      forceRefresh: true,
+      fetchImpl: isolatedFetch
+    });
+    const aliceExtItems = aliceHome.externalShelves?.flatMap((shelf) => shelf.items) ?? [];
+    const aliceSeedRec = aliceExtItems.find((item) => item.tmdbId === 9950);
+    expect(aliceSeedRec).toBeDefined();
+    expect(aliceSeedRec?.explanation.summary).toContain('Private Restricted Thriller');
+
+    // Now Bob loads Home on the same server while Seerr SQLite caches are warm
+    const bobHome = await env.service.getHomeRecommendations(env.regularUser, 'tok-bob', {
+      forceRefresh: true,
+      fetchImpl: isolatedFetch
+    });
+    const bobExtItems = bobHome.externalShelves?.flatMap((shelf) => shelf.items) ?? [];
+    expect(bobExtItems.length).toBeGreaterThan(0);
+    expect(bobExtItems.some((item) => item.tmdbId === 9950)).toBe(false);
+    expect(
+      bobExtItems.some((item) => item.explanation.summary.includes('Private Restricted Thriller'))
+    ).toBe(false);
+  });
 });

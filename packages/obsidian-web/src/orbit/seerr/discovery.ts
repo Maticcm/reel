@@ -154,44 +154,70 @@ export async function generateExternalSeerrShelf(input: {
     .filter((f): f is MediaFeatureRecord => Boolean(f && f.tmdbId))
     .slice(0, 2);
 
-  // Pull discovery pools with SQLite cache
-  let pool = input.repo.getSeerrCache<Array<{ dto: SeerrDiscoverItemDto; seedTitle?: string }>>(
-    input.serverKey,
-    'discover_pool_v1',
-    now
-  );
+  // Pull user-agnostic global discovery pool vs per-seed recommendations separately so one user's
+  // watched or restricted titles never leak into another user's Seerr discovery explanations.
+  const loadGlobalPool = async (): Promise<SeerrDiscoverItemDto[]> => {
+    const cached = input.repo.getSeerrCache<SeerrDiscoverItemDto[]>(
+      input.serverKey,
+      'discover_global_v1',
+      now
+    );
+    if (cached) {
+      return cached;
+    }
 
-  if (!pool) {
-    const merged: Array<{ dto: SeerrDiscoverItemDto; seedTitle?: string }> = [];
+    const globalItems: SeerrDiscoverItemDto[] = [];
     const results = await Promise.allSettled([
       input.client.getTrending(1),
       input.client.discoverMovies(1),
-      input.client.discoverTv(1),
-      ...likedSeeds.map((seed) =>
-        input.client
-          .getRecommendationsForSeed(seed.mediaType === 'Series' ? 'tv' : 'movie', seed.tmdbId!)
-          .then((items) => items.map((dto) => ({ dto, seedTitle: seed.title })))
-      )
+      input.client.discoverTv(1)
     ]);
+    for (const res of results) {
+      if (res.status !== 'fulfilled') continue;
+      globalItems.push(...res.value);
+    }
+    if (globalItems.length > 0) {
+      input.repo.saveSeerrCache(input.serverKey, 'discover_global_v1', globalItems, ttlMs, now);
+    }
+    return globalItems;
+  };
 
-    for (let i = 0; i < results.length; i += 1) {
-      const r = results[i]!;
-      if (r.status !== 'fulfilled') continue;
-      if (i < 3) {
-        for (const dto of r.value as SeerrDiscoverItemDto[]) {
-          merged.push({ dto });
-        }
-      } else {
-        for (const entry of r.value as Array<{ dto: SeerrDiscoverItemDto; seedTitle?: string }>) {
-          merged.push(entry);
-        }
-      }
+  const loadSeedPool = async (): Promise<Array<{ dto: SeerrDiscoverItemDto; seedTitle?: string }>> => {
+    if (likedSeeds.length === 0) {
+      return [];
     }
-    pool = merged;
-    if (merged.length > 0) {
-      input.repo.saveSeerrCache(input.serverKey, 'discover_pool_v1', merged, ttlMs, now);
-    }
-  }
+
+    const perSeedLists = await Promise.all(
+      likedSeeds.map(async (seed) => {
+        const seedMediaType: SeerrMediaType = seed.mediaType === 'Series' ? 'tv' : 'movie';
+        const seedCacheKey = `seed_recs_v1:${seedMediaType}:${seed.tmdbId}`;
+        let seedDtos = input.repo.getSeerrCache<SeerrDiscoverItemDto[]>(
+          input.serverKey,
+          seedCacheKey,
+          now
+        );
+        if (!seedDtos) {
+          try {
+            seedDtos = await input.client.getRecommendationsForSeed(seedMediaType, seed.tmdbId!);
+            if (seedDtos.length > 0) {
+              input.repo.saveSeerrCache(input.serverKey, seedCacheKey, seedDtos, ttlMs, now);
+            }
+          } catch {
+            seedDtos = [];
+          }
+        }
+        return seedDtos.map((dto) => ({ dto, seedTitle: seed.title }));
+      })
+    );
+
+    return perSeedLists.flat();
+  };
+
+  const [globalPool, seedPool] = await Promise.all([loadGlobalPool(), loadSeedPool()]);
+  const pool: Array<{ dto: SeerrDiscoverItemDto; seedTitle?: string }> = [
+    ...globalPool.map((dto) => ({ dto })),
+    ...seedPool
+  ];
 
   const deduped = new Map<string, { dto: SeerrDiscoverItemDto; seedTitle?: string; mediaType: SeerrMediaType }>();
   for (const entry of pool) {
