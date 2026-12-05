@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 44
-- **Claimed IDs** BH-A2-044 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 45
+- **Claimed IDs** BH-A2-045 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Keyboard focus after clearing an isolated music queue
+- **Scope** Music Search URL and focus after clearing a shared query
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:42:28 +01:00
-- **Next** Clear a nonplaying local queue and verify that the empty drawer and return focus remain keyboard-accessible.
+- **Last updated** 2026-12-05 12:45:22 +01:00
+- **Next** Open a live Music Search link with a query, clear it by keyboard, and check focus and reload behavior.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -810,3 +810,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/music/queue-drawer.tsx` and `packages/obsidian-web/e2e/music.spec.ts`.
 - **Verification** The fixture and live Chromium reproduced lost focus before the fix. Afterward the live run kept focus at the boundary, preserved three reordered tracks and the selected track after reload, and made zero audio requests. All four Chromium music cases and both focused Firefox and WebKit checks passed. The Firefox runner initially crashed while resolving a role-based queue-order locator; reading the same ordered button labels directly from the dialog passed on rerun. Seven music store unit tests, TypeScript, targeted ESLint, and diff checks passed.
 - **GitHub** Fix `d29708ca8eff0c260c6f18b18c0b4c95c507a71b` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 44 — BH-A2-044
+
+- **Severity** P3. Reproduced 2026-12-05 CET.
+- **Reproduction and cause** Open a paused music queue and activate Clear with Enter. The focused Clear button disappears. Closing the empty drawer then drops focus again because clearing also unmounts the mini-player opener.
+- **Fix** Focus Close before clearing. Use the existing main region as the return target when the opener is removed. Ordinary dismissal continues to restore the connected opener.
+- **Modified files** `packages/obsidian-web/src/components/music/queue-drawer.tsx`, `packages/obsidian-web/src/components/ui/sheet.tsx`, and `packages/obsidian-web/e2e/music.spec.ts`.
+- **Verification** The fixture and live browser probe reproduced lost focus before the fix. Live Chromium verified focus on Close, return to main after clearing, and return to the opener when the queue stays populated. The isolated browser made zero audio requests. Chromium music and My List fixtures passed 6/6, focused Firefox and WebKit fixtures passed 2/2, and supporting unit cases passed 21/21. TypeScript, targeted ESLint, and diff checks passed.
+- **GitHub** Fix `2c8470660108d693c79f9d67fb059cc5e0da474b` pushed to `origin/main` and verified by fetching the remote branch.
