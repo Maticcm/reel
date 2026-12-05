@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import dynamic from 'next/dynamic';
 import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
@@ -21,7 +21,7 @@ import { GeneralSection } from '@/components/settings/general-section';
 import { IntegrationsSection } from '@/components/settings/integrations-section';
 import { PersonalizationSection } from '@/components/settings/personalization-section';
 import { PlaybackSection } from '@/components/settings/playback-section';
-import { SettingsCategoryIcon, SyncStatusBadge } from '@/components/settings/settings-primitives';
+import { revealFocusedSettingAction, SettingsCategoryIcon, SyncStatusBadge } from '@/components/settings/settings-primitives';
 import { Button } from '@/components/ui/button';
 import type { SettingsCategoryId } from '@/lib/settings/registry';
 import { fetchSystemUpdateStatus, systemUpdateQueryKey } from '@/lib/system/update-client';
@@ -138,13 +138,6 @@ function getMobileSummary(
       return 'Jellyfin, ORBIT, and Seerr status';
     case 'administration':
       return 'Updates, Seerr config, and diagnostics';
-  }
-}
-
-function revealFocusedMobileSetting(event: FocusEvent<HTMLButtonElement>) {
-  const button = event.currentTarget;
-  if (button.matches(':focus-visible')) {
-    button.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }
 }
 
@@ -313,7 +306,7 @@ export default function SettingsPage() {
           <button
             id="settings-mobile-profile"
             type="button"
-            onFocus={revealFocusedMobileSetting}
+            onFocus={revealFocusedSettingAction}
             onClick={(event) => {
               mobileTriggerId.current = event.currentTarget.id;
               handleSelectCategory('account', true);
@@ -346,7 +339,7 @@ export default function SettingsPage() {
                 key={cat.id}
                 id={`settings-mobile-${cat.id}`}
                 type="button"
-                onFocus={revealFocusedMobileSetting}
+                onFocus={revealFocusedSettingAction}
                 onClick={(event) => {
                   mobileTriggerId.current = event.currentTarget.id;
                   handleSelectCategory(cat.id, true);

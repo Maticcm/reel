@@ -56,6 +56,31 @@ test('mobile Settings profile shows the full identity at enlarged text', async (
   }
 });
 
+test('Account connection details and actions fit with enlarged text', async ({ page }) => {
+  await installMediaFixture(page);
+  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/settings?section=account');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
+
+    const connection = page.getByText('Connected to Reel Test Library · Jellyfin v10.11.0', { exact: true });
+    const switchProfile = page.getByRole('button', { name: 'Switch profile or server' });
+    const signOut = page.getByRole('button', { name: 'Sign out', exact: true });
+    await expect(connection).toBeVisible();
+    await expect.poll(() => connection.evaluate((text) => text.scrollWidth - text.clientWidth)).toBeLessThanOrEqual(1);
+    for (const action of [switchProfile, signOut]) {
+      await action.focus();
+      await expect(action).toBeFocused();
+      await expect(action).toBeInViewport({ ratio: 0.99 });
+      await expect.poll(() => action.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      })).toBe(true);
+    }
+  }
+});
+
 test('mobile Settings names and summaries fit with enlarged text', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await installMediaFixture(page);

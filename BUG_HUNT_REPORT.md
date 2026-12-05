@@ -38,12 +38,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 50
-- **Claimed IDs** None
-- **Stage** Investigating
+- **Claimed IDs** BH-A3-040
+- **Stage** Publishing
 - **Scope** Live Account detail connection text and switch action clip with enlarged text
-- **Reserved files** None
-- **Last updated** 2026-12-05 13:29:39 +01:00
-- **Next** Compare Account detail layouts that preserve the full connection summary and keep actions inside compact viewports.
+- **Reserved files** `packages/obsidian-web/src/components/settings/account-section.tsx`, `packages/obsidian-web/src/components/settings/settings-primitives.tsx`, `packages/obsidian-web/src/app/settings/page.tsx`, `packages/obsidian-web/e2e/settings.spec.ts`
+- **Last updated** 2026-12-05 13:34:19 +01:00
+- **Next** Verify the GitHub push and release the Account files.
 
 ## Executive summary
 
@@ -961,3 +961,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live reproduced** The Account connection summary still clipped inside the detail view. At 320×568 and 200% root text it had 20 px of available width. At that size and at 390×844, the focused Switch profile or server button extended to x=479 and was partly outside the viewport. It fit at 568×320 with enlarged text and at 320×568 with regular text. No account actions were activated.
 - **Evidence** Agent #3 evidence includes `cycle50-settings-account-320-200.png` and `cycle50-settings-account-390-200.png`.
+
+### BH-A3-040 | Fit Account connection details and actions at enlarged text sizes
+
+- **Severity** Medium. At 320×568 and 200% root text, the connection summary had 20 px of available width and Switch profile or server extended to x=479 beyond the viewport. The Chromium fixture measured 525 px of clipped connection text.
+- **Fix** Wrap the connection summary and identity, constrain Account actions to their rows, and give text priority over decorative spacing. Center keyboard-focused Account actions using the shared Settings focus helper so floating navigation does not obscure them.
+- **Live verified** The full connection summary fit and keyboard focus reached both actions at 320×568, 390×844, and 568×320 with enlarged text and at 320×568 with regular text. In WebKit, both action centers were hit-testable after centering focused actions. No account actions were activated.
+- **Fixture verified** The focused regression passed in Chromium, Firefox, and WebKit. All nine Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Evidence** Compare `cycle50-settings-account-320-200.png` and `cycle50-settings-account-after-320-200.png`. The branch builds on the prior Settings reflow fixes through BH-A3-039.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-040`.
