@@ -224,7 +224,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Files** `packages/obsidian-web/src/app/login/page.tsx` and `packages/obsidian-web/e2e/login.spec.ts`.
 - **Verification** The new Chromium regression failed on a 52 px overlap before the fix. All five sign-in Playwright tests, targeted ESLint, and TypeScript checks passed after it. Edge sampled 45 frames at each of 320 × 568, 390 × 844, 568 × 320, and 1440 × 900. The row gap stayed at least 12 CSS px and the password input stayed at least 68 CSS px within the glass. The browser checks used fixture Jellyfin responses.
 - **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The matched before and after frames are `sign-in-long-title-before-320x568.png` and `sign-in-long-title-after-320x568.png`. The responsive captures use `sign-in-discovery-after-{width}x{height}.png`.
-- **Status** Verified and pushed as commit 3088267dbe2753428fdbe3fc8b5caf644358803c on branch codex/reel-agent3-bh-a3-001. Verified on GitHub main.
+- **Status** Verified and pushed as commit 3088267dbe2753428fdbe3fc8b5caf644358803c on branch codex/reel-agent3-bh-a3-001. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #2 Cycle 3 — BH-A2-003
 
@@ -249,7 +249,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Files** `packages/obsidian-web/src/app/login/page.tsx` and `packages/obsidian-web/e2e/login.spec.ts`.
 - **Verification** The new Chromium regression reproduced a viewport intersection ratio of 0.087 before the fix and verified full field visibility plus focus restoration after Back. All six sign-in Playwright tests, targeted ESLint, and TypeScript checks passed. Edge confirmed the whole focused field at 568 × 320 and 667 × 375, with Quick Connect and keyboard method switching still usable.
 - **Evidence** Local Agent #3 captures `strict-landscape-servers-568.png` and `strict-landscape-servers-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
-- **Status** Verified and pushed as commit b9b21297c11406c25bd71837cc8d02496561d822 on branch codex/reel-agent3-bh-a3-002. Verified on GitHub main.
+- **Status** Verified and pushed as commit b9b21297c11406c25bd71837cc8d02496561d822 on branch codex/reel-agent3-bh-a3-002. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #2 Cycle 4 — BH-A2-004
 
@@ -267,7 +267,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Files** `packages/obsidian-web/src/app/login/page.tsx` and `packages/obsidian-web/e2e/login.spec.ts`.
 - **Verification** Both new Chromium regressions failed with zero viewport intersection before the fix. All eight sign-in Playwright tests, targeted ESLint, and TypeScript checks passed after it. Edge showed the full focused password field at 568 × 320, 667 × 375, and 320 × 568 from both methods.
 - **Evidence** Local Agent #3 captures `profile-focus-before-{true,false}.png` and `profile-focus-after-{true,false}.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The true suffix denotes Quick Connect.
-- **Status** Verified and pushed as commit ca47bf50433478e1e55f800009798e2c38647d34 on branch codex/reel-agent3-bh-a3-003. Verified on GitHub main.
+- **Status** Verified and pushed as commit ca47bf50433478e1e55f800009798e2c38647d34 on branch codex/reel-agent3-bh-a3-003. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #2 Cycle 5 — BH-A2-005
 
@@ -292,7 +292,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Files** `packages/obsidian-web/src/app/login/page.tsx` and `packages/obsidian-web/e2e/login.spec.ts`.
 - **Verification** Edge recorded up to 29 CSS px of code and password-field overlap before the fix and no overlapping frames afterward at 568 × 320, 320 × 568, and 1440 × 900. The new Chromium regression reproduced concurrent visible panes before the fix. All nine sign-in Playwright tests, targeted ESLint, and TypeScript checks passed after it.
 - **Evidence** Local Agent #3 captures `crossfade-before-568.png` and `crossfade-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
-- **Status** Verified and pushed as commit 8863201bfc0d563a1008454582710d3523a454bb on branch codex/reel-agent3-bh-a3-004. Verified on GitHub main.
+- **Status** Verified and pushed as commit 8863201bfc0d563a1008454582710d3523a454bb on branch codex/reel-agent3-bh-a3-004. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #2 Cycle 6 — BH-A2-006
 
@@ -317,7 +317,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Files** `packages/obsidian-web/src/app/settings/page.tsx` and `packages/obsidian-web/e2e/settings.spec.ts`.
 - **Verification** The Chromium regression failed on the missing Playback heading focus before the fix and passed for both Playback and the Account shortcut afterward. Three Settings tests passed and the opt-in live server test skipped. Targeted ESLint and TypeScript passed. Edge confirmed visible heading and trigger focus at 320 × 568 and 568 × 320, and that keyboard focus stayed on the category button at 768 × 1024 and 1440 × 900. Screen-reader output was not tested.
 - **Evidence** Local Agent #3 captures `settings-playback-320.png`, `settings-playback-after-320.png`, `settings-back-568.png`, and `settings-back-after-568.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
-- **Status** Verified and pushed as commit a065032fe95af40ca7babb7e7dd9a3a04ece600f on branch codex/reel-agent3-bh-a3-005. Verified on GitHub main.
+- **Status** Verified and pushed as commit a065032fe95af40ca7babb7e7dd9a3a04ece600f on branch codex/reel-agent3-bh-a3-005. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #2 Cycle 7 — BH-A2-007
 
@@ -335,7 +335,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Files** `packages/obsidian-web/src/app/globals.css`, `packages/obsidian-web/src/components/layout/floating-nav.tsx`, and `packages/obsidian-web/e2e/settings.spec.ts`.
 - **Verification** The Chromium regression measured the focused selector's bottom about 70 CSS px below the dock's top before the fix and verified clearance afterward. The combined login and Settings suite passed 13 tests and skipped the opt-in live server test. Targeted ESLint and TypeScript passed. Edge checked 18 Tab stops at each of 14 viewports from 320 × 568 through 3840 × 2160, including 568 × 320 and 667 × 375, with zero sampled controls behind the dock. Real-device safe areas and browser zoom were not verified.
 - **Evidence** Local Agent #3 captures `settings-focus-occlusion-320.png` and `settings-focus-dock-after-320.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
-- **Status** Verified and pushed as commit d13b6d387e958d31fe9010caf3cefa57dbc43f88 on branch codex/reel-agent3-bh-a3-006. Verified on GitHub main.
+- **Status** Verified and pushed as commit d13b6d387e958d31fe9010caf3cefa57dbc43f88 on branch codex/reel-agent3-bh-a3-006. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #1 Cycle 14 — BH-53
 
@@ -375,7 +375,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **File** `packages/obsidian-web/src/components/obsidian/jellyfin-image.tsx`.
 - **Verification** The existing external-search scenario reproduced the error boundary before the fix and passed afterward. The combined Chromium search and media detail suite passed all 23 tests, including the responsive rendition retry. Targeted ESLint and TypeScript passed. Edge displayed the fallback card at 320 × 568, 568 × 320, and 1440 × 900.
 - **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The baseline failure screenshot is in `BH-A3-007-baseline-external/` and after captures use `external-artwork-after-{width}.png`.
-- **Status** Verified and pushed as commit 320ad2b211e10efaf8a29b17fd7dd4b6fdc47299 on branch codex/reel-agent3-bh-a3-008. Verified on GitHub main.
+- **Status** Verified and pushed as commit 320ad2b211e10efaf8a29b17fd7dd4b6fdc47299 on branch codex/reel-agent3-bh-a3-008. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #2 Cycle 10 — BH-A2-010
 
@@ -393,7 +393,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Files** `packages/obsidian-web/src/components/search/search-experience.tsx` and `packages/obsidian-web/e2e/reel-search.spec.ts`.
 - **Verification** The Chromium regression failed on the missing launcher focus before the fix and passed afterward on the mobile dock and desktop header. Edge confirmed the empty dialog fit at all three viewports and that the launcher regained visible keyboard focus after Escape. The combined Chromium search and media detail suite passed 23 tests after the separately published BH-A3-008 artwork guard. Targeted ESLint and TypeScript passed.
 - **Evidence** Local Agent #3 directory `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`. The initial focus failure is captured in `BH-A3-007-before/`. The post-close focus ring is shown in `global-search-return-focus-after-568.png`.
-- **Status** Verified and pushed as commit 5ea849bbf0a48c9b24ad3f65d0cc83ecb120c03b on branch codex/reel-agent3-bh-a3-007. Verified on GitHub main.
+- **Status** Verified and pushed as commit 5ea849bbf0a48c9b24ad3f65d0cc83ecb120c03b on branch codex/reel-agent3-bh-a3-007. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #2 Cycle 11 — BH-A2-011
 
@@ -982,7 +982,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Files** `packages/obsidian-web/src/app/globals.css` and `packages/obsidian-web/e2e/reel-search.spec.ts`.
 - **Verification** The Chromium regression failed before the fix and all seven search tests passed after it. Targeted ESLint and TypeScript passed. Edge measured the 768 × 1024 dialog bottom moving from y=658 to y=356 within the 420 px visible area. The dialog also fit at 844 × 600 with a 300 px visible height and at 390 × 844 with a 270 px visible height. The 1440 × 900 desktop position matched the baseline. These checks simulated viewport geometry in the browser. Physical tablet keyboards were outside this check.
 - **Evidence** Local Agent #3 captures `search-visual-viewport-before-768.png` and `search-visual-viewport-after-768.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
-- **Status** Verified and pushed as commit a1ec1812cd727a059a8304e17e4b7d96be483126 on branch codex/reel-agent3-bh-a3-009. Verified on GitHub main.
+- **Status** Verified and pushed as commit a1ec1812cd727a059a8304e17e4b7d96be483126 on branch codex/reel-agent3-bh-a3-009. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 9 — live Jellyfin browser verification
 
@@ -1002,7 +1002,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Chromium decoded and paused a 1920 × 1080 Jellyfin transcode. The last run reached advancing video in 6.50 s from Play. Two HLS manifest requests returned 200 and seven media responses returned 206. Both menu tops landed at y=79 with the Back control ending at y=63 at 568 × 320, and at y=81 with the Back control ending at y=65 at 844 × 390. Both menus scrolled at 568 × 320 and restored keyboard focus on Escape at both landscape sizes and 1440 × 900. Playback reporting was intercepted to protect the shared account. Durable progress and actual subtitle synchronization were outside this check.
 - **Fixture verified** The new browser regression reproduced the overlap before the fix. All nine caption and player-preview Chromium tests passed after it. Targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Evidence** Local Agent #3 captures `live-cycle10-568-tracks.png`, `live-cycle10-after-568-tracks.png`, and corresponding settings and 844 px captures in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
-- **Status** Verified and pushed as commit 50c5fca8330fc8028657ef75edaa3ee26a063eaa on branch codex/reel-agent3-bh-a3-010. Verified on GitHub main.
+- **Status** Verified and pushed as commit 50c5fca8330fc8028657ef75edaa3ee26a063eaa on branch codex/reel-agent3-bh-a3-010. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 12 — BH-A3-012
 
@@ -1014,7 +1014,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The new audio-engine test failed before the fix and passed afterward. Seven audio-engine and music-store unit tests, three Music browser tests, targeted ESLint, TypeScript, and the production build passed.
 - **BH-A3-011 status** The original stream problem remains open. A FLAC control had runtime and an enumerated audio stream, yet its regular source returned 404 and the fallback returned 500. Direct authenticated range requests returned 404 for sampled tracks from three separate albums. No live audio decode or queue continuity is claimed.
 - **Evidence** Local Agent #3 captures `live-cycle12-retry-failure-0.png` and `live-cycle12-retry-after-failure-0.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
-- **Status** Verified and pushed as commit dacfc6ccfa0ddcc3bd8e781668d64b8602dbe12b on branch codex/reel-agent3-bh-a3-012. Verified on GitHub main.
+- **Status** Verified and pushed as commit dacfc6ccfa0ddcc3bd8e781668d64b8602dbe12b on branch codex/reel-agent3-bh-a3-012. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 13 — BH-A3-013
 
@@ -1025,7 +1025,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** The same track rendered its full heading across two lines at 320 × 568 and 390 × 844. No measured heading overflow occurred at those sizes, 568 × 320, or 1440 × 900. With a live catalog queue, Escape returned focus from the queue to Now Playing and from Now Playing to its launcher at all four sizes. Audio decoding remained unavailable for the sampled track and playback reporting was intercepted.
 - **Fixture verified** The new browser case reproduced 717 CSS px of heading overflow at 320 px before the change. All four Music Playwright tests, targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Evidence** Compare `live-cycle13-now-playing-320.png` and `live-cycle13-after-now-playing-320.png` in the local Agent #3 evidence folder.
-- **Status** Verified and pushed as commit 584b4308284790ac7fd21b2241af8a2fbe1c792a on branch codex/reel-agent3-bh-a3-013. Verified on GitHub main.
+- **Status** Verified and pushed as commit 584b4308284790ac7fd21b2241af8a2fbe1c792a on branch codex/reel-agent3-bh-a3-013. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 14 — BH-A3-014
 
@@ -1036,7 +1036,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** The empty cards on all three tabs contained both buttons at 320 × 568, 390 × 844, 568 × 320, and 1440 × 900. The actions stacked when space was tight and remained side by side at the landscape and desktop sizes. The live test account collections were empty and no account data changed.
 - **Fixture verified** The browser regression measured 7.875 CSS px of card overflow before the change. All three My List Playwright tests, targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Evidence** Compare `live-cycle14-320-my-list.png` and `live-cycle14-after-320-my-list.png` in the local Agent #3 evidence folder.
-- **Status** Verified and pushed as commit b3b1cb28e0b0b29af8c94048596ee9f3a40686a0 on branch codex/reel-agent3-bh-a3-014. Verified on GitHub main.
+- **Status** Verified and pushed as commit b3b1cb28e0b0b29af8c94048596ee9f3a40686a0 on branch codex/reel-agent3-bh-a3-014. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### BH-A3-015 | Keyboard focus drops when Integrations opens Personalization
 
@@ -1044,7 +1044,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Reproduction** With a live non-admin Jellyfin session, open Settings → Integrations and press Enter on Manage personalization. The Personalization heading appeared with focus on BODY at 320×568, 568×320, 768×1024, and 1440×900. The fixture reproduced the failed heading focus assertion before the fix.
 - **Fix** Request heading focus when opening mobile details or following the in-panel action. Preserve the mobile Integrations trigger for the return to All Settings and keep focus on tablet and desktop sidebar buttons when using them directly.
 - **Verification** The same live workflow focused the Personalization heading at all four sizes. All Settings returned focus to Integrations at both mobile sizes. The Account sign-out dialog still restored focus on Escape, and the read-only Jellyfin health probe succeeded at all four sizes. Five Chromium Settings tests passed. The opt-in live account mutation audit was skipped. Targeted ESLint, TypeScript, and git diff checks passed.
-- **Status** Verified and pushed as commit 79075debe093b63b5ecad8b449f34140ef95fd6a on branch codex/reel-agent3-bh-a3-015. Verified on GitHub main.
+- **Status** Verified and pushed as commit 79075debe093b63b5ecad8b449f34140ef95fd6a on branch codex/reel-agent3-bh-a3-015. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 16 | Live Personalization privacy confirmations
 
@@ -1059,7 +1059,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** A gated live sort at 1440×900 twice jumped to 0 px before the change, while a temporary CSS override held at 620 px. With the source fix, sorted results and browser Back both kept 620 px at 390×844, 1024×768, 1280×720, 1440×900, 1920×1080, and 2560×1440. A–Z remained selected on every return. No account data was changed.
 - **Fixture verified** The new Chromium regression failed at 244 px before the patch and passed at 620 px afterward. All 10 Chromium navigation tests passed. Targeted ESLint, TypeScript, the production build, and the staged diff check passed.
 - **Evidence** Agent #3 evidence directory contains the desktop fixture failure under `BH-A3-016-before` and the live return screenshot `BH-A3-016-live-desktop-after-back.png`.
-- **Status** Verified and pushed as commit f73b9562bea1cce31d3bf6d84f37e9c0756f47a2 on branch codex/reel-agent3-bh-a3-016. Verified on GitHub main.
+- **Status** Verified and pushed as commit f73b9562bea1cce31d3bf6d84f37e9c0756f47a2 on branch codex/reel-agent3-bh-a3-016. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 18 | Live My List keyboard navigation
 
@@ -1073,7 +1073,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** End kept the search and active option visible with zero popup scroll at 320×568, 568×320, 768×1024, and 1440×900. Escape restored focus to Genre and Refine at all sizes. No account data changed.
 - **Fixture verified** The new End and Home regression failed on the hidden search input before the patch. The three genre tests passed on Chromium, Firefox, and WebKit. All four tests in the existing UI regression suite, targeted ESLint, production build with TypeScript, and staged whitespace checks passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/ui/combobox.tsx` and `packages/obsidian-web/e2e/catalog-genres.spec.ts`. The Agent #3 evidence directory contains `cycle19-series-genre-end-568.png` and `cycle19-series-after-genre-end-568.png`.
-- **Status** Verified and pushed as commit 65b09f9bd46667252fccf6123d53565143c8d3d7 on branch codex/reel-agent3-bh-a3-017. Verified on GitHub main.
+- **Status** Verified and pushed as commit 65b09f9bd46667252fccf6123d53565143c8d3d7 on branch codex/reel-agent3-bh-a3-017. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 20 | Live movie detail More actions menu
 
@@ -1099,7 +1099,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Search Music was fully visible at 320×568, 390×844, 568×320, and 1440×900. Resizing from desktop to 320 px kept the search field focused and the page at 0 px. Favorites navigation and the local playlist draft form also passed. No playlist changes were submitted.
 - **Fixture verified** The regression failed before the change and passed on Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/music/music-subnav.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle23-music-search-320.png` with `cycle23-after-music-search-320.png` in the Agent #3 evidence directory.
-- **Status** Verified and pushed as commit d3647cac91119baa779070442d6de8254f6a51a0 on branch codex/reel-agent3-bh-a3-018. Verified on GitHub main.
+- **Status** Verified and pushed as commit d3647cac91119baa779070442d6de8254f6a51a0 on branch codex/reel-agent3-bh-a3-018. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### BH-A3-019 | Keep typing after clearing Music Search
 
@@ -1108,7 +1108,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** At 320×568, 568×320, and 1440×900, Music Search showed real tracks for the first query and the proper no-match state for a second. Keyboard Clear returned focus to the input. Typing a fresh live query immediately brought back the track results. No account data changed.
 - **Fixture verified** The new test failed on the lost focus before the fix and passed afterward on Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/app/music/search/page.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Agent #3 evidence includes `BH-A3-019-before` and the visible input focus ring in `cycle24-after-music-clear-320.png`.
-- **Status** Verified and pushed as commit 1509731ca05e2b536874fc6f12e146b989412fe6 on branch codex/reel-agent3-bh-a3-019. Verified on GitHub main.
+- **Status** Verified and pushed as commit 1509731ca05e2b536874fc6f12e146b989412fe6 on branch codex/reel-agent3-bh-a3-019. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### BH-A3-020 | Wrap long queries in the Music Search no-match message
 
@@ -1117,7 +1117,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** The complete query fit the message at 320×568, 568×320, and 1440×900. Library Search also fit the same query. There was zero measured horizontal text or page overflow at all tested sizes. No account data changed.
 - **Fixture verified** The DOM text measurement failed before the change and passed on Chromium, Firefox, and WebKit afterward. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/app/music/search/page.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Agent #3 evidence includes `cycle25-music-320.png` and `cycle25-after-music-320.png`.
-- **Status** Verified and pushed as commit a9a855e20cdcc54ad1bd3ad41054228e1a95567e on branch codex/reel-agent3-bh-a3-020. Verified on GitHub main.
+- **Status** Verified and pushed as commit a9a855e20cdcc54ad1bd3ad41054228e1a95567e on branch codex/reel-agent3-bh-a3-020. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 26 | Live Music Search album and browser Back
 
@@ -1131,7 +1131,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Add to Playlist opened via keyboard and restored focus to the same track button at 320×568, 568×320, 768×1024, and 1440×900. The dialog fit each viewport. No playlist changes were submitted.
 - **Fixture verified** A longer menu exit animation made the focus loss reproducible before the change. The new test checks Escape and Close, and verifies the album-wide direct trigger. It passed in Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/music/track-row.tsx`, `packages/obsidian-web/src/components/music/add-to-playlist-dialog.tsx`, and `packages/obsidian-web/e2e/music.spec.ts`. Agent #3 evidence includes `BH-A3-021-before` and `cycle27-after-playlist-focus-1440.png`.
-- **Status** Verified and pushed as commit 5fc8b9767f33eea71456f5126521827bc5744ecd on branch codex/reel-agent3-bh-a3-021. Verified on GitHub main.
+- **Status** Verified and pushed as commit 5fc8b9767f33eea71456f5126521827bc5744ecd on branch codex/reel-agent3-bh-a3-021. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 28 | Live track menu to artist and back
 
@@ -1146,7 +1146,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Limits** The 640×450 viewport approximated the layout dimensions of a 1280×900 window at 200% zoom. Actual browser zoom and translated text were outside this check. No playback or account changes were triggered.
 - **Fixture verified** The 320 px regression failed before the patch and passed on Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/music/track-row.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle29-artist-tracks-320.png` and `cycle29-after-artist-tracks-320.png` in the Agent #3 evidence directory.
-- **Status** Verified and pushed as commit 0d4964e60cbf3be50083de22ad3ecf62f8afb863 on branch codex/reel-agent3-bh-a3-022. Verified on GitHub main.
+- **Status** Verified and pushed as commit 0d4964e60cbf3be50083de22ad3ecf62f8afb863 on branch codex/reel-agent3-bh-a3-022. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 30 | Live Popular Songs repeated titles
 
@@ -1160,7 +1160,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** The portrait remained visible, the artist name appeared once in the accessibility snapshot, and Enter opened the expected artist at both sizes. This check measured browser accessibility output. Screen reader speech was outside its scope.
 - **Fixture verified** The test failed on the duplicated name before the change and passed in Chromium, Firefox, and WebKit afterward. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/music/music-cards.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle31-related-artist-320.png` and `cycle31-after-related-artist-320.png` in the Agent #3 evidence directory.
-- **Status** Verified and pushed as commit 181b5bf8376bed3eabf42f33eefde4740e90965b on branch codex/reel-agent3-bh-a3-023. Verified on GitHub main.
+- **Status** Verified and pushed as commit 181b5bf8376bed3eabf42f33eefde4740e90965b on branch codex/reel-agent3-bh-a3-023. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### BH-A3-024 | Keep Related Artists names distinguishable
 
@@ -1169,7 +1169,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** The 12 cards fit at each checked viewport from 320×568 to 3440×1440, with zero measured name or horizontal page overflow. The artwork grid kept its aligned columns. Live recommendations can vary across requests.
 - **Fixture verified** Two fixed artist names with the same prefix failed the text-fit check before the patch and passed in Chromium, Firefox, and WebKit afterward. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/music/music-cards.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle32-artist-names-768.png` and `cycle32-after-artist-names-768.png` in the Agent #3 evidence directory.
-- **Status** Verified and pushed as commit 87f5e748280e20008db59d189071bca6525eeaae on branch codex/reel-agent3-bh-a3-024. Verified on GitHub main.
+- **Status** Verified and pushed as commit 87f5e748280e20008db59d189071bca6525eeaae on branch codex/reel-agent3-bh-a3-024. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### BH-A3-025 | Keep a focused Featured destination stable
 
@@ -1178,7 +1178,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** More info retained its destination while focused at both compact sizes. The explicit Resume button restarted rotation, and keyboard slide selection continued to work. At 568×320 under reduced motion, automatic rotation remained disabled and manual selection worked.
 - **Fixture verified** The controlled-clock test failed before the patch and passed on Chromium, Firefox, and WebKit. It verifies staying paused after focus leaves and pausing again when keyboard focus moves to a slide picker. Both Chromium fixture tests in the spec passed. The opt-in runtime case skipped. The separate live probe, targeted ESLint, TypeScript, production build, and staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/media/hero-billboard.tsx` and `packages/obsidian-web/e2e/obsidian.spec.ts`. Agent #3 evidence includes `BH-A3-025-before` and `cycle33-after-featured-568-no-preference.png`.
-- **Status** Verified and pushed as commit 0fb267313463bda75791ac91e5c908f4498979fa on branch codex/reel-agent3-bh-a3-025. Verified on GitHub main.
+- **Status** Verified and pushed as commit 0fb267313463bda75791ac91e5c908f4498979fa on branch codex/reel-agent3-bh-a3-025. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### BH-A3-026 | Synchronize Featured titles with their action destinations
 
@@ -1187,7 +1187,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Chromium captured zero mismatched frames for manual transitions at 568×320 in standard and reduced motion and at 1440×900 in standard motion. No playback or account changes occurred.
 - **Fixture verified** The DOM observer caught the mismatch before the patch and verified the title, Play, More info, and My List action labels after the patch in Chromium, Firefox, and WebKit. Two Chromium fixture tests passed. The opt-in runtime case skipped, with live data checked by the separate probe. Targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/media/hero-billboard.tsx` and `packages/obsidian-web/e2e/obsidian.spec.ts`. Agent #3 evidence includes `BH-A3-026-before` and `cycle34-after-featured-settled-568-no-preference.png`.
-- **Status** Verified and pushed as commit 31e9d7c8e831aefd8879c5d2a1743cb225fdd324 on branch codex/reel-agent3-bh-a3-026. Verified on GitHub main.
+- **Status** Verified and pushed as commit 31e9d7c8e831aefd8879c5d2a1743cb225fdd324 on branch codex/reel-agent3-bh-a3-026. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### BH-A3-027 | Keep a hovered Featured action stable
 
@@ -1196,7 +1196,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** More info held its destination through a full interval at 1440×900 and 568×320, then changed after the pointer left. No playback or account data changed.
 - **Fixture verified** The controlled-clock test failed before the patch and passed in Chromium, Firefox, and WebKit. It checks hover hold, rotation after leaving, and persistence of explicit pause. Two Chromium fixture tests passed. The opt-in runtime case skipped, with live data checked separately. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/media/hero-billboard.tsx` and `packages/obsidian-web/e2e/obsidian.spec.ts`. Agent #3 evidence includes `BH-A3-027-before` and `cycle35-after-featured-hover-1440.png`.
-- **Status** Verified and pushed as commit 9d3529dc8ad0ba63a9df47df58851c97db496a31 on branch codex/reel-agent3-bh-a3-027. Verified on GitHub main.
+- **Status** Verified and pushed as commit 9d3529dc8ad0ba63a9df47df58851c97db496a31 on branch codex/reel-agent3-bh-a3-027. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### BH-A3-028 | Keep focus at both ends of a media shelf
 
@@ -1205,7 +1205,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Keyboard Enter reached both boundaries and retained focus at 768×1024 and 1440×900. The opposite direction stayed available and another Enter at the boundary left its state unchanged. No account data changed.
 - **Fixture verified** The regression failed before the patch and passed in Chromium, Firefox, and WebKit. All six Chromium shelf tests passed on rerun. One initial concurrent run timed out opening a movie from the existing pointer test. The first live retest returned an unspecific assertion error, and two subsequent probes completed. Targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/media/media-carousel.tsx` and `packages/obsidian-web/e2e/carousel-interaction.spec.ts`. Compare `cycle36-recommendation-end-1440.png` and `cycle36-recommendation-after-right-1440.png` in the Agent #3 evidence directory.
-- **Status** Verified and pushed as commit db43a294497d8f54456727b14342ca15a0f1659f on branch codex/reel-agent3-bh-a3-028. Verified on GitHub main.
+- **Status** Verified and pushed as commit db43a294497d8f54456727b14342ca15a0f1659f on branch codex/reel-agent3-bh-a3-028. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 37 | Live recommendation shelf edge layout
 
@@ -1224,7 +1224,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** In Chromium, all 24 focused cards were fully visible at 320×568, 568×320, 768×1024, and 1440×900. Each card center was hit-testable, and its horizontal and top outline edges showed zero measured clipping. No playback started or account data changed.
 - **Fixture verified** The regression failed before the patch and passed in Chromium, Firefox, and WebKit. All 26 Chromium media detail tests, including the automated accessibility audit and visual snapshots, passed. Targeted ESLint, TypeScript, and the production build passed. WebKit exercised programmatic focus because its Playwright port skips links in its default Tab order. A screen-reader walkthrough was not run.
 - **Evidence** Compare `cycle39-chapter-focus-320-2.png` and `cycle39-chapter-focus-after-320-2.png` in the Agent #3 evidence directory.
-- **Status** Verified and pushed as commit 5fe026f818fabfd51212eddce14666b144586085 on branch codex/reel-agent3-bh-a3-029. Verified on GitHub main.
+- **Status** Verified and pushed as commit 5fe026f818fabfd51212eddce14666b144586085 on branch codex/reel-agent3-bh-a3-029. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### BH-A3-030 | Remove repeated chapter titles in artwork placeholders
 
@@ -1233,7 +1233,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** All 86 placeholders across the same four movies showed one chapter title each at 1440×900. The 24-card movie also passed at 320×568 and 568×320. Placeholder heights remained consistent and the page had no horizontal overflow. No playback started or account data changed.
 - **Fixture verified** Before the patch the new regression found two copies of the title. Afterward the case passed in Chromium, Firefox, and WebKit, covering the title, timestamp, and chapter URL. All 26 Chromium media detail cases, targeted ESLint, TypeScript, and staged whitespace checks passed.
 - **Evidence** Compare `cycle40-chapter-gallery-0.png` and `cycle40-chapter-gallery-after-0.png` in the Agent #3 evidence directory.
-- **Status** Verified and pushed as commit 7a08defd4ede874155b0370a14a4663887cc7318 on branch codex/reel-agent3-bh-a3-030. Verified on GitHub main.
+- **Status** Verified and pushed as commit 7a08defd4ede874155b0370a14a4663887cc7318 on branch codex/reel-agent3-bh-a3-030. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### BH-A3-031 | Keep enlarged dropdown labels inside narrow viewports
 
@@ -1243,7 +1243,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The original Chromium fixture failed on bounds. The final regression passed in Chromium, Firefox, and WebKit. All 30 Chromium media-detail and music tests, TypeScript, targeted ESLint, production build, and staged whitespace checks passed.
 - **Height follow-up** At 422×195 with enlarged text, Firefox and WebKit provided only 45 and 35 px of usable menu height for a 112 px item. The label fit horizontally but required scrolling to read in full. At 100% text size the same viewport passed in live Firefox. Investigate the height limit separately.
 - **Evidence** Compare `cycle41-movie-menu-320.png` and `cycle41-movie-menu-after-320.png` in the Agent #3 evidence directory.
-- **Status** Verified and pushed as commit a52091e4e477e84f613882023572e39816159dd9 on branch codex/reel-agent3-bh-a3-031. Verified on GitHub main.
+- **Status** Verified and pushed as commit a52091e4e477e84f613882023572e39816159dd9 on branch codex/reel-agent3-bh-a3-031. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 42 | Live dropdown height at 200% root text size
 
@@ -1257,7 +1257,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** At 200% root text size in Firefox and WebKit, the final focused item was visible at all five tested heights from 195 to 320 px at 422 px wide. The 195 px viewport had a 161 px menu scrollport. Escape restored focus without executing a live action. An earlier headless WebKit probe occasionally opened the menu offscreen when pressing Enter on a trigger without first bringing it onscreen. The repeat brought the trigger into view before activating it.
 - **Fixture verified** Before the fix, only 41% of the final item was visible in the Firefox case. The opening and resize-while-open regressions passed in Chromium, Firefox, and WebKit. All 27 Chromium media-detail cases, targeted ESLint, TypeScript, production build, and staged whitespace checks passed.
 - **Evidence** Compare `cycle42-movie-menu-webkit-422-195.png` with `cycle42-movie-menu-after-webkit-422-195.png`. The topic branch builds on BH-A3-031 for the width fix.
-- **Status** Verified and pushed as commit 393ba758e04aa306f1f184a6b40eabfcafaa1163 on branch codex/reel-agent3-bh-a3-032. Verified on GitHub main.
+- **Status** Verified and pushed as commit 393ba758e04aa306f1f184a6b40eabfcafaa1163 on branch codex/reel-agent3-bh-a3-032. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 43 | Technical specifications sheet reflow lead
 
@@ -1271,7 +1271,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Chromium showed zero horizontal overflow or clipped track labels at 320×568, 568×320, 422×195, and 720×450. Firefox and WebKit passed the same checks at 320×568 and 422×195. The last track was reachable by scrolling and Escape restored focus to More actions. No account data changed.
 - **Fixture verified** The regression originally measured 251 px of horizontal overflow. It now passes in Chromium, Firefox, and WebKit. All 26 Chromium media-detail cases, targeted ESLint, TypeScript, production build, and staged whitespace checks passed.
 - **Evidence** Compare `cycle43-technical-sheet-settled-320.png`, `cycle43-technical-sheet-after-320.png`, and `cycle43-technical-sheet-last-320.png` in the Agent #3 evidence directory.
-- **Status** Verified and pushed as commit c69cd07a2ffef0f297ab979900817a0909c912d2 on branch codex/reel-agent3-bh-a3-033. Verified on GitHub main.
+- **Status** Verified and pushed as commit c69cd07a2ffef0f297ab979900817a0909c912d2 on branch codex/reel-agent3-bh-a3-033. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 44 | Empty My List browse actions at enlarged text sizes
 
@@ -1286,7 +1286,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** All three Chromium My List cases passed, including the new regression at two enlarged-text viewport sizes. Focused Firefox and WebKit fixtures passed. WebKit exercised programmatic focus because its Playwright port skips links in its default Tab order. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Focus follow-up** At 568×320 with 200% root text, the floating dock still covers the center of the focused Browse Series link. Its full horizontal bounds fit. The same link center is unobscured with 100% and 150% root text, and at 568×360 and 568×400 with 200% root text.
 - **Evidence** Compare `cycle44-mylist-actions-320-200.png` and `cycle44-mylist-actions-after-320-200.png`. Dock overlap is visible in `cycle45-mylist-focus-568-320-200.png`.
-- **Status** Verified and pushed as commit 16be26302d89bfd75609cf14c74c5d31651257ee on branch codex/reel-agent3-bh-a3-034. Verified on GitHub main.
+- **Status** Verified and pushed as commit 16be26302d89bfd75609cf14c74c5d31651257ee on branch codex/reel-agent3-bh-a3-034. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 45 | Mobile dock clearance with enlarged text
 
@@ -1302,7 +1302,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** My List and Settings passed eight Chromium cases, with the opt-in live write audit skipped. The focused case passed in Firefox and WebKit. WebKit exercised programmatic focus because its Playwright port skips links in its default Tab order. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Shorter viewport follow-up** Live Playback Settings at 200% text still had an obscured quality control at 422×195 and 568×240. The same control cleared the dock at 568×280. The fixed header and dock consume much of the available space at the two shorter sizes.
 - **Evidence** Compare `cycle45-mylist-focus-568-320-200.png` and `cycle45-mylist-focus-after-568-320-200.png` in the Agent #3 evidence directory. This topic branch builds on BH-A3-034 for My List reflow.
-- **Status** Verified and pushed as commit a6db9b2d92362939e01129a6f357ce75b7264d31 on branch codex/reel-agent3-bh-a3-035. Verified on GitHub main.
+- **Status** Verified and pushed as commit a6db9b2d92362939e01129a6f357ce75b7264d31 on branch codex/reel-agent3-bh-a3-035. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 46 | Fixed header clearance at very short heights
 
@@ -1317,7 +1317,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** At 422×195 and 568×240, the focused Playback setting was hit-testable and cleared the dock by 18 and 40 px, respectively. All five dock targets remained hit-testable. Header search could receive focus and open, and Escape returned focus. At 568×280 the header remained fixed and the Settings check passed. The first Movies poster was hit-testable at all three landscape sizes. From the Movies header, Tab moved from Reel Home to search. No live settings changed.
 - **Fixture verified** My List and Settings passed nine Chromium cases, with the opt-in live write audit skipped. The focused case passed in Firefox and WebKit. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle46-settings-dock-422-195.png` with `cycle46-settings-after-422-195.png`. The topic branch builds on BH-A3-035 for the compact dock.
-- **Status** Verified and pushed as commit 15d0aa96f8470e7f73f3412ce4a9e5b41db33fcf on branch codex/reel-agent3-bh-a3-036. Verified on GitHub main.
+- **Status** Verified and pushed as commit 15d0aa96f8470e7f73f3412ce4a9e5b41db33fcf on branch codex/reel-agent3-bh-a3-036. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 47 | Playback quality option clips after keyboard navigation
 
@@ -1331,7 +1331,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** End kept the last option in view in Chromium at 320×568, 422×195, 568×240, 568×320, and 720×450. WebKit kept the first option in view on Home at the same five sizes. Escape returned focus. Chromium touch emulation verified swipe scrolling and outside-tap dismissal at 422×195 and 568×320. No setting changed.
 - **Fixture verified** Before the fix Chromium exposed about 7% of the focused last row. The focused case passed Home, End, wheel scroll, and Escape in Chromium, Firefox, and WebKit. The combined Chromium Settings, media detail, and search run passed 41 cases with the opt-in live write audit skipped. The targeted checks were rerun after widening the short-height breakpoint for WebKit. ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle47-quality-options-measured-568-320.png` and `cycle47-quality-options-after-568-320.png`. This topic branch builds on BH-A3-036 for the short-height shell layout.
-- **Status** Verified and pushed as commit 015040f98eb34c345264beda46706b9b279355a6 on branch codex/reel-agent3-bh-a3-037. Verified on GitHub main.
+- **Status** Verified and pushed as commit 015040f98eb34c345264beda46706b9b279355a6 on branch codex/reel-agent3-bh-a3-037. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 48 | Mobile Settings category names at enlarged text sizes
 
@@ -1345,7 +1345,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** All five category names and summaries fit at 200% text at 320×568, 390×844, and 568×320, and at regular text at 320×568. All five focused category centers remained hit-testable. No settings changed.
 - **Fixture verified** The focused case passed in Chromium, Firefox, and WebKit. It covers Tab through each category, Enter to open Integrations, and focus restoration via All Settings. The initial text-only patch left a Firefox focus target obscured and covered focus in short landscape on main without the compact dock. The verified branch uses the compact navigation changes through BH-A3-037. All seven Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle48-settings-categories-320-200-2.png` with `cycle48-settings-categories-after-320-200-2.png`.
-- **Status** Verified and pushed as commit d8bf8cbc5a155478a6abe038ef083755c047abd7 on branch codex/reel-agent3-bh-a3-038. Verified on GitHub main.
+- **Status** Verified and pushed as commit d8bf8cbc5a155478a6abe038ef083755c047abd7 on branch codex/reel-agent3-bh-a3-038. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 49 | Mobile Settings profile card at enlarged text sizes
 
@@ -1359,7 +1359,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Both identity lines rendered without clipping at 320×568, 390×844, and 568×320 with enlarged text and at 320×568 with regular text. The 320×568 enlarged card gave its identity lines 218 px. At every size the profile opened Account and regained focus through All Settings. No settings changed.
 - **Fixture verified** The server-and-role element had no visible width before the patch. The focused case and adjacent category regression passed in Chromium, Firefox, and WebKit. All eight Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle49-settings-profile-320-200.png` and `cycle49-settings-profile-after-320-200.png`. The branch builds on the category reflow in BH-A3-038.
-- **Status** Verified and pushed as commit fb63c30ed712b7ad34adb3309c437aa9bf978359 on branch codex/reel-agent3-bh-a3-039. Verified on GitHub main.
+- **Status** Verified and pushed as commit fb63c30ed712b7ad34adb3309c437aa9bf978359 on branch codex/reel-agent3-bh-a3-039. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 50 | Account detail text and actions at enlarged sizes
 
@@ -1373,7 +1373,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** The full connection summary fit and keyboard focus reached both actions at 320×568, 390×844, and 568×320 with enlarged text and at 320×568 with regular text. In WebKit, both action centers were hit-testable after centering focused actions. No account actions were activated.
 - **Fixture verified** The focused regression passed in Chromium, Firefox, and WebKit. All nine Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle50-settings-account-320-200.png` and `cycle50-settings-account-after-320-200.png`. The branch builds on the prior Settings reflow fixes through BH-A3-039.
-- **Status** Verified and pushed as commit 21539a006396924429102904034bc77264bee5ad on branch codex/reel-agent3-bh-a3-040. Verified on GitHub main.
+- **Status** Verified and pushed as commit 21539a006396924429102904034bc77264bee5ad on branch codex/reel-agent3-bh-a3-040. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 51 | Focused Cancel is clipped in the sign-out confirmation
 
@@ -1387,7 +1387,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Chromium showed both buttons and no horizontal overflow at 320×568, 390×844, 422×195, and 568×320 with enlarged text, and at 320×568 with regular text. Escape restored focus to the opener. The remove-server confirmation passed at 320×568 and 422×195 using a synthetic saved server in the test browser. No sign-out or removal was confirmed.
 - **Fixture verified** Chromium, Firefox, and WebKit passed the focus and visibility assertions, including Shift+Tab and Page Down to scroll the explanation at 422×195. Ten Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle51-account-confirmation-422-200.png` and `cycle51-account-confirmation-after-422-200.png`. The branch builds on the Account layout changes in BH-A3-040.
-- **Status** Verified and pushed as commit 118263b669e936993b08f6a823931d1ca97cb05e on branch codex/reel-agent3-bh-a3-041. Verified on GitHub main.
+- **Status** Verified and pushed as commit 118263b669e936993b08f6a823931d1ca97cb05e on branch codex/reel-agent3-bh-a3-041. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### Agent #3 Cycle 52 | Restore preferences confirmation clipping
 
@@ -1409,7 +1409,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Root cause** The shared Button focuses itself during pointerdown. The carousel could still see :focus-visible before the browser switched input modality, pause on focus, then reverse that state when the click toggled it.
 - **Fix** The carousel ignores focus-driven pausing while pointerdown is being dispatched. Hover pausing, keyboard focus pausing, and the explicit Pause and Resume control each retain their behavior.
 - **Verification** All three Featured Chromium regressions passed three times each. TypeScript, targeted ESLint, and diff checks passed.
-- **Status** Verified and pushed as commit 41a18bb59b47406e1b43a4702bdb7b86aec7bc94 on branch main. Verified on GitHub main.
+- **Status** Verified and pushed as commit 41a18bb59b47406e1b43a4702bdb7b86aec7bc94 on branch main. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### December 5 branch integration
 
@@ -1424,7 +1424,7 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** Reused the scrollable details and fixed action area from Account confirmations. General and Account now share the responsive action layout. The General description and error remain in the scrollable details area.
 - **Verification** The new browser regression failed before the fix with focused Cancel at 0% visibility. After the fix, all 12 isolated Settings Chromium cases and all 227 unit tests passed. TypeScript, targeted ESLint, and diff checks passed. The fixture checks both actions, keyboard scrolling, and opener focus restoration. The separate read-only probe against live Jellyfin verified both visible actions and zero horizontal overflow at all four enlarged viewports and at the 320×568 default text size. It restored focus on Escape and recorded zero writes.
 - **Evidence** Compare `cycle52-restore-confirmation-320-200.png` and `cycle52-restore-confirmation-after-320-200.png`.
-- **Status** Verified and pushed as commit 6846bf42b3162ea532f186584414622a536346a5 on branch main. Verified on GitHub main.
+- **Status** Verified and pushed as commit 6846bf42b3162ea532f186584414622a536346a5 on branch main. GitHub returned the same commit for the branch tip immediately after the push.
 
 ### BH-A3-044 | Return focus to the detail playback action on player exit
 
@@ -1434,8 +1434,10 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Verification** The fixture regression failed before the change. All 22 navigation and search Chromium cases passed afterward, including direct entry to the player. A live Jellyfin browser probe at 1440×900 and 390×844 verified decoded video, keyboard pause, focus restoration on exit, and subsequent Back to the exact search result. It recorded zero console or page errors and intercepted ten playback progress requests. TypeScript, targeted ESLint, and diff checks passed.
 - **Evidence** Compare `live-cycle53-detail-focus-1440.png` and `live-cycle53-after-detail-focus-1440.png`. On the post-fix sample film, the first observed playback after 0.5 seconds of decoded video was reached in 6.49 s on desktop and 5.17 s on mobile-sized Chromium. Both samples used the local development app and live Jellyfin.
 - **Status** Verified and pushed as commit a99f305f012154d3d1262b8e8f771646ed0dc450 on branch main. Verified on GitHub main.
-
 - **Synchronization check** After integrating BH-73 from main, all 229 unit tests and 22 Chromium navigation and search cases passed. TypeScript passed. A second live probe again verified both focus returns at desktop and mobile dimensions, with no console or page errors and ten progress requests intercepted.
+
+### GitHub branch cleanup
+
 - **Branch cleanup** GitHub confirmed every one of the 40 topic branches was reachable from main before deleting those branch names. Only main remained on GitHub after cleanup.
 
 ### Agent #1 Cycle 34 — BH-73
