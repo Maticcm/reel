@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Core functionality, security & reliability (Directive v2)`
-- **Current cycle**: `Cycle 38 — Directive v2 Auth Trust-Boundary & SSRF Hardening`
+- **Current cycle**: `Cycle 39 — Directive v2 Music Playback Lifecycle & MediaSession Privacy`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`, `BH-75`, `BH-76`, `BH-77`
-- **Next free Bug ID for any agent**: `BH-78`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`, `BH-75`, `BH-76`, `BH-77`, `BH-78`
+- **Next free Bug ID for any agent**: `BH-79`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-77 fixed, verified (Vitest 48/48 files 237/237 tests + live allowServerSelection=false persisted-auth scrub, SSRF IPv6/0.0.0.0/8 rejection, and updater 401 header on video.maticcm.com 0 errors), and pushed (88f93cc) to origin/main — ready for Cycle 39` (Updated `2026-12-05 14:37 CET`)
-- **Claimed files**: `None active (BH-77 files released)`
+- **Status**: `BH-78 fixed, verified (Vitest 48/48 files 239/239 tests + live Jellyfin /Sessions/Playing* 204 lifecycle & MediaSession cleanup on video.maticcm.com 0 errors), and pushed (2bde59c) to origin/main — ready for Cycle 40` (Updated `2026-12-05 14:43 CET`)
+- **Claimed files**: `None active (BH-78 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -1519,3 +1519,19 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
   - *Unit/Integration (mocked Jellyfin probe/fetch)*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**48/48 files, 237/237 tests**), and `pnpm run build:worker` (37 JS modules) all passed. Note: admin updater `401` callback verification used mocked `fetch` (`test` account on the live server is non-admin).
   - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` with `REEL_ALLOW_SERVER_SELECTION=false` + fresh SQLite + Playwright)*: Verified `/api/runtime-config` lock flag, HTTP `401` server-header rejection across 4 IPv6/NAT64/`0.0.0.0/8` SSRF payloads, HTTP `401` + `X-Obsidian-Auth-Expired: 1` on `/api/system/update` with invalid token, automatic scrubbing of seeded disallowed persisted server/session into `/login` with no `"Servers"` button, live `test` sign-in to `/` with 5 ORBIT shelves, and clean warm fast-boot reload (`0` console, page, or HTTP `>=500` errors).
 - **GitHub** Fix commit `88f93cc0bbdcba46c5f95fa279711d5c3bc642d6` (`88f93cc`) pushed to `origin/main` and verified by `git ls-remote origin refs/heads/main`.
+
+### Agent #1 Cycle 39 — BH-78
+
+- **Severity** P1 (Jellyfin active audio session lifecycle telemetry, repeat-one scrobble reset, and MediaSession hardware/lock-screen privacy cleanup).
+- **Root causes**
+  1. `ObsidianAudioEngine` (`packages/obsidian-web/src/components/music/audio-engine.tsx`) reported `reportPlaybackStart` on track start, but never called `reportPlaybackStopped` when switching tracks, completing a track (`onEnded`), losing/revoking the session, unloading the page (`pagehide`), or unmounting on `clearQueue()` / logout — leaving phantom playing audio sessions open in Jellyfin and omitting completion telemetry. It also did not emit `IsPaused: true`/`false` progress updates immediately upon pause/resume transitions or re-arm `startedTrackIdRef` for `repeatMode: 'one'` replays.
+  2. The `navigator.mediaSession` effect skipped cleanup when `currentTrack` became `null` or when `ObsidianAudioEngine` unmounted, leaving stale track title/artwork metadata, `playbackState`, and bound action handlers active in the browser/OS lock-screen media controls after clearing the queue or logging out.
+- **Fix**
+  - Captured active Jellyfin session context in `activeSessionRef` so `reportAudioStopped` reliably reports `reportPlaybackStopped` (or `navigator.sendBeacon` on `pagehide`) on track switch, `onEnded` completion (with full track duration), auth revocation, queue clear, and component unmount — even if `useAuthStore` already cleared sessions.
+  - Emitted immediate `IsPaused: true` / `IsPaused: false` `reportPlaybackProgress` events on pause/resume transitions and reset `startedTrackIdRef` inside `reportAudioStopped` so `repeatMode: 'one'` replays report fresh start/stop lifecycles.
+  - Added `clearMediaSession()` to reset `navigator.mediaSession.metadata = null`, `playbackState = 'none'`, position state, and all 8 action handlers to `null` whenever `currentTrack` is cleared or `ObsidianAudioEngine` unmounts.
+- **Modified files** `packages/obsidian-web/src/components/music/audio-engine.tsx`, `packages/obsidian-web/src/components/__tests__/audio-engine.test.tsx` (+2 unit tests).
+- **Verification**
+  - *Unit/Integration (mocked `@jellyfin/sdk` session API & `MediaSession`)*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**48/48 files, 239/239 tests**), and `pnpm run build:worker` (37 JS modules) all passed.
+  - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + Playwright)*: Verified `/music` and `/music/playlists` catalog rendering with `0` console, page, or `>=500` errors. Note: probing 30 live Jellyfin Audio items on `https://video.maticcm.com` returned `playable: 0` (server lacks backing audio files on disk, returning HTTP `404` on `/stream?Static=true` and `500` on `/stream.mp3`), so Playwright fulfilled ONLY `/Audio/*/universal` with a 4-second silent WAV buffer while letting real Chromium `<audio>`, store state, `MediaSession`, and live Jellyfin session calls execute end-to-end: verified live `POST /Sessions/Playing` (`204`), pause `POST /Sessions/Playing/Progress` (`IsPaused: true`, `204`), Clear Queue unmount `POST /Sessions/Playing/Stopped` (`204`), and `navigator.mediaSession.metadata === null` (`playbackState: 'none'`) with `0` console, page, or HTTP `>=500` errors.
+- **GitHub** Fix commit `2bde59c307b7ae94a74e99ec65714962e3f7b12f` (`2bde59c`) pushed to `origin/main` and verified by `git ls-remote origin refs/heads/main`.
