@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 34
-- **Claimed IDs** BH-A2-034 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 35
+- **Claimed IDs** BH-A2-035 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live search result keyboard focus after returning from details
+- **Scope** Live signed-in reload during a brief session-validation network interruption
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:09:11 +01:00
-- **Next** Open a live result with the keyboard and check focus and scroll after returning through browser history.
+- **Last updated** 2026-12-05 12:14:23 +01:00
+- **Next** Check that a temporary transport error during a signed-in reload leaves the account recoverable without mistaken sign-out.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -726,3 +726,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/search/use-reel-search.ts`, `packages/obsidian-web/src/components/search/search-experience.tsx`, and `packages/obsidian-web/e2e/reel-search.spec.ts`.
 - **Verification** The local fixture and live browser probe failed before the patch. The live Chromium retest retained 60 cards and appended 60 unique results after retrying offset 60, with no request for page one. The Chromium suite passed 8/8. The focused mixed library and artist regression passed in Firefox and WebKit. TypeScript, targeted ESLint, and diff checks passed. The transport fault was scoped to the test browser.
 - **GitHub** Fix `c6384bcb542dde22175ce25cee10955a8303f879` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 34 — BH-A2-034
+
+- **Severity** P2. Reproduced 2026-12-05 CET.
+- **Reproduction** Focus a scrolled Results link in Search, open it with Enter, and use browser Back. The live browser returned to the saved scroll offset but discarded focus, so Tab no longer continued from that result.
+- **Cause and fix** History restoration tracked scroll only. Keyboard activation on a Search result now records its individual result key on the current history entry. After returning, Reel restores focus to that result without scrolling again when no element already holds focus. Individual keys distinguish results that share a destination.
+- **Modified files** `packages/obsidian-web/src/components/navigation/navigation-runtime.tsx`, `packages/obsidian-web/src/components/search/search-experience.tsx`, and `packages/obsidian-web/e2e/reel-search.spec.ts`.
+- **Verification** Live Chromium and fixture reproduced lost focus before the fix. The final live run restored the same focused movie link and the 2,648 px scroll offset. Chromium Search and navigation suites passed 18/18. The focused case passed in Firefox and WebKit. Chromium and Firefox also verified subsequent Tab order. The WebKit runner skips links in its default Tab order, so its check covered restored focus and scroll. TypeScript, targeted ESLint, and diff checks passed.
+- **GitHub** Fix `b32b072b779d0ae004b8b0f4311b264d16c8a679` pushed to `origin/main` and verified by fetching the remote branch.
