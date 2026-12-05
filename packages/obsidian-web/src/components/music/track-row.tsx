@@ -69,7 +69,7 @@ export function TrackRow({
   const togglePlay = useMusicPlayerStore((s) => s.togglePlay);
   const addToQueue = useMusicPlayerStore((s) => s.addToQueue);
   const playNext = useMusicPlayerStore((s) => s.playNext);
-  const playQueue = useMusicPlayerStore((s) => s.playQueue);
+  const playMix = useMusicPlayerStore((s) => s.playMix);
   const setTrackFavorite = useMusicPlayerStore((s) => s.setTrackFavorite);
 
   const [playlistOpen, setPlaylistOpen] = useState(false);
@@ -131,11 +131,15 @@ export function TrackRow({
   };
 
   const handleInstantMix = async () => {
-    if (!api || !session?.user.Id || !track.Id) return;
+    const itemId = track.Id;
+    const userId = session?.user.Id;
+    if (!api || !userId || !itemId) return;
     try {
-      const mix = await fetchInstantMix(api, session.user.Id, track.Id, 25);
-      if (mix.length > 0) {
-        playQueue([track, ...mix.filter((m) => m.Id !== track.Id)], 0);
+      const result = await playMix(async () => {
+        const mix = await fetchInstantMix(api, userId, itemId);
+        return mix.length > 0 ? [track, ...mix.filter((item) => item.Id !== itemId)] : [];
+      });
+      if (result === 'started') {
         notify(`Started Instant Mix from "${track.Name}"`, { tone: 'info', persistent: false });
       }
     } catch {

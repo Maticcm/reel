@@ -51,6 +51,7 @@ function AlbumDetailContent({ albumId }: { albumId: string }) {
   const session = useAuthStore(selectActiveSession);
   const glassQuality = usePreferencesStore((s) => s.glassQuality);
   const playQueue = useMusicPlayerStore((s) => s.playQueue);
+  const playMix = useMusicPlayerStore((s) => s.playMix);
   const setShuffle = useMusicPlayerStore((s) => s.setShuffle);
 
   const [playlistOpen, setPlaylistOpen] = useState(false);
@@ -139,14 +140,15 @@ function AlbumDetailContent({ albumId }: { albumId: string }) {
   };
 
   const handleInstantMix = async () => {
-    if (!api || !userId || !album.Id) return;
+    const itemId = album.Id;
+    if (!api || !userId || !itemId) return;
     try {
-      const mix = await fetchInstantMix(api, userId, album.Id, 25);
-      if (mix.length === 0) {
+      const result = await playMix(() => fetchInstantMix(api, userId, itemId));
+      if (result === 'superseded') return;
+      if (result === 'empty') {
         notify('No tracks available for this Instant Mix.');
         return;
       }
-      playQueue(mix, 0);
       notify(`Started Instant Mix from "${album.Name}"`, { tone: 'info', persistent: false });
     } catch {
       notify('Unable to create Instant Mix for this album.', { tone: 'error', persistent: false });

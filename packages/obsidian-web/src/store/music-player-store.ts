@@ -134,6 +134,7 @@ export interface MusicPlayerState {
 
   playTrack: (track: BaseItemDto, queue?: BaseItemDto[], startIndex?: number) => void;
   playQueue: (tracks: BaseItemDto[], startIndex?: number, options?: { shuffle?: boolean }) => void;
+  playMix: (load: () => Promise<BaseItemDto[]>) => Promise<'started' | 'empty' | 'superseded'>;
   togglePlay: () => void;
   pause: () => void;
   resume: () => void;
@@ -174,6 +175,8 @@ const DEFAULT_PERSISTED_MUSIC: PersistedMusicState = {
   crossfadeSeconds: 0
 };
 
+let pendingMixRequest: symbol | undefined;
+
 export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
   queue: DEFAULT_PERSISTED_MUSIC.queue,
   currentIndex: DEFAULT_PERSISTED_MUSIC.currentIndex,
@@ -201,6 +204,7 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
     const targetKey = getScopedMusicStorageKey();
     const curr = get();
     if (curr.hydrated && curr.activeStorageKey === targetKey) return;
+    pendingMixRequest = undefined;
     const restored = loadInitialMusicState(targetKey);
     set((state) => {
       if (state.hydrated && state.activeStorageKey === targetKey) {
@@ -225,6 +229,7 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
   },
 
   resetForSessionChange: () => {
+    pendingMixRequest = undefined;
     set({
       ...DEFAULT_PERSISTED_MUSIC,
       lastAudibleVolume: DEFAULT_PERSISTED_MUSIC.volume,
@@ -242,6 +247,7 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
   },
 
   playTrack: (track, queue, startIndex) => {
+    pendingMixRequest = undefined;
     pauseActiveVideoIfPlaying();
     const list = queue && queue.length > 0 ? queue : [track];
     const resolvedIdx =
@@ -271,6 +277,7 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
   playQueue: (tracks, startIndex = 0, options) => {
     const clean = tracks.filter((t) => Boolean(t.Id));
     if (clean.length === 0) return;
+    pendingMixRequest = undefined;
     pauseActiveVideoIfPlaying();
     let ordered = [...clean];
     let idx = Math.max(0, Math.min(startIndex, ordered.length - 1));
@@ -305,20 +312,46 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
     });
   },
 
+  playMix: async (load) => {
+    const request = Symbol();
+    pendingMixRequest = request;
+
+    let tracks: BaseItemDto[];
+    try {
+      tracks = await load();
+    } catch (error) {
+      if (pendingMixRequest !== request) return 'superseded';
+      pendingMixRequest = undefined;
+      throw error;
+    }
+
+    if (pendingMixRequest !== request) return 'superseded';
+    pendingMixRequest = undefined;
+    if (!tracks.some((track) => track.Id)) return 'empty';
+
+    get().playQueue(tracks);
+    return 'started';
+  },
+
   togglePlay: () => {
     const s = get();
     if (s.queue.length === 0 || s.currentIndex < 0) return;
     if (!s.playing) {
       pauseActiveVideoIfPlaying();
     }
+    pendingMixRequest = undefined;
     set({ playing: !s.playing, error: null });
   },
 
-  pause: () => set({ playing: false }),
+  pause: () => {
+    pendingMixRequest = undefined;
+    set({ playing: false });
+  },
 
   resume: () => {
     const s = get();
     if (s.queue.length === 0 || s.currentIndex < 0) return;
+    pendingMixRequest = undefined;
     pauseActiveVideoIfPlaying();
     set({ playing: true, error: null });
   },
@@ -326,6 +359,7 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
   next: (fromEnded = false) => {
     const s = get();
     if (s.queue.length === 0) return;
+    if (!fromEnded) pendingMixRequest = undefined;
 
     if (fromEnded && s.repeatMode === 'one') {
       set((curr) => ({
@@ -382,6 +416,7 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
   previous: () => {
     const s = get();
     if (s.queue.length === 0) return;
+    pendingMixRequest = undefined;
     if (s.currentTimeSec > 3) {
       set((curr) => ({
         ...curr,
@@ -524,6 +559,7 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
       if (index < 0 || index >= curr.queue.length) return curr;
       const nextQueue = curr.queue.filter((_, i) => i !== index);
       const removedActive = index === curr.currentIndex;
+      if (removedActive) pendingMixRequest = undefined;
       let nextIdx = curr.currentIndex;
       if (nextQueue.length === 0) {
         nextIdx = -1;
@@ -603,6 +639,7 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
 
   clearQueue: () =>
     set((curr) => {
+      pendingMixRequest = undefined;
       const next: MusicPlayerState = {
         ...curr,
         queue: [],

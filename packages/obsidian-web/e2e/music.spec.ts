@@ -887,6 +887,69 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
     }
   });
 
+  test('keeps a newer track selection when an earlier music mix finishes', async ({ page }) => {
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+
+      const mixes = [
+        { route: '/music/album/album-double', id: 'album-double', label: 'Instant Mix' },
+        { route: '/music/artist/artist-a', id: 'artist-a', label: 'Artist Radio' },
+        { route: '/music/album/album-double', id: 'track-d1-1', label: 'Instant Mix', trackMenu: true }
+      ];
+
+      for (const mix of mixes) {
+        const requested = Promise.withResolvers<void>();
+        const release = Promise.withResolvers<void>();
+        const endpoint = new URL(`/Items/${mix.id}/InstantMix`, mock.url);
+        const matchesMix = (url: URL) => url.origin === endpoint.origin && url.pathname === endpoint.pathname;
+        await page.route(matchesMix, async (route) => {
+          requested.resolve();
+          await release.promise;
+          await route.continue();
+        }, { times: 1 });
+
+        try {
+          await page.goto(mix.route);
+          if (mix.trackMenu) {
+            await page.getByRole('button', { name: 'More actions for Telemetry One', exact: true }).click();
+            await page.getByRole('menuitem', { name: mix.label, exact: true }).click();
+          } else {
+            await page.getByRole('button', { name: mix.label, exact: true }).click();
+          }
+          await requested.promise;
+          await page.getByRole('button', { name: 'Play Submerged Mirror', exact: true }).click();
+          const mini = page.getByTestId('music-mini-player');
+          const selected = mini.getByText('Submerged Mirror', { exact: true });
+          await expect(selected).toBeVisible();
+
+          const sent = page.waitForResponse((response) => matchesMix(new URL(response.url())));
+          release.resolve();
+          const response = await sent;
+          expect(response.ok()).toBe(true);
+          await response.finished();
+          await page.evaluate(() => new Promise<void>((resolve) =>
+            requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
+          ));
+
+          await expect(selected).toBeVisible();
+          await expect(mini.getByText('Telemetry One', { exact: true })).toBeHidden();
+        } finally {
+          release.resolve();
+        }
+      }
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('waits for one playlist move before accepting another', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     const moveStarted = Promise.withResolvers<void>();

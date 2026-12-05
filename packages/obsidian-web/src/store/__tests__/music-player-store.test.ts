@@ -16,6 +16,66 @@ describe('useMusicPlayerStore', () => {
     useMusicPlayerStore.getState().resetForSessionChange();
   });
 
+  it('only starts the most recent mix when requests finish out of order', async () => {
+    const store = useMusicPlayerStore.getState();
+    const older = Promise.withResolvers<BaseItemDto[]>();
+    const newer = Promise.withResolvers<BaseItemDto[]>();
+    const olderMix = store.playMix(() => older.promise);
+    const newerMix = store.playMix(() => newer.promise);
+
+    const latestTrack = makeTrack('newer', 'Newer Mix', 100);
+    newer.resolve([latestTrack]);
+    await expect(newerMix).resolves.toBe('started');
+    older.resolve([makeTrack('older', 'Older Mix', 100)]);
+    await expect(olderMix).resolves.toBe('superseded');
+    expect(useMusicPlayerStore.getState().queue).toEqual([latestTrack]);
+  });
+
+  it('suppresses errors from superseded mixes and reports errors from the current mix', async () => {
+    const store = useMusicPlayerStore.getState();
+    const pending = Promise.withResolvers<BaseItemDto[]>();
+    const mix = store.playMix(() => pending.promise);
+    const selectedTrack = makeTrack('selected', 'Selected Track', 100);
+    store.playTrack(selectedTrack);
+
+    pending.reject(new Error('Superseded request failed'));
+    await expect(mix).resolves.toBe('superseded');
+    expect(useMusicPlayerStore.getState().queue).toEqual([selectedTrack]);
+
+    await expect(store.playMix(() => Promise.reject(new Error('Current request failed'))))
+      .rejects.toThrow('Current request failed');
+    await expect(store.playMix(() => Promise.resolve([]))).resolves.toBe('empty');
+    expect(useMusicPlayerStore.getState().queue).toEqual([selectedTrack]);
+  });
+
+  it.each(['pause', 'next', 'clearQueue', 'resetForSessionChange'] as const)(
+    'prevents a pending mix from playing after %s',
+    async (command) => {
+      const store = useMusicPlayerStore.getState();
+      store.playQueue([makeTrack('t-1', 'One', 100), makeTrack('t-2', 'Two', 100)]);
+      const pending = Promise.withResolvers<BaseItemDto[]>();
+      const mix = store.playMix(() => pending.promise);
+      store[command]();
+
+      pending.resolve([makeTrack('mix', 'Mix', 100)]);
+      await expect(mix).resolves.toBe('superseded');
+      expect(useMusicPlayerStore.getState().queue.some((track) => track.Id === 'mix')).toBe(false);
+    }
+  );
+
+  it('lets a pending mix start after the previous queue advances automatically', async () => {
+    const store = useMusicPlayerStore.getState();
+    store.playQueue([makeTrack('t-1', 'One', 100), makeTrack('t-2', 'Two', 100)]);
+    const pending = Promise.withResolvers<BaseItemDto[]>();
+    const mix = store.playMix(() => pending.promise);
+    store.next(true);
+
+    const mixTrack = makeTrack('mix', 'Mix', 100);
+    pending.resolve([mixTrack]);
+    await expect(mix).resolves.toBe('started');
+    expect(useMusicPlayerStore.getState().queue).toEqual([mixTrack]);
+  });
+
   it('resets clock, sets next duration, and bumps playNonce when removing the active track', () => {
     const t1 = makeTrack('t-1', 'Opening', 120);
     const t2 = makeTrack('t-1', 'Opening Reprise', 245);

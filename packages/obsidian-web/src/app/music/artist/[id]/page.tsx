@@ -47,6 +47,7 @@ function ArtistDetailContent({ artistId }: { artistId: string }) {
   const session = useAuthStore(selectActiveSession);
   const glassQuality = usePreferencesStore((s) => s.glassQuality);
   const playQueue = useMusicPlayerStore((s) => s.playQueue);
+  const playMix = useMusicPlayerStore((s) => s.playMix);
   const setShuffle = useMusicPlayerStore((s) => s.setShuffle);
 
   const [showAllTracks, setShowAllTracks] = useState(false);
@@ -129,14 +130,15 @@ function ArtistDetailContent({ artistId }: { artistId: string }) {
   };
 
   const handleInstantMix = async () => {
-    if (!api || !userId || !artist.Id) return;
+    const itemId = artist.Id;
+    if (!api || !userId || !itemId) return;
     try {
-      const mix = await fetchInstantMix(api, userId, artist.Id, 25);
-      if (mix.length === 0) {
+      const result = await playMix(() => fetchInstantMix(api, userId, itemId));
+      if (result === 'superseded') return;
+      if (result === 'empty') {
         notify('No tracks available for Artist Radio.');
         return;
       }
-      playQueue(mix, 0);
       notify(`Started ${artist.Name} Radio`, { tone: 'info', persistent: false });
     } catch {
       notify('Unable to start artist radio right now.', { tone: 'error', persistent: false });
