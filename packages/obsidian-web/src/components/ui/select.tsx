@@ -1,7 +1,7 @@
 'use client';
 
 import type { ComponentProps } from 'react';
-import { Check, ChevronDown, ChevronUp } from 'lucide-react';
+import { Check, ChevronDown } from 'lucide-react';
 import { Select as SelectPrimitive } from 'radix-ui';
 import { cn } from '@/lib/utils';
 
@@ -56,26 +56,16 @@ export function SelectContent({
         collisionPadding={collisionPadding}
         avoidCollisions={avoidCollisions}
         className={cn(
-          'z-[var(--z-popover)] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-y-auto overscroll-contain',
+          'z-[var(--z-popover)] max-h-72 min-w-[var(--radix-select-trigger-width)] overflow-hidden',
           'reel-overlay obsidian-anim-popover',
-          'rounded-[1rem] p-1.5 text-text-primary ring-1 ring-white/10 outline-none',
+          'rounded-[1rem] p-[min(0.375rem,6px)] text-text-primary ring-1 ring-white/10 outline-none',
           className
         )}
         {...props}
       >
-        <SelectPrimitive.ScrollUpButton
-          className="flex h-7 items-center justify-center"
-          aria-hidden="true"
-        >
-          <ChevronUp className="size-4" />
-        </SelectPrimitive.ScrollUpButton>
-        <SelectPrimitive.Viewport className="p-0.5">{children}</SelectPrimitive.Viewport>
-        <SelectPrimitive.ScrollDownButton
-          className="flex h-7 items-center justify-center"
-          aria-hidden="true"
-        >
-          <ChevronDown className="size-4" />
-        </SelectPrimitive.ScrollDownButton>
+        <SelectPrimitive.Viewport data-slot="select-viewport" className="overscroll-contain p-0.5">
+          {children}
+        </SelectPrimitive.Viewport>
       </SelectPrimitive.Content>
     </SelectPrimitive.Portal>
   );
@@ -89,7 +79,7 @@ export function SelectItem({
   return (
     <SelectPrimitive.Item
       className={cn(
-        'relative flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] px-3 py-2 text-sm text-text-primary outline-none select-none',
+        'relative flex min-h-11 cursor-pointer items-center justify-between gap-2 rounded-[var(--radius-control)] px-3 py-[min(0.5rem,8px)] text-sm text-text-primary outline-none select-none',
         'transition-[background-color,color,transform] duration-100 ease-out active:scale-[0.985]',
         'data-[highlighted]:bg-white/14 data-[state=checked]:text-accent',
         'data-[disabled]:pointer-events-none data-[disabled]:opacity-45',

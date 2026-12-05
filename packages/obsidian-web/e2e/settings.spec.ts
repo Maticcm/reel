@@ -79,6 +79,40 @@ test('very short mobile views keep page and header controls reachable at enlarge
   }
 });
 
+test('Playback quality options stay readable while scrolling with enlarged text', async ({ page }) => {
+  await installMediaFixture(page);
+  for (const viewport of [
+    { width: 422, height: 195 },
+    { width: 568, height: 320 },
+    { width: 720, height: 450 }
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/settings?section=playback');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const quality = page.getByRole('combobox', { name: 'Maximum streaming quality' });
+    await quality.press('Enter');
+    const list = page.getByRole('listbox');
+    const first = list.getByRole('option').first();
+    const last = list.getByRole('option').last();
+
+    await page.keyboard.press('End');
+    await expect(last).toBeFocused();
+    await expect(last).toBeInViewport({ ratio: 0.97 });
+    await page.keyboard.press('Home');
+    await expect(first).toBeFocused();
+    await expect(first).toBeInViewport({ ratio: 0.97 });
+
+    const options = list.locator('[data-radix-select-viewport]');
+    await options.hover();
+    const initialScroll = await options.evaluate((element) => element.scrollTop);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => options.evaluate((element) => element.scrollTop)).toBeGreaterThan(initialScroll);
+    await page.keyboard.press('Escape');
+    await expect(list).toBeHidden();
+    await expect(quality).toBeFocused();
+  }
+});
+
 test('keeps the newest local setting when an older Jellyfin save finishes', async ({ page }) => {
   await installMediaFixture(page);
   const firstSave = Promise.withResolvers<void>();

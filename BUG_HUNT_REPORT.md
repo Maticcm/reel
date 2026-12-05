@@ -38,12 +38,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 47
-- **Claimed IDs** None
-- **Stage** Investigating
+- **Claimed IDs** BH-A3-037
+- **Stage** Publishing
 - **Scope** Live Playback quality selector clips focused options with enlarged text
-- **Reserved files** None
-- **Last updated** 2026-12-05 13:15:23 +01:00
-- **Next** Compare scroll affordances that leave enough room for the focused option without removing keyboard or touch scrolling.
+- **Reserved files** `packages/obsidian-web/src/app/globals.css`, `packages/obsidian-web/src/components/ui/select.tsx`, `packages/obsidian-web/e2e/settings.spec.ts`
+- **Last updated** 2026-12-05 13:20:27 +01:00
+- **Next** Verify the GitHub push and release select files.
 
 ## Executive summary
 
@@ -919,3 +919,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live reproduced** With a 200% root font, opening Maximum streaming quality and pressing End focused the final option, but the row was clipped at all five tested viewport sizes. At 720×450 the menu fit the viewport, yet two 56 px scroll buttons left 39 px of vertical room for the 88 px option. At 568×320 the option scrollport had just 8 px of height. Escape returned focus at every size and no setting changed.
 - **Evidence** Agent #3 evidence includes `cycle47-quality-options-measured-720-450.png` and `cycle47-quality-options-measured-568-320.png`.
+
+### BH-A3-037 | Keep enlarged select options readable under keyboard focus
+
+- **Severity** Medium. In live Playback Settings at 200% root text, End focused the final streaming-quality option while the option was clipped at all five tested viewport sizes. At 568×320 the option scrollport was only 8 px high because the two scroll buttons consumed the popup height.
+- **Fix** Give the options a native scrollbar and cap decorative padding as text grows. Center popper-positioned selects with viewport margins at heights up to 360 px so the popup can use space on both sides of the trigger.
+- **Live verified** End kept the last option in view in Chromium at 320×568, 422×195, 568×240, 568×320, and 720×450. WebKit kept the first option in view on Home at the same five sizes. Escape returned focus. Chromium touch emulation verified swipe scrolling and outside-tap dismissal at 422×195 and 568×320. No setting changed.
+- **Fixture verified** Before the fix Chromium exposed about 7% of the focused last row. The focused case passed Home, End, wheel scroll, and Escape in Chromium, Firefox, and WebKit. The combined Chromium Settings, media detail, and search run passed 41 cases with the opt-in live write audit skipped. The targeted checks were rerun after widening the short-height breakpoint for WebKit. ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Evidence** Compare `cycle47-quality-options-measured-568-320.png` and `cycle47-quality-options-after-568-320.png`. This topic branch builds on BH-A3-036 for the short-height shell layout.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-037`.
