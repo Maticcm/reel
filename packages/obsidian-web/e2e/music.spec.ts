@@ -625,6 +625,82 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
     }
   });
 
+  test('keeps focus at the playlist list after retrying a failed load', async ({ page }) => {
+    const mock = await startMockJellyfinMusicServer();
+    const retryStarted = Promise.withResolvers<void>();
+    const releaseRetry = Promise.withResolvers<void>();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      let response: 'error' | 'empty' | 'normal' = 'error';
+      let holdNext = false;
+      await page.route((url) =>
+        url.origin === mock.url && url.pathname === '/Items' &&
+        url.searchParams.get('includeItemTypes') === 'Playlist',
+      async (route) => {
+        if (holdNext) {
+          holdNext = false;
+          retryStarted.resolve();
+          await releaseRetry.promise;
+        }
+        if (response === 'normal') return route.continue();
+        if (response === 'empty') return route.fulfill({ json: { Items: [] } });
+        return route.fulfill({ status: 503 });
+      });
+
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+
+      const trigger = page.getByRole('button', { name: 'Add to Playlist', exact: true });
+      const openWithListError = async () => {
+        response = 'error';
+        await page.goto('/music/album/album-double');
+        await trigger.press('Enter');
+        await expect(retry).toBeVisible();
+      };
+      const dialog = page.getByRole('dialog', { name: 'Add to Playlist' });
+      const list = dialog.getByRole('group', { name: 'Existing playlists' });
+      const retry = list.getByRole('button', { name: 'Retry' });
+
+      await openWithListError();
+      holdNext = true;
+      await retry.press('Enter');
+      await retryStarted.promise;
+      await expect(list).toBeFocused();
+      await expect(list).toHaveAttribute('aria-busy', 'true');
+      releaseRetry.resolve();
+
+      await expect(retry).toBeVisible();
+      await expect(list).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(retry).toBeFocused();
+      response = 'normal';
+      await page.keyboard.press('Enter');
+      const firstPlaylist = list.getByRole('button', { name: /Late Night Focus/ });
+      await expect(firstPlaylist).toBeVisible();
+      await expect(list).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(firstPlaylist).toBeFocused();
+
+      await openWithListError();
+      response = 'empty';
+      await retry.press('Enter');
+      await expect(list.getByText('No existing playlists found.', { exact: false })).toBeVisible();
+      await expect(list).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(trigger).toBeFocused();
+    } finally {
+      releaseRetry.resolve();
+      await mock.close();
+    }
+  });
+
   test('recovers a playlist after a temporary Jellyfin failure', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     let playlistUnavailable = true;

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ListPlus, Plus } from 'lucide-react';
 import { ReelCompactLoader } from '@/components/brand/reel-loader';
@@ -40,6 +40,7 @@ export function AddToPlaylistDialog({
   const session = useAuthStore((s) => s.getActiveSession());
   const userId = session?.user.Id;
 
+  const playlistList = useRef<HTMLDivElement>(null);
   const [newName, setNewName] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -123,7 +124,14 @@ export function AddToPlaylistDialog({
             </Button>
           </div>
 
-          <div className="max-h-56 space-y-1.5 overflow-y-auto overscroll-contain pr-1">
+          <div
+            ref={playlistList}
+            role="group"
+            aria-label="Existing playlists"
+            aria-busy={playlistsQuery.isFetching}
+            tabIndex={-1}
+            className="max-h-56 space-y-1.5 overflow-y-auto overscroll-contain rounded-md pr-1 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-accent"
+          >
             {playlistsQuery.isPending || playlistsQuery.isError ? (
               <ReelCompactLoader
                 layout="inline"
@@ -132,7 +140,10 @@ export function AddToPlaylistDialog({
                 delayMs={180}
                 label="Loading playlists…"
                 error={playlistsQuery.isError ? 'Unable to load playlists.' : null}
-                onRetry={() => void playlistsQuery.refetch()}
+                onRetry={() => {
+                  playlistList.current?.focus();
+                  void playlistsQuery.refetch();
+                }}
                 className="justify-center py-3"
               />
             ) : (playlistsQuery.data ?? []).length === 0 ? (
