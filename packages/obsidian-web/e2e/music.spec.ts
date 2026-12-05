@@ -61,7 +61,13 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
       Name: 'Kinetix Echo',
       Type: 'MusicArtist',
       Genres: ['Electronic', 'Ambient'],
-      Overview: 'Berlin-based modular synth duo exploring textured polyrhythms and warm spatial electronics.',
+      Overview: [
+        'A Berlin-based modular synth duo exploring textured polyrhythms and warm spatial electronics.',
+        'Their early concerts paired live tape loops with analog percussion.',
+        'They later recorded a set of pieces shaped by field recordings made beside rivers and on overnight trains.',
+        'The duo returned to a small studio to finish the record, working through each arrangement with the lights down.',
+        'The final session brought both members together for an unedited performance.'
+      ].join(' '),
       DateCreated: '2026-01-10T00:00:00Z',
       ImageTags: { Primary: 'tag-artist-a' },
       UserData: { Key: 'artist-a', IsFavorite: true }
@@ -745,6 +751,39 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
       await expect(songs).toBeVisible();
       await page.goBack();
       await expect(genre).toBeVisible();
+    } finally {
+      await mock.close();
+    }
+  });
+
+  test('reveals the full artist biography with the keyboard', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+
+      await page.goto('/music/artist/artist-a');
+      await expect(page.getByRole('heading', { name: 'Kinetix Echo' })).toBeVisible();
+      const paragraph = page.getByText('The final session brought both members together', { exact: false });
+      const disclosure = page.locator('summary').filter({ hasText: 'Biography' });
+      await expect(disclosure).toBeVisible();
+      await expect(paragraph).toBeHidden();
+      await page.getByRole('link', { name: 'Ambient', exact: true }).focus();
+      await page.keyboard.press('Tab');
+      await expect(disclosure).toBeFocused();
+      await page.keyboard.press('Enter');
+      await expect(paragraph).toBeVisible();
+      expect(await paragraph.evaluate((node) => node.scrollHeight - node.clientHeight)).toBeLessThanOrEqual(1);
+      await page.keyboard.press('Space');
+      await expect(paragraph).toBeHidden();
+      await expect(disclosure).toBeFocused();
     } finally {
       await mock.close();
     }

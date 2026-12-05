@@ -190,7 +190,14 @@ function ArtistDetailContent({ artistId }: { artistId: string }) {
             </h1>
 
             {artist.Overview ? (
-              <p className="max-w-2xl text-sm text-text-muted line-clamp-3">{artist.Overview}</p>
+              <details className="max-w-2xl text-sm">
+                <summary className="w-fit cursor-pointer rounded-sm py-1 font-medium text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+                  Biography
+                </summary>
+                <p className="mt-2 whitespace-pre-line [overflow-wrap:anywhere] text-text-muted">
+                  {artist.Overview}
+                </p>
+              </details>
             ) : null}
 
             <div className="flex flex-wrap items-center gap-2.5 pt-1">
