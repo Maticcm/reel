@@ -1214,3 +1214,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The regression failed before the patch and passed in Chromium, Firefox, and WebKit. All 26 Chromium media detail tests, including the automated accessibility audit and visual snapshots, passed. Targeted ESLint, TypeScript, and the production build passed. WebKit exercised programmatic focus because its Playwright port skips links in its default Tab order. A screen-reader walkthrough was not run.
 - **Evidence** Compare `cycle39-chapter-focus-320-2.png` and `cycle39-chapter-focus-after-320-2.png` in the Agent #3 evidence directory.
 - **Status** Verified and pushed as commit 5fe026f818fabfd51212eddce14666b144586085 on branch codex/reel-agent3-bh-a3-029. GitHub returned the same commit for the branch tip immediately after the push.
+
+### BH-A3-030 | Remove repeated chapter titles in artwork placeholders
+
+- **Severity** Low. When Jellyfin provides chapter metadata without thumbnails, Reel printed the same title inside the placeholder and directly below it. Reproduced on all 86 chapter cards across four live movies.
+- **Fix** Keep the film icon and decorative fallback background. Display the chapter title and timestamp once, in the caption below the artwork.
+- **Live verified** All 86 placeholders across the same four movies showed one chapter title each at 1440×900. The 24-card movie also passed at 320×568 and 568×320. Placeholder heights remained consistent and the page had no horizontal overflow. No playback started or account data changed.
+- **Fixture verified** Before the patch the new regression found two copies of the title. Afterward the case passed in Chromium, Firefox, and WebKit, covering the title, timestamp, and chapter URL. All 26 Chromium media detail cases, targeted ESLint, TypeScript, and staged whitespace checks passed.
+- **Evidence** Compare `cycle40-chapter-gallery-0.png` and `cycle40-chapter-gallery-after-0.png` in the Agent #3 evidence directory.
+- **Status** Verified and pushed as commit 7a08defd4ede874155b0370a14a4663887cc7318 on branch codex/reel-agent3-bh-a3-030. GitHub returned the same commit for the branch tip immediately after the push.

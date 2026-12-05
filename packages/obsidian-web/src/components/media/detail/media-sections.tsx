@@ -280,7 +280,6 @@ export function ChapterList({
                   src={getChapterImageUrl(serverUrl, token, item.Id, index, chapter.ImageTag)}
                   alt=""
                   decorative
-                  fallbackLabel={chapter.Name ?? `Chapter ${index + 1}`}
                   className="h-full w-full"
                 />
               </div>
