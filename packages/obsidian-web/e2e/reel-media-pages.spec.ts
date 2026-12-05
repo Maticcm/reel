@@ -63,6 +63,42 @@ test('recovers detail artwork when an alternate image size fails', async ({ page
     .toBeVisible();
 });
 
+test('recovers cached movie details from a temporary refresh error and respects denied access', async ({ page }) => {
+  await installMediaFixture(page);
+  let status = 200;
+  await page.route(`${MEDIA_SERVER}/Items/film?**`, (route) =>
+    status === 200 ? route.fallback() : fulfillMedia(route, { status, json: {} })
+  );
+  await visitDetail(page, '/item/film');
+  const title = page.getByRole('heading', { name: 'Night Crossing', exact: true, level: 1 });
+  const movies = page.getByRole('navigation', { name: 'Primary navigation' })
+    .getByRole('link', { name: 'Movies', exact: true });
+  const returnToStaleDetail = async (failure: number) => {
+    await movies.click();
+    await expect(page.getByRole('heading', { name: 'Movies', level: 1 })).toBeVisible();
+    await page.clock.setSystemTime(await page.evaluate(() => Date.now() + 70_000));
+    status = failure;
+    await page.goBack();
+  };
+
+  await expect(title).toBeVisible();
+  await returnToStaleDetail(503);
+  const alert = page.getByRole('alert').filter({ hasText: 'Couldn’t refresh these details' });
+  await expect(alert).toBeVisible();
+  await expect(title).toBeVisible();
+  const retry = alert.getByRole('button', { name: 'Retry' });
+  await expect(retry).toBeEnabled();
+  status = 200;
+  await retry.click();
+  await expect(alert).toBeHidden();
+  await expect(title).toBeVisible();
+
+  await returnToStaleDetail(403);
+  await expect(page.getByRole('heading', { name: 'Title unavailable', exact: true })).toBeVisible();
+  await expect(title).toBeHidden();
+  await expect(alert).toBeHidden();
+});
+
 test('keeps the focused cast link and its outline inside the strip', async ({ page, browserName }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   const fixture = await installMediaFixture(page);

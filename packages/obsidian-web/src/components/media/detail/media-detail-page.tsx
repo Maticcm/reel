@@ -294,8 +294,10 @@ export function MediaDetailPage({ id }: { id: string }) {
       </div>
     );
   if (itemQuery.isLoading && !item) return <DetailPending />;
-  if (itemQuery.isError || !item) {
-    const status = (itemQuery.error as { response?: { status?: number } } | null)?.response?.status;
+  const status = (itemQuery.error as { response?: { status?: number } } | null)?.response?.status;
+  const refreshFailed = itemQuery.isRefetchError && !canonicalHref &&
+    (status === undefined || status === 408 || status === 429 || status >= 500);
+  if (!item || (itemQuery.isError && !refreshFailed)) {
     return (
       <div className="reel-detail-container flex min-h-[60dvh] flex-col justify-center pt-24">
         <h1 className="text-3xl font-semibold">
@@ -557,6 +559,19 @@ export function MediaDetailPage({ id }: { id: string }) {
           ) : undefined
         }
       />
+      {refreshFailed && (
+        <div className="reel-detail-container my-4">
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-[var(--radius-panel)] border border-error/35 bg-error/10 px-4 py-3 text-sm text-text-primary"
+          >
+            <p>Couldn’t refresh these details.</p>
+            <Button variant="secondary" size="sm" loading={itemQuery.isFetching} onClick={() => void itemQuery.refetch()}>
+              Retry
+            </Button>
+          </div>
+        </div>
+      )}
       {episode && neighbors.some(Boolean) && (
         <nav
           aria-label="Episode navigation"
