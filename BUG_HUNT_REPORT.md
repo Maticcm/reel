@@ -40,10 +40,10 @@
 - **Cycle** Agent #3 Cycle 48
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live Settings category list reflow and keyboard focus with enlarged text
+- **Scope** Live mobile Settings category labels clip with enlarged text
 - **Reserved files** None
-- **Last updated** 2026-12-05 13:20:46 +01:00
-- **Next** Check compact portrait Settings category buttons for clipped labels and obscured focus.
+- **Last updated** 2026-12-05 13:21:25 +01:00
+- **Next** Confirm the clipped names visually and compare a category row layout that allows both labels and summaries to wrap.
 
 ## Executive summary
 
@@ -928,3 +928,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** Before the fix Chromium exposed about 7% of the focused last row. The focused case passed Home, End, wheel scroll, and Escape in Chromium, Firefox, and WebKit. The combined Chromium Settings, media detail, and search run passed 41 cases with the opt-in live write audit skipped. The targeted checks were rerun after widening the short-height breakpoint for WebKit. ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle47-quality-options-measured-568-320.png` and `cycle47-quality-options-after-568-320.png`. This topic branch builds on BH-A3-036 for the short-height shell layout.
 - **Status** Verified and pushed as commit 015040f98eb34c345264beda46706b9b279355a6 on branch codex/reel-agent3-bh-a3-037. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 48 | Mobile Settings category names at enlarged text sizes
+
+- **Live reproduced** At 320×568 with a 200% root font, all five mobile Settings category names exceeded their text columns, including Personalization by 170 px. The summaries also clipped. Four of five category names exceeded the text column at 390×844, while the names fit at 568×320 with enlarged text. At 320×568 with regular text, only two summaries clipped. Tab reached all five category buttons at every size and their centers remained hit-testable. No settings changed.
+- **Evidence** Agent #3 evidence includes `cycle48-settings-categories-320-200-2.png` and `cycle48-settings-categories-390-200-2.png`.
