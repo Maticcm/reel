@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 42
-- **Claimed IDs** BH-A3-032
-- **Stage** Publishing
-- **Scope** Live More actions menu height with enlarged text
-- **Reserved files** `packages/obsidian-web/src/components/media/detail/media-actions.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
-- **Last updated** 2026-12-05 12:58:34 +01:00
-- **Next** Verify the GitHub push and release the detail menu files.
+- **Cycle** Agent #3 Cycle 43
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live Technical file specifications dialog reflow and keyboard dismissal
+- **Reserved files** None
+- **Last updated** 2026-12-05 12:58:53 +01:00
+- **Next** Check compact landscape and enlarged text, including access to the last row and returning focus.
 
 ## Executive summary
 
@@ -842,4 +842,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** At 200% root text size in Firefox and WebKit, the final focused item was visible at all five tested heights from 195 to 320 px at 422 px wide. The 195 px viewport had a 161 px menu scrollport. Escape restored focus without executing a live action. An earlier headless WebKit probe occasionally opened the menu offscreen when pressing Enter on a trigger without first bringing it onscreen. The repeat brought the trigger into view before activating it.
 - **Fixture verified** Before the fix, only 41% of the final item was visible in the Firefox case. The opening and resize-while-open regressions passed in Chromium, Firefox, and WebKit. All 27 Chromium media-detail cases, targeted ESLint, TypeScript, production build, and staged whitespace checks passed.
 - **Evidence** Compare `cycle42-movie-menu-webkit-422-195.png` with `cycle42-movie-menu-after-webkit-422-195.png`. The topic branch builds on BH-A3-031 for the width fix.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-032`.
+- **Status** Verified and pushed as commit 393ba758e04aa306f1f184a6b40eabfcafaa1163 on branch codex/reel-agent3-bh-a3-032. GitHub returned the same commit for the branch tip immediately after the push.
