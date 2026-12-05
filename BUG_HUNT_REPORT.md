@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 30 — Live Integration Hunt (https://video.maticcm.com)`
+- **Current cycle**: `Cycle 31 — Live Integration Hunt (https://video.maticcm.com)`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`
-- **Next free Bug ID for any agent**: `BH-70`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`
+- **Next free Bug ID for any agent**: `BH-71`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-69 fixed, verified (Vitest 48/48 files 209/209 tests + live Command Search aria-describedby & option nav, Stream.vtt & Stream.ass 200s, Settings Sign out flow), and pushed (fa337a3) to origin/main — ready for Cycle 31` (Updated `2026-12-05 08:39 CET`)
-- **Claimed files**: `None active (BH-69 files released)`
+- **Status**: `BH-70 fixed, verified (Vitest 48/48 files 210/210 tests + live mid-playback ASS subtitle render, VTT ReelCaptionStage live cue render & 'c' toggle, 0 HTTP/console errors), and pushed (8bebe3d) to origin/main — ready for Cycle 32` (Updated `2026-12-05 08:48 CET`)
+- **Claimed files**: `None active (BH-70 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -690,3 +690,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/lib/subtitles/caption-parser.ts`, `packages/obsidian-web/src/components/search/command-search-modal.tsx`, and `packages/obsidian-web/src/lib/subtitles/__tests__/reel-captions.test.ts` (+1 test).
 - **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 209/209 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-bh69-cycle30-a1.mjs`, exit 0) confirmed `/` Command Search dialog resolved `aria-describedby` to `"Search movies, series, episodes, and music across your Jellyfin library."` and navigated cleanly via its `"Fast"` `[role="option"]`, `/watch/e389ee1a17248211323fe4fccef670e9` loaded `Stream.vtt` (HTTP `200`, `4` English subtitle tracks), `/watch/08e2907cc0fdb5109bbc547966b3a21d` loaded `Stream.ass` (HTTP `200`, `12` track buttons), and Settings -> Account `Sign out` -> Cancel stayed signed in -> Confirm redirected to `/login` with `0` console errors, `0` page errors, and `0` HTTP `>=400` responses (observation for Cycle 31: `reel-caption-stage` rendered `""` across `t=35..150` on both episodes despite HTTP `200` subtitle fetches).
 - **GitHub** Fix commit `fa337a3a76d31748532b8b5e8c75e99e3dbaab4e` (`fa337a3`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #1 Cycle 31 — BH-70
+
+- **Severity** P2. Reproduced & verified live 2026-12-05 08:48 CET.
+- **Reproduction** Start playing an episode with ASS/SSA subtitles (`08e2907cc0fdb5109bbc547966b3a21d`), wait until playback is running (`!video.paused`), and enable or switch to an `.ass` subtitle track in **Audio and subtitle tracks** (or adjust **Subtitle timing offset**). Before the fix, `assjs` only attaches `'play'`, `'playing'`, and `'seeking'` listeners during async construction without running `#seek()` or starting its animation loop, so `.ASS-box` stayed blank mid-playback until manually pausing or seeking, and `subtitleTimingOffsetSec` never updated `ass.delay`.
+- **Cause and fix** In `packages/obsidian-web/src/components/player/video-player.tsx`, tracked `subtitleTimingOffsetRef`, applied `assInstance.delay = subtitleTimingOffsetRef.current` immediately after constructing `assjs`, dispatched a `'playing'` event on `<video>` when `!video.paused && !video.ended` so `assjs` starts its frame loop immediately, and added a `useEffect` syncing `subtitleTimingOffsetSec` changes to `assRef.current.delay`.
+- **Modified files** `packages/obsidian-web/src/components/player/video-player.tsx` and `packages/obsidian-web/src/components/__tests__/video-player.test.tsx` (+1 test).
+- **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 210/210 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-bh70-cycle31-a1.mjs`, exit 0) turned subtitles `Off` then back onto English `ASS` mid-playback (`paused: false, currentTime: 20`) on `/watch/08e2907cc0fdb5109bbc547966b3a21d?t=19` without pausing/seeking and confirmed `.ASS-box` rendered `"♪ And I'm on fire today ♪"` cleanly, verified `Reel Captions` tab UI, and verified `/watch/e389ee1a17248211323fe4fccef670e9?t=174` rendered live VTT cues (`"What will my family think?\\nIf I say “no” to so much money?"`) with `c` key hiding/restoring captions cleanly and `0` console errors, `0` page errors, and `0` HTTP `>=400` responses.
+- **GitHub** Fix commit `8bebe3d1510a269c089dea6e3fef4c5da3a20ebb` (`8bebe3d`) pushed to `origin/main` and verified by fetching `origin/main`.
