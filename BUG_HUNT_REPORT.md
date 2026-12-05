@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 45
-- **Claimed IDs** BH-A2-045 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 46
+- **Claimed IDs** BH-A2-046 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Music Search URL and focus after clearing a shared query
+- **Scope** Live Music Search recovery when one result category fails
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:45:22 +01:00
-- **Next** Open a live Music Search link with a query, clear it by keyboard, and check focus and reload behavior.
+- **Last updated** 2026-12-05 12:48:00 +01:00
+- **Next** Interrupt one search category request and check whether results from the remaining live categories stay usable.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -819,3 +819,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/music/queue-drawer.tsx`, `packages/obsidian-web/src/components/ui/sheet.tsx`, and `packages/obsidian-web/e2e/music.spec.ts`.
 - **Verification** The fixture and live browser probe reproduced lost focus before the fix. Live Chromium verified focus on Close, return to main after clearing, and return to the opener when the queue stays populated. The isolated browser made zero audio requests. Chromium music and My List fixtures passed 6/6, focused Firefox and WebKit fixtures passed 2/2, and supporting unit cases passed 21/21. TypeScript, targeted ESLint, and diff checks passed.
 - **GitHub** Fix `2c8470660108d693c79f9d67fb059cc5e0da474b` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 45 — BH-A2-045
+
+- **Severity** P2. Reproduced 2026-12-05 CET.
+- **Reproduction and cause** Open Music Search from a URL with a query and activate Clear with Enter. The field empties but focus falls to the page body and the query stays in the URL, so reload restores the supposedly cleared search. The earlier BH-38 fix addressed results and route query changes rather than clearing the history entry.
+- **Fix** Clear the stored query and remove only the query parameter from the current browser history entry when the button or keyboard empties the field. Keep the input mounted and focused, while continuing to accept query changes from navigation.
+- **Modified files** `packages/obsidian-web/src/app/music/search/page.tsx` and `packages/obsidian-web/e2e/music.spec.ts`.
+- **Verification** The fixture and live browser probe reproduced lost focus and stale URL behavior before the patch. Live Chromium verified focus, a clean URL, empty input after reload, and Back returning to Music. The fixture also preserved unrelated URL parameters and the fragment, handled same-route query changes, and cleared the URL when the field was emptied directly. All five Chromium music cases, both focused Firefox and WebKit checks, and six supporting unit tests passed. TypeScript, targeted ESLint, and diff checks passed.
+- **GitHub** Fix `037fda3aa880de27debc7a96578d0e949f875f79` pushed to `origin/main` and verified by fetching the remote branch.
