@@ -124,6 +124,7 @@ export interface MusicPlayerState {
   pendingSeekSec: number | null;
   playNonce: number;
   volume: number;
+  lastAudibleVolume: number;
   muted: boolean;
   shuffle: boolean;
   repeatMode: MusicRepeatMode;
@@ -185,6 +186,7 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
   pendingSeekSec: null,
   playNonce: 0,
   volume: DEFAULT_PERSISTED_MUSIC.volume,
+  lastAudibleVolume: DEFAULT_PERSISTED_MUSIC.volume,
   muted: DEFAULT_PERSISTED_MUSIC.muted,
   shuffle: DEFAULT_PERSISTED_MUSIC.shuffle,
   repeatMode: DEFAULT_PERSISTED_MUSIC.repeatMode,
@@ -208,6 +210,8 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
       const keepActiveQueue = state.activeStorageKey === null && state.queue.length > 0 && restored.queue.length === 0;
       return {
         ...restored,
+        lastAudibleVolume:
+          restored.volume > 0 ? restored.volume : DEFAULT_PERSISTED_MUSIC.volume,
         ...(keepActiveQueue ? { queue: state.queue, currentIndex: state.currentIndex } : {}),
         playing: false,
         buffering: false,
@@ -223,6 +227,7 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
   resetForSessionChange: () => {
     set({
       ...DEFAULT_PERSISTED_MUSIC,
+      lastAudibleVolume: DEFAULT_PERSISTED_MUSIC.volume,
       playing: false,
       buffering: false,
       error: null,
@@ -345,7 +350,14 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
     }
 
     if (nextIdx < 0) {
-      set({ playing: false, currentTimeSec: 0 });
+      set((curr) => ({
+        ...curr,
+        playing: false,
+        buffering: false,
+        currentTimeSec: 0,
+        pendingSeekSec: 0,
+        seekVersion: curr.seekVersion + 1
+      }));
       return;
     }
 
@@ -416,7 +428,12 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
   setVolume: (volume) => {
     const clamped = Math.max(0, Math.min(1, volume));
     set((curr) => {
-      const next: MusicPlayerState = { ...curr, volume: clamped, muted: clamped === 0 };
+      const next: MusicPlayerState = {
+        ...curr,
+        volume: clamped,
+        lastAudibleVolume: clamped > 0 ? clamped : curr.lastAudibleVolume,
+        muted: clamped === 0
+      };
       persistMusicState(next);
       return next;
     });
@@ -424,7 +441,18 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
 
   toggleMute: () =>
     set((curr) => {
-      const next: MusicPlayerState = { ...curr, muted: !curr.muted };
+      const effectivelyMuted = curr.muted || curr.volume === 0;
+      const restoredVolume =
+        curr.volume > 0
+          ? curr.volume
+          : curr.lastAudibleVolume > 0
+            ? curr.lastAudibleVolume
+            : DEFAULT_PERSISTED_MUSIC.volume;
+      const next: MusicPlayerState = {
+        ...curr,
+        muted: !effectivelyMuted,
+        volume: effectivelyMuted ? restoredVolume : curr.volume
+      };
       persistMusicState(next);
       return next;
     }),
@@ -580,8 +608,11 @@ export const useMusicPlayerStore = create<MusicPlayerState>((set, get) => ({
         queue: [],
         currentIndex: -1,
         playing: false,
+        buffering: false,
+        error: null,
         currentTimeSec: 0,
         durationSec: 0,
+        pendingSeekSec: null,
         nowPlayingOpen: false
       };
       persistMusicState(next);

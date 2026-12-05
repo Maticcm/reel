@@ -100,4 +100,81 @@ describe('useMusicPlayerStore', () => {
     useMusicPlayerStore.getState().setTrackFavorite('t-1', true);
     expect(useMusicPlayerStore.getState().queue).toBe(queueBeforeNoop);
   });
+
+  it('BH-67: unmuting from zero volume restores last audible or default volume cleanly', () => {
+    const store = useMusicPlayerStore.getState();
+    store.setVolume(0.36);
+    expect(useMusicPlayerStore.getState().volume).toBe(0.36);
+    expect(useMusicPlayerStore.getState().muted).toBe(false);
+
+    store.setVolume(0);
+    expect(useMusicPlayerStore.getState().volume).toBe(0);
+    expect(useMusicPlayerStore.getState().muted).toBe(true);
+
+    store.toggleMute();
+    expect(useMusicPlayerStore.getState().volume).toBe(0.36);
+    expect(useMusicPlayerStore.getState().muted).toBe(false);
+
+    // Hydrating persisted state with zero volume + muted=false falls back to default 0.9 on toggleMute
+    localStorage.setItem(
+      'obsidian.music.state.v1',
+      JSON.stringify({
+        queue: [makeTrack('t-1', 'Persisted', 100)],
+        currentIndex: 0,
+        volume: 0,
+        muted: false,
+        shuffle: false,
+        repeatMode: 'off',
+        crossfadeSeconds: 0
+      })
+    );
+    useMusicPlayerStore.getState().resetForSessionChange();
+    useMusicPlayerStore.getState().hydrateFromStorage();
+    expect(useMusicPlayerStore.getState().volume).toBe(0);
+
+    useMusicPlayerStore.getState().toggleMute();
+    expect(useMusicPlayerStore.getState().volume).toBe(0.9);
+    expect(useMusicPlayerStore.getState().muted).toBe(false);
+  });
+
+  it('BH-67: clearQueue resets buffering, error, pendingSeekSec, and overlay state', () => {
+    const t1 = makeTrack('t-1', 'ClearMe', 180);
+    const store = useMusicPlayerStore.getState();
+    store.playTrack(t1, [t1], 0);
+    store.seek(45);
+    store.setNowPlayingOpen(true);
+    store.setAudioFlags({ buffering: true, error: 'Decode error' });
+
+    store.clearQueue();
+
+    const cleared = useMusicPlayerStore.getState();
+    expect(cleared.queue).toEqual([]);
+    expect(cleared.currentIndex).toBe(-1);
+    expect(cleared.playing).toBe(false);
+    expect(cleared.buffering).toBe(false);
+    expect(cleared.error).toBeNull();
+    expect(cleared.currentTimeSec).toBe(0);
+    expect(cleared.durationSec).toBe(0);
+    expect(cleared.pendingSeekSec).toBeNull();
+    expect(cleared.nowPlayingOpen).toBe(false);
+  });
+
+  it('BH-67: next() at end of queue with repeatMode off clears buffering and queues audio seek to 0', () => {
+    const t1 = makeTrack('t-1', 'Finale', 210);
+    const store = useMusicPlayerStore.getState();
+    store.playTrack(t1, [t1], 0);
+    store.setRepeatMode('off');
+    store.setShuffle(false);
+    store.syncTime(95, 210);
+    const seekVersionBefore = useMusicPlayerStore.getState().seekVersion;
+
+    store.next(false);
+
+    const ended = useMusicPlayerStore.getState();
+    expect(ended.playing).toBe(false);
+    expect(ended.buffering).toBe(false);
+    expect(ended.currentTimeSec).toBe(0);
+    expect(ended.pendingSeekSec).toBe(0);
+    expect(ended.seekVersion).toBe(seekVersionBefore + 1);
+  });
 });

@@ -260,7 +260,7 @@ export function MusicMiniPlayer({ hidden = false }: { hidden?: boolean }) {
                     variant="ghost"
                     size="icon"
                     type="button"
-                    aria-label={muted ? 'Unmute audio' : 'Mute audio'}
+                    aria-label={muted || volume === 0 ? 'Unmute audio' : 'Mute audio'}
                     onClick={() => toggleMute()}
                     className="text-text-secondary hover:text-text-primary"
                   >

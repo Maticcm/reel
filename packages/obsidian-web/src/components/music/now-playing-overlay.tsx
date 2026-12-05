@@ -431,7 +431,7 @@ export function NowPlayingOverlay() {
                     variant="bare"
                     size="custom"
                     type="button"
-                    aria-label={muted ? 'Unmute' : 'Mute'}
+                    aria-label={muted || volume === 0 ? 'Unmute' : 'Mute'}
                     onClick={() => toggleMute()}
                     className="inline-flex size-9 items-center justify-center rounded-full text-text-secondary transition-[background-color,color,transform] duration-150 enabled:active:scale-[0.96] hover:bg-white/10 hover:text-text-primary cursor-pointer"
                   >
