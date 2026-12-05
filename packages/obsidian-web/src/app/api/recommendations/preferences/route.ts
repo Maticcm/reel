@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
     if (limited) return limited;
 
     const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
-    if (!body || typeof body !== 'object') {
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
       return jsonNoStore({ error: 'Invalid preferences payload.' }, 400);
     }
 
@@ -115,7 +115,14 @@ export async function DELETE(request: NextRequest) {
     if (limited) return limited;
 
     const service = getOrbitService();
-    const mode = request.nextUrl.searchParams.get('mode') ?? 'history';
+    const rawMode = request.nextUrl.searchParams.get('mode');
+    const mode = rawMode === null || rawMode === '' ? 'history' : rawMode;
+    if (mode !== 'history' && mode !== 'profile') {
+      return jsonNoStore(
+        { error: 'Invalid deletion mode. Expected "history" or "profile".' },
+        400
+      );
+    }
     if (mode === 'profile') {
       service.resetUserProfile(user);
     } else {

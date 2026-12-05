@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/store/auth-store';
+import { useToastStore } from '@/components/obsidian/toast-provider';
 import { SystemUpdateSection } from '../settings/system-update-section';
 
 function renderWithQuery(ui: ReactNode) {
@@ -313,5 +314,139 @@ describe('SystemUpdateSection', () => {
     } finally {
       setUnauthorizedHandler(() => {});
     }
+  });
+
+  it('BH-84: cancels recovery polling timers/fetches cleanly and isolates in-flight update checks across account switches', async () => {
+    const { startServerRecoveryPolling } = await import('@/lib/system/update-client');
+    vi.useFakeTimers();
+
+    try {
+      const abortedSignals: boolean[] = [];
+      let rejectPoll!: (err: Error) => void;
+      vi.spyOn(globalThis, 'fetch').mockImplementation((_input, init) => {
+        const sig = init?.signal;
+        if (sig) {
+          abortedSignals.push(sig.aborted);
+          sig.addEventListener('abort', () => {
+            abortedSignals[abortedSignals.length - 1] = true;
+          });
+        }
+        return new Promise((_resolve, reject) => {
+          rejectPoll = reject;
+        });
+      });
+
+      const onRecovered = vi.fn();
+      const onTimeout = vi.fn();
+      const stopPolling = startServerRecoveryPolling({
+        previousSha: 'oldsha1',
+        onRecovered,
+        onTimeout
+      });
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(2_600);
+      });
+      expect(abortedSignals).toHaveLength(1);
+      expect(abortedSignals[0]).toBe(false);
+
+      stopPolling();
+      expect(abortedSignals[0]).toBe(true);
+      rejectPoll?.(new DOMException('Aborted', 'AbortError'));
+
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(120_000);
+      });
+      expect(onRecovered).not.toHaveBeenCalled();
+      expect(onTimeout).not.toHaveBeenCalled();
+    } finally {
+      vi.useRealTimers();
+      vi.restoreAllMocks();
+    }
+
+    // Account switch while Check now is in flight ignores stale response & notification
+    useToastStore.setState({ toasts: [], announcement: '', alertAnnouncement: '' });
+    const basePayload = {
+      checkedAt: '2026-12-04T15:00:00Z',
+      mode: 'manual',
+      canTriggerUpdate: false,
+      updateAvailable: false,
+      build: {
+        version: '1.0.0',
+        commitSha: '1111111',
+        shortSha: '1111111',
+        buildTime: null,
+        repo: 'Maticcm/reel',
+        branch: 'main'
+      },
+      latestRelease: null,
+      latestCommit: null,
+      recentCommits: [],
+      checkError: null,
+      job: {
+        id: null,
+        state: 'idle',
+        mode: 'manual',
+        startedAt: null,
+        finishedAt: null,
+        targetVersion: null,
+        targetSha: null,
+        message: null,
+        error: null,
+        logs: []
+      },
+      manualCommands: {
+        dockerCompose: 'docker compose up -d --build',
+        hostGit: 'git pull && pnpm build'
+      }
+    };
+
+    let rejectForce!: (err: Error) => void;
+    let calls = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockImplementation((input) => {
+        const url = String(input);
+        if (url.includes('force=1') && calls === 1) {
+          calls += 1;
+          return new Promise((_, reject) => {
+            rejectForce = reject;
+          });
+        }
+        calls += 1;
+        return Promise.resolve(new Response(JSON.stringify(basePayload), { status: 200 }));
+      })
+    );
+
+    renderWithQuery(<SystemUpdateSection />);
+    const checkBtn = await screen.findByRole('button', { name: /Check now/i });
+    fireEvent.click(checkBtn);
+
+    act(() => {
+      useAuthStore.setState({
+        sessions: {
+          'https://jellyfin.local': {
+            accessToken: 'admin-tok-2',
+            user: {
+              Id: 'u-admin-2',
+              Name: 'Admin2',
+              Policy: {
+                IsAdministrator: true,
+                AuthenticationProviderId: 'default',
+                PasswordResetProviderId: 'default'
+              }
+            }
+          }
+        }
+      });
+    });
+
+    await act(async () => {
+      rejectForce(new Error('Stale admin 1 check failed'));
+      await Promise.resolve();
+    });
+
+    expect(screen.queryByText('Stale admin 1 check failed')).not.toBeInTheDocument();
+    expect(useToastStore.getState().toasts).toHaveLength(0);
   });
 });

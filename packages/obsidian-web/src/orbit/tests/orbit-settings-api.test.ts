@@ -1,7 +1,13 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+import {
+  DELETE as deletePrefsRoute,
+  POST as postPrefsRoute
+} from '@/app/api/recommendations/preferences/route';
+import { clearAuthVerificationCache } from '../ingestion/jellyfin-auth';
 import { closeOrbitDb, openOrbitDb } from '../storage/db';
 import { OrbitRepository } from '../storage/repositories';
 import { OrbitService } from '../learning/pipeline';
@@ -12,6 +18,9 @@ import type { VerifiedJellyfinUser } from '../core/types';
 const tempDirs: string[] = [];
 
 afterEach(() => {
+  clearAuthVerificationCache();
+  vi.unstubAllGlobals();
+  delete process.env.ORBIT_DB_PATH;
   closeOrbitDb();
   for (const dir of tempDirs.splice(0, tempDirs.length)) {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -135,5 +144,63 @@ describe('ORBIT & Seerr Settings Backend Reliability', () => {
     await expect(service.seerr.testConnection(member, undefined, mockFetch)).rejects.toThrow(
       /Administrator/i
     );
+  });
+
+  it('BH-84: /api/recommendations/preferences rejects array payloads on POST and invalid deletion modes on DELETE', async () => {
+    const { dbPath, repo, member } = setupOrbitSettingsTest();
+    process.env.ORBIT_DB_PATH = dbPath;
+
+    repo.insertEvents([
+      {
+        eventId: 'ev-keep',
+        serverKey: member.serverKey,
+        userId: member.userId,
+        sessionId: 's1',
+        eventType: 'click',
+        itemId: 'item-keep',
+        timestamp: Date.now(),
+        metadata: {}
+      }
+    ]);
+
+    vi.stubGlobal('fetch', (async (input: string | URL | Request) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith('/Users/Me')) {
+        return Response.json({
+          Id: member.userId,
+          Name: member.username,
+          Policy: { IsAdministrator: false }
+        });
+      }
+      if (url.endsWith('/System/Info/Public')) {
+        return Response.json({ Id: member.serverId, ServerName: member.serverName });
+      }
+      return new Response('Not found', { status: 404 });
+    }) as typeof fetch);
+
+    const headers = {
+      'X-Obsidian-Server': member.serverUrl,
+      Authorization: 'Bearer tok-member',
+      'Content-Type': 'application/json'
+    };
+
+    const arrayRes = await postPrefsRoute(
+      new NextRequest('https://reel.example.test/api/recommendations/preferences', {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(['invalid-array-body'])
+      })
+    );
+    expect(arrayRes.status).toBe(400);
+
+    const typoDeleteRes = await deletePrefsRoute(
+      new NextRequest('https://reel.example.test/api/recommendations/preferences?mode=typo', {
+        method: 'DELETE',
+        headers
+      })
+    );
+    expect(typoDeleteRes.status).toBe(400);
+    // Watch history must stay intact when mode validation rejects the request
+    expect(repo.getUserCounts(member.serverKey, member.userId).eventCount).toBe(1);
   });
 });

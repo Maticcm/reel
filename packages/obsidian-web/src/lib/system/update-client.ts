@@ -109,6 +109,8 @@ export function startServerRecoveryPolling(options: {
   let cancelled = false;
   let sawDowntime = false;
   let attempts = 0;
+  let timer: number | null = null;
+  let activeController: AbortController | null = null;
   const maxAttempts = 45; // ~90s window for container rebuild/restart
 
   const poll = async () => {
@@ -116,14 +118,20 @@ export function startServerRecoveryPolling(options: {
     attempts += 1;
     options.onStatus?.(attempts);
 
+    const controller = new AbortController();
+    activeController = controller;
+    const timeoutId = window.setTimeout(() => controller.abort(), 3_000);
+
     try {
       const res = await fetch(`/api/runtime-config?t=${Date.now()}`, {
         cache: 'no-store',
-        signal: AbortSignal.timeout(3_000)
+        signal: controller.signal
       });
+      if (cancelled) return;
 
       if (res.ok) {
         const cfg = (await res.json()) as { commitSha?: string };
+        if (cancelled) return;
         const changed =
           cfg.commitSha &&
           options.previousSha &&
@@ -138,22 +146,33 @@ export function startServerRecoveryPolling(options: {
         sawDowntime = true;
       }
     } catch {
+      if (cancelled) return;
       sawDowntime = true;
+    } finally {
+      window.clearTimeout(timeoutId);
+      if (activeController === controller) {
+        activeController = null;
+      }
     }
+
+    if (cancelled) return;
 
     if (attempts >= maxAttempts) {
       options.onTimeout();
       return;
     }
 
-    if (!cancelled) {
-      window.setTimeout(poll, 2_000);
-    }
+    timer = window.setTimeout(poll, 2_000);
   };
 
-  const timer = window.setTimeout(poll, 2_500);
+  timer = window.setTimeout(poll, 2_500);
   return () => {
     cancelled = true;
-    window.clearTimeout(timer);
+    activeController?.abort();
+    activeController = null;
+    if (timer !== null) {
+      window.clearTimeout(timer);
+      timer = null;
+    }
   };
 }

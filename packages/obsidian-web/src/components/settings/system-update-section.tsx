@@ -63,14 +63,37 @@ export function SystemUpdateSection() {
   const session = useAuthStore(selectActiveSession);
   const canManageUpdates = useAuthStore(selectCanManageUpdates);
 
-  const [checkingForce, setCheckingForce] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [triggering, setTriggering] = useState(false);
-  const [activeJob, setActiveJob] = useState<UpdateJobSnapshot | null>(null);
-  const [recoveryAttempt, setRecoveryAttempt] = useState<number | null>(null);
-  const [actionError, setActionError] = useState<string | null>(null);
+  const activeScope = server?.url && session?.user.Id ? `${server.url}::${session.user.Id}` : null;
+
+  const [checkingState, setCheckingState] = useState<{ scope: string | null; seq: number } | null>(
+    null
+  );
+  const [confirmScope, setConfirmScope] = useState<string | null>(null);
+  const [triggeringState, setTriggeringState] = useState<{ scope: string | null; seq: number } | null>(
+    null
+  );
+  const [scopedJob, setScopedJob] = useState<{ scope: string | null; job: UpdateJobSnapshot } | null>(
+    null
+  );
+  const [scopedRecovery, setScopedRecovery] = useState<{
+    scope: string | null;
+    attempt: number;
+  } | null>(null);
+  const [scopedError, setScopedError] = useState<{ scope: string | null; message: string } | null>(
+    null
+  );
   const [copiedKey, setCopiedKey] = useState<'docker' | 'host' | null>(null);
   const copiedTimerRef = useRef<number | null>(null);
+  const mountedRef = useRef(true);
+  const scopeRef = useRef<string | null>(activeScope);
+  const actionSeqRef = useRef(0);
+
+  const checkingForce = checkingState !== null && checkingState.scope === activeScope;
+  const confirmOpen = confirmScope !== null && confirmScope === activeScope;
+  const triggering = triggeringState !== null && triggeringState.scope === activeScope;
+  const activeJob = scopedJob?.scope === activeScope ? scopedJob.job : null;
+  const recoveryAttempt = scopedRecovery?.scope === activeScope ? scopedRecovery.attempt : null;
+  const actionError = scopedError?.scope === activeScope ? scopedError.message : null;
 
   const queryKey = useMemo(
     () => systemUpdateQueryKey(server?.url, session?.user.Id),
@@ -78,12 +101,19 @@ export function SystemUpdateSection() {
   );
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (copiedTimerRef.current !== null) {
         window.clearTimeout(copiedTimerRef.current);
       }
     };
   }, []);
+
+  useEffect(() => {
+    scopeRef.current = activeScope;
+    actionSeqRef.current += 1;
+  }, [activeScope]);
 
   const updateQuery = useQuery({
     queryKey,
@@ -104,6 +134,8 @@ export function SystemUpdateSection() {
   useEffect(() => {
     if (!canManageUpdates || !jobRunning || effectiveJob?.state === 'restarting') return;
 
+    const targetScope = activeScope;
+    const targetQueryKey = queryKey;
     let disposed = false;
     let inFlight = false;
     const controller = new AbortController();
@@ -113,9 +145,9 @@ export function SystemUpdateSection() {
       inFlight = true;
       try {
         const fresh = await fetchSystemUpdateStatus(false, controller.signal);
-        if (disposed) return;
-        queryClient.setQueryData(queryKey, fresh);
-        setActiveJob(fresh.job);
+        if (disposed || !mountedRef.current || scopeRef.current !== targetScope) return;
+        queryClient.setQueryData(targetQueryKey, fresh);
+        setScopedJob({ scope: targetScope, job: fresh.job });
       } catch {
         // Ignore transient network errors or aborted polls cleanly.
       } finally {
@@ -128,38 +160,53 @@ export function SystemUpdateSection() {
       controller.abort();
       window.clearInterval(timer);
     };
-  }, [canManageUpdates, jobRunning, effectiveJob?.state, queryClient, queryKey]);
+  }, [canManageUpdates, jobRunning, effectiveJob?.state, queryClient, queryKey, activeScope]);
 
   // Switch to lightweight /api/runtime-config recovery polling while restarting.
   useEffect(() => {
     if (!canManageUpdates || effectiveJob?.state !== 'restarting') return;
     const prevSha = data?.build.shortSha ?? 'unknown';
+    const targetScope = activeScope;
 
     return startServerRecoveryPolling({
       previousSha: prevSha,
-      onStatus: (attempt) => setRecoveryAttempt(attempt),
+      onStatus: (attempt) => {
+        if (mountedRef.current && scopeRef.current === targetScope) {
+          setScopedRecovery({ scope: targetScope, attempt });
+        }
+      },
       onRecovered: () => {
+        if (!mountedRef.current || scopeRef.current !== targetScope) return;
         notify('Reel restarted cleanly with the latest update', { tone: 'success' });
         window.location.reload();
       },
       onTimeout: () => {
-        setRecoveryAttempt(null);
-        setActionError(
-          'Server restart is taking longer than expected. Reload once the container finishes building.'
-        );
+        if (!mountedRef.current || scopeRef.current !== targetScope) return;
+        setScopedRecovery((curr) => (curr?.scope === targetScope ? null : curr));
+        setScopedError({
+          scope: targetScope,
+          message:
+            'Server restart is taking longer than expected. Reload once the container finishes building.'
+        });
       }
     });
-  }, [canManageUpdates, effectiveJob?.state, data?.build.shortSha]);
+  }, [canManageUpdates, effectiveJob?.state, data?.build.shortSha, activeScope]);
 
   if (!canManageUpdates) return null;
 
   const handleForceCheck = async () => {
-    setCheckingForce(true);
-    setActionError(null);
+    const targetScope = activeScope;
+    const targetQueryKey = queryKey;
+    const seq = ++actionSeqRef.current;
+    setCheckingState({ scope: targetScope, seq });
+    setScopedError((curr) => (curr?.scope === targetScope ? null : curr));
     try {
       const fresh = await fetchSystemUpdateStatus(true);
-      queryClient.setQueryData(queryKey, fresh);
-      setActiveJob(fresh.job);
+      if (!mountedRef.current || scopeRef.current !== targetScope || actionSeqRef.current !== seq) {
+        return;
+      }
+      queryClient.setQueryData(targetQueryKey, fresh);
+      setScopedJob({ scope: targetScope, job: fresh.job });
       notify(
         fresh.updateAvailable
           ? 'A newer Reel update is available on GitHub'
@@ -167,28 +214,47 @@ export function SystemUpdateSection() {
         { tone: fresh.updateAvailable ? 'info' : 'success', persistent: false }
       );
     } catch (err) {
+      if (!mountedRef.current || scopeRef.current !== targetScope || actionSeqRef.current !== seq) {
+        return;
+      }
       const msg = err instanceof Error ? err.message : 'Unable to check for Reel updates.';
-      setActionError(msg);
+      setScopedError({ scope: targetScope, message: msg });
       notify(msg, { tone: 'error' });
     } finally {
-      setCheckingForce(false);
+      if (mountedRef.current) {
+        setCheckingState((curr) =>
+          curr && curr.scope === targetScope && curr.seq === seq ? null : curr
+        );
+      }
     }
   };
 
   const handleConfirmUpdate = async () => {
-    setTriggering(true);
-    setActionError(null);
+    const targetScope = activeScope;
+    const seq = ++actionSeqRef.current;
+    setTriggeringState({ scope: targetScope, seq });
+    setScopedError((curr) => (curr?.scope === targetScope ? null : curr));
     try {
       const job = await triggerSystemUpdateRequest();
-      setActiveJob(job);
-      setConfirmOpen(false);
+      if (!mountedRef.current || scopeRef.current !== targetScope || actionSeqRef.current !== seq) {
+        return;
+      }
+      setScopedJob({ scope: targetScope, job });
+      setConfirmScope((curr) => (curr === targetScope ? null : curr));
       notify(job.message || 'Reel update started', { tone: 'info' });
     } catch (err) {
+      if (!mountedRef.current || scopeRef.current !== targetScope || actionSeqRef.current !== seq) {
+        return;
+      }
       const msg = err instanceof Error ? err.message : 'Unable to start update.';
-      setActionError(msg);
+      setScopedError({ scope: targetScope, message: msg });
       notify(msg, { tone: 'error' });
     } finally {
-      setTriggering(false);
+      if (mountedRef.current) {
+        setTriggeringState((curr) =>
+          curr && curr.scope === targetScope && curr.seq === seq ? null : curr
+        );
+      }
     }
   };
 
@@ -371,8 +437,9 @@ export function SystemUpdateSection() {
                     disabled={!data.canTriggerUpdate || jobRunning}
                     loading={jobRunning}
                     onClick={() => {
-                      setActionError(null);
-                      setConfirmOpen(true);
+                      const targetScope = activeScope;
+                      setScopedError((curr) => (curr?.scope === targetScope ? null : curr));
+                      setConfirmScope(targetScope);
                     }}
                   >
                     <ArrowUpCircle className="size-3.5" aria-hidden="true" />
@@ -493,7 +560,9 @@ export function SystemUpdateSection() {
       <AlertDialog
         open={confirmOpen}
         onOpenChange={(open) => {
-          if (!triggering) setConfirmOpen(open);
+          if (!triggering) {
+            setConfirmScope(open ? activeScope : null);
+          }
         }}
       >
         <AlertDialogContent>
