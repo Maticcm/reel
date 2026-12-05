@@ -1177,3 +1177,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The DOM observer caught the mismatch before the patch and verified the title, Play, More info, and My List action labels after the patch in Chromium, Firefox, and WebKit. Two Chromium fixture tests passed. The opt-in runtime case skipped, with live data checked by the separate probe. Targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/media/hero-billboard.tsx` and `packages/obsidian-web/e2e/obsidian.spec.ts`. Agent #3 evidence includes `BH-A3-026-before` and `cycle34-after-featured-settled-568-no-preference.png`.
 - **Status** Verified and pushed as commit 31e9d7c8e831aefd8879c5d2a1743cb225fdd324 on branch codex/reel-agent3-bh-a3-026. GitHub returned the same commit for the branch tip immediately after the push.
+
+### BH-A3-027 | Keep a hovered Featured action stable
+
+- **Severity** Medium. In live Chromium, hovering More info through one rotation interval changed its destination while the pointer stayed over the link.
+- **Cause and fix** The rotation timer ignored mouse hover. It now suspends while a mouse pointer is in the Featured region and starts a fresh interval after it leaves. Explicit pause remains in effect independently.
+- **Live verified** More info held its destination through a full interval at 1440×900 and 568×320, then changed after the pointer left. No playback or account data changed.
+- **Fixture verified** The controlled-clock test failed before the patch and passed in Chromium, Firefox, and WebKit. It checks hover hold, rotation after leaving, and persistence of explicit pause. Two Chromium fixture tests passed. The opt-in runtime case skipped, with live data checked separately. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/media/hero-billboard.tsx` and `packages/obsidian-web/e2e/obsidian.spec.ts`. Agent #3 evidence includes `BH-A3-027-before` and `cycle35-after-featured-hover-1440.png`.
+- **Status** Verified and pushed as commit 9d3529dc8ad0ba63a9df47df58851c97db496a31 on branch codex/reel-agent3-bh-a3-027. GitHub returned the same commit for the branch tip immediately after the push.

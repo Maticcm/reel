@@ -1067,3 +1067,36 @@ test('full Obsidian E2E: Apple TV login, Movies/Series non-looping loads, Liquid
   expect(pageErrors).toEqual([]);
   expect(consoleErrors).toEqual([]);
 });
+
+test('holds Featured rotation while hovered and respects explicit pause after leaving', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await installMediaFixture(page);
+  await page.route(`${MEDIA_SERVER}/Items/Latest?**`, (route) =>
+    fulfillMedia(route, {
+      json: [movie, { ...movie, Id: 'second-feature', Name: 'Second Feature' }]
+    })
+  );
+  await page.goto('/');
+
+  const featured = page.getByRole('region', { name: 'Featured media' });
+  const info = featured.getByRole('link', { name: 'More info' });
+  const pause = featured.getByRole('button', { name: 'Pause featured rotation' });
+  const resume = featured.getByRole('button', { name: 'Resume featured rotation' });
+
+  await expect(info).toHaveAttribute('href', '/item/film');
+  await info.hover();
+  await page.clock.fastForward(9_200);
+  await expect(info).toHaveAttribute('href', '/item/film');
+
+  await page.mouse.move(1435, 895);
+  await page.clock.fastForward(9_200);
+  await expect(info).toHaveAttribute('href', '/item/second-feature');
+
+  await pause.click();
+  await expect(resume).toBeVisible();
+  await page.mouse.move(1435, 895);
+  await page.clock.fastForward(9_200);
+  await expect(info).toHaveAttribute('href', '/item/second-feature');
+});
