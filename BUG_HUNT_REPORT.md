@@ -42,8 +42,8 @@
 - **Stage** Investigating
 - **Scope** Live detail menu height with enlarged text in Firefox and WebKit
 - **Reserved files** None
-- **Last updated** 2026-12-05 12:50:50 +01:00
-- **Next** Measure the menu at nearby viewport heights and identify where the focused item becomes larger than the scrollport.
+- **Last updated** 2026-12-05 12:51:36 +01:00
+- **Next** Compare placements that can fit a full menu item at 422×195 with enlarged text.
 
 ## Executive summary
 
@@ -829,3 +829,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Height follow-up** At 422×195 with enlarged text, Firefox and WebKit provided only 45 and 35 px of usable menu height for a 112 px item. The label fit horizontally but required scrolling to read in full. At 100% text size the same viewport passed in live Firefox. Investigate the height limit separately.
 - **Evidence** Compare `cycle41-movie-menu-320.png` and `cycle41-movie-menu-after-320.png` in the Agent #3 evidence directory.
 - **Status** Verified and pushed as commit a52091e4e477e84f613882023572e39816159dd9 on branch codex/reel-agent3-bh-a3-031. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 42 | Live dropdown height at 200% root text size
+
+- **Live verified** At 422 px wide, the 112 px final item exceeded the Firefox and WebKit menu scrollport at every tested height from 195 through 320 px. Firefox exposed 45 to 107 px and WebKit exposed 35 to 97 px. The menu fit horizontally and Escape restored focus in every case. The Firefox check at 100% text passed at 422×195, 568×220, and 640×200. No live menu actions were executed.
+- **Evidence** Agent #3 evidence includes `cycle42-movie-menu-firefox-422-320.png` and `cycle42-movie-menu-webkit-422-195.png`.
