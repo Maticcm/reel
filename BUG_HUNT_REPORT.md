@@ -1089,3 +1089,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The regression failed before the change and passed on Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/music/music-subnav.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle23-music-search-320.png` with `cycle23-after-music-search-320.png` in the Agent #3 evidence directory.
 - **Status** Verified and pushed as commit d3647cac91119baa779070442d6de8254f6a51a0 on branch codex/reel-agent3-bh-a3-018. GitHub returned the same commit for the branch tip immediately after the push.
+
+### BH-A3-019 | Keep typing after clearing Music Search
+
+- **Severity** Medium. Activating Clear music search by keyboard removed the focused button and sent focus to the page body. The query cleared successfully, but keyboard users had to find the search field again.
+- **Cause and fix** The clear button unmounts when the raw query becomes empty. The handler now returns focus to the search input with scrolling suppressed.
+- **Live verified** At 320×568, 568×320, and 1440×900, Music Search showed real tracks for the first query and the proper no-match state for a second. Keyboard Clear returned focus to the input. Typing a fresh live query immediately brought back the track results. No account data changed.
+- **Fixture verified** The new test failed on the lost focus before the fix and passed afterward on Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/app/music/search/page.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Agent #3 evidence includes `BH-A3-019-before` and the visible input focus ring in `cycle24-after-music-clear-320.png`.
+- **Status** Verified and pushed as commit 1509731ca05e2b536874fc6f12e146b989412fe6 on branch codex/reel-agent3-bh-a3-019. GitHub returned the same commit for the branch tip immediately after the push.

@@ -60,7 +60,7 @@ function MusicSearchContent({ initialParam }: { initialParam: string }) {
       url.searchParams.delete('q');
       window.history.replaceState(null, '', url);
     }
-    inputRef.current?.focus();
+    inputRef.current?.focus({ preventScroll: true });
   };
 
   const api = useAuthStore((s) => s.getApi());

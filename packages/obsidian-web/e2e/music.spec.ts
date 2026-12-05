@@ -30,6 +30,25 @@ test('reveals the current Music section after a deep link and viewport resize', 
   await expect(selected).toBeInViewport({ ratio: 0.98 });
 });
 
+test('returns keyboard focus to Music Search after clearing the query', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await installMediaFixture(page);
+  await page.goto('/music/search');
+
+  const search = page.getByRole('textbox', { name: 'Search music library' });
+  await search.fill('first query');
+  await page.keyboard.press('Tab');
+  const clear = page.getByRole('button', { name: 'Clear music search' });
+  await expect(clear).toBeFocused();
+  await page.keyboard.press('Enter');
+
+  await expect(clear).toHaveCount(0);
+  await expect(search).toHaveValue('');
+  await expect(search).toBeFocused();
+  await page.keyboard.type('next query');
+  await expect(search).toHaveValue('next query');
+});
+
 const VISUAL_DIR = path.resolve(import.meta.dirname, '../test-results/visual');
 const PERCENT_GENRE = 'Field %2F Tape';
 const PUNCTUATED_GENRE = 'C++ / Pré-1980 100%';
