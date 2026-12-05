@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 37
+- **Cycle** Agent #3 Cycle 38
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live recommendation shelf edge layout after scrolling
+- **Scope** Live movie detail technical metadata at compact widths
 - **Reserved files** None
-- **Last updated** 2026-12-05 12:35:34 +01:00
-- **Next** Check whether the first and last cards settle fully inside the shelf and remain reachable at responsive sizes.
+- **Last updated** 2026-12-05 12:36:33 +01:00
+- **Next** Check how large audio and subtitle lists wrap and stay readable at compact and wide viewport sizes.
 
 ## Executive summary
 
@@ -792,3 +792,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The regression failed before the patch and passed in Chromium, Firefox, and WebKit. All six Chromium shelf tests passed on rerun. One initial concurrent run timed out opening a movie from the existing pointer test. The first live retest returned an unspecific assertion error, and two subsequent probes completed. Targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/media/media-carousel.tsx` and `packages/obsidian-web/e2e/carousel-interaction.spec.ts`. Compare `cycle36-recommendation-end-1440.png` and `cycle36-recommendation-after-right-1440.png` in the Agent #3 evidence directory.
 - **Status** Verified and pushed as commit db43a294497d8f54456727b14342ca15a0f1659f on branch codex/reel-agent3-bh-a3-028. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 37 | Live recommendation shelf edge layout
+
+- **Live verified** After reaching either edge of More Like This, the boundary card settled within 2 CSS px of the shelf edge at 768×1024, 1024×768, 1440×900, 1920×1080, and 3440×1440. The apparently cropped boundary card was captured during scroll animation. No persistent clipping was observed.
+- **Evidence** Agent #3 evidence includes `cycle37-recommendation-settled-right-1440.png` and the other responsive captures. No account data changed.
