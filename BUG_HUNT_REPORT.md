@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 32
-- **Claimed IDs** BH-A2-032 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 33
+- **Claimed IDs** BH-A2-033 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live integration test configuration and credential handling
+- **Scope** Live search pagination and recovery after a later request fails
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-04 23:38:13 +01:00
-- **Next** Review how opt-in live browser suites receive configuration while keeping credential values out of logs and source changes.
+- **Last updated** 2026-12-05 07:31:44 +01:00
+- **Next** Check that a later-page transport failure leaves existing results usable and provides a working recovery path.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -601,3 +601,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/media/detail/external-media-detail.tsx` and `packages/obsidian-web/src/components/__tests__/cycle16-live-regressions.test.tsx` (+2 tests).
 - **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 193/193 tests**, `pnpm build:worker` 37 JS modules). Standalone Playwright `e2e/seerr.spec.ts` passed (`10.4s`), and the live Cycle 18 audit against the configured test server (`live-cycle18-audit-a1.mjs`, exit 0) verified `/discover/movie/550`, `/movies`, `/series`, `/library/[id]`, `/music/{playlists,favorites,genre,artist,album}`, `/item/<missing>`, and Home ORBIT Not interested + Undo with `0` console errors, `0` page errors, `0` HTTP >=400 responses, `0` broken images, and `0` desktop/mobile overflow.
 - **GitHub** Fix commit `9d142a2e06f038dbb1607c562e7defdd5436691d` (`9d142a2`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #2 Cycle 32 — BH-A2-032
+
+- **Severity** P2. Verified 2026-12-05 CET.
+- **Issue and fix** The two opt-in browser suites accepted a server URL alone. Both now require a server URL, username, and password from the process environment, matching the existing live smoke test. Playwright trace, automatic screenshot, and video capture are disabled in both suites.
+- **Modified files** `packages/obsidian-web/e2e/reel-items-live.spec.ts` and `packages/obsidian-web/e2e/reel-search-live.spec.ts`.
+- **Verification** Both suites skipped with empty, URL-only, and URL-plus-user configurations. The source check verified runtime inputs in all three opt-in live suites. With the full environment supplied privately, the live search suite passed before and after synchronizing the remote branch. The Chromium search fixtures passed 7/7, plus TypeScript, targeted ESLint, and diff checks. The items suite was verified for its opt-in gate. Playback actions from that suite were outside this check.
+- **GitHub** Fix `4d22b4f371d80461e76ec7d9bf3c2f00fdae9582` pushed to `origin/main` and verified by fetching the remote branch.
