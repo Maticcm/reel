@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Core functionality, security & reliability (Directive v2)`
-- **Current cycle**: `Cycle 39 — Directive v2 Music Playback Lifecycle & MediaSession Privacy`
+- **Current cycle**: `Cycle 40 — Directive v2 Seerr Request Integrity & Route Validation`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`, `BH-75`, `BH-76`, `BH-77`, `BH-78`
-- **Next free Bug ID for any agent**: `BH-79`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`, `BH-75`, `BH-76`, `BH-77`, `BH-78`, `BH-79`
+- **Next free Bug ID for any agent**: `BH-80`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-78 fixed, verified (Vitest 48/48 files 239/239 tests + live Jellyfin /Sessions/Playing* 204 lifecycle & MediaSession cleanup on video.maticcm.com 0 errors), and pushed (2bde59c) to origin/main — ready for Cycle 40` (Updated `2026-12-05 14:43 CET`)
-- **Claimed files**: `None active (BH-78 files released)`
+- **Status**: `BH-79 fixed, verified (Vitest 48/48 files 240/240 tests + live Seerr route validation & /discover checks on video.maticcm.com 0 errors), and pushed (1b4d9b8) to origin/main — ready for Cycle 41` (Updated `2026-12-05 14:49 CET`)
+- **Claimed files**: `None active (BH-79 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -1535,3 +1535,20 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
   - *Unit/Integration (mocked `@jellyfin/sdk` session API & `MediaSession`)*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**48/48 files, 239/239 tests**), and `pnpm run build:worker` (37 JS modules) all passed.
   - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + Playwright)*: Verified `/music` and `/music/playlists` catalog rendering with `0` console, page, or `>=500` errors. Note: probing 30 live Jellyfin Audio items on `https://video.maticcm.com` returned `playable: 0` (server lacks backing audio files on disk, returning HTTP `404` on `/stream?Static=true` and `500` on `/stream.mp3`), so Playwright fulfilled ONLY `/Audio/*/universal` with a 4-second silent WAV buffer while letting real Chromium `<audio>`, store state, `MediaSession`, and live Jellyfin session calls execute end-to-end: verified live `POST /Sessions/Playing` (`204`), pause `POST /Sessions/Playing/Progress` (`IsPaused: true`, `204`), Clear Queue unmount `POST /Sessions/Playing/Stopped` (`204`), and `navigator.mediaSession.metadata === null` (`playbackState: 'none'`) with `0` console, page, or HTTP `>=500` errors.
 - **GitHub** Fix commit `2bde59c307b7ae94a74e99ec65714962e3f7b12f` (`2bde59c`) pushed to `origin/main` and verified by `git ls-remote origin refs/heads/main`.
+
+### Agent #1 Cycle 40 — BH-79
+
+- **Severity** P1 (Seerr duplicate request prevention, stale availability cleanup, and API input validation).
+- **Root causes**
+  1. `OrbitSeerrService.requestTitle` and `search` (`packages/obsidian-web/src/orbit/seerr/service.ts`) checked `tmdbId` before fetching Seerr's detail payload, but skipped checking Seerr's resolved `tvdbId` against the user's accessible Jellyfin TVDB index (`index.byTvdbSeries`), allowing duplicate Seerr requests for series matched in Jellyfin by TVDB ID only.
+  2. `OrbitSeerrService.syncUserRequests` retained stale `jellyfinItemId` and `'available'` status after access revocation or deletion in Jellyfin (`hasSyncedCatalog` without `jfId`), and never populated `downloadProgress` from active `downloadStatus` items.
+  3. `/api/orbit/seerr/title/[mediaType]/[tmdbId]` accepted `Number.parseInt` strings with trailing characters (e.g., `550abc`), and `/api/orbit/seerr/request` accepted non-integer `tmdbId` floats (`550.5`) via `Math.round`, non-array `seasons` (silently ignoring `"all"`), and out-of-range/fractional season numbers.
+- **Fix**
+  - Checked `mediaInfo?.tvdbId` in `search` and `detail.externalIds?.tvdbId ?? detail.mediaInfo?.tvdbId` via `resolveJellyfinIdForExternal` in `requestTitle` (returning HTTP `409` `alreadyAvailable` when matched).
+  - Updated `syncUserRequests` to clear stale `jellyfinItemId` and downgrade `'available'` records to `'approved'` when the user's synced catalog no longer contains the title, and computed `downloadProgress` using `extractDownloadProgress`.
+  - Tightened `/^\d{1,12}$/` safe-integer checks on `title/[mediaType]/[tmdbId]` and `request` `tmdbId`, and validated `seasons` as unique safe integers (`1..1000`).
+- **Modified files** `packages/obsidian-web/src/orbit/seerr/service.ts`, `packages/obsidian-web/src/app/api/orbit/seerr/title/[mediaType]/[tmdbId]/route.ts`, `packages/obsidian-web/src/app/api/orbit/seerr/request/route.ts`, `packages/obsidian-web/src/orbit/tests/orbit-seerr.test.ts` (+1 unit/integration test).
+- **Verification**
+  - *Unit/Integration (mocked Seerr/Jellyfin `fetch` + temporary SQLite)*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**48/48 files, 240/240 tests**), and `pnpm run build:worker` (37 JS modules) all passed. Note: TVDB duplicate request blocking and `syncUserRequests` Seerr progress sync used controlled mock `fetch` responses because Seerr is disabled on the live instance.
+  - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + Playwright)*: Verified `GET /api/orbit/seerr/title/movie/{550abc,0,12.3}` returned HTTP `400`, authenticated `POST /api/orbit/seerr/request` with live token returned HTTP `400` across 4 malformed `tmdbId`/`seasons` payloads and HTTP `403` for a valid disabled/non-admin request, and `/discover/movie/550` + `/discover/movie/550abc` rendered clean disabled/invalid states with `0` console, page, or HTTP `>=500` errors.
+- **GitHub** Fix commit `1b4d9b8727033f6f1e0dd07e2a5e8506f87dc924` (`1b4d9b8`) pushed to `origin/main` and verified by `git ls-remote origin refs/heads/main`.
