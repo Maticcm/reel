@@ -40,10 +40,10 @@
 - **Cycle** Agent #3 Cycle 51
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live Account confirmation dialog layout and Escape focus with enlarged text
+- **Scope** Live sign-out confirmation clips the focused Cancel button with enlarged text
 - **Reserved files** None
-- **Last updated** 2026-12-05 13:34:38 +01:00
-- **Next** Open the sign-out confirmation at compact heights and dismiss it without confirming.
+- **Last updated** 2026-12-05 13:35:25 +01:00
+- **Next** Compare layouts that keep Cancel visible on entry and allow the dialog text to wrap.
 
 ## Executive summary
 
@@ -970,3 +970,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The focused regression passed in Chromium, Firefox, and WebKit. All nine Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle50-settings-account-320-200.png` and `cycle50-settings-account-after-320-200.png`. The branch builds on the prior Settings reflow fixes through BH-A3-039.
 - **Status** Verified and pushed as commit 21539a006396924429102904034bc77264bee5ad on branch codex/reel-agent3-bh-a3-040. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 51 | Focused Cancel is clipped in the sign-out confirmation
+
+- **Live reproduced** With a 200% root font, opening the Account sign-out confirmation focused Cancel, but it was partially outside the dialog's visible scroll area at 320×568, 390×844, 422×195, and 568×320. At 320×568 the dialog also overflowed horizontally by 48 px. Tab reached the confirmation action and Escape restored focus to the opener at each size. At 320×568 with regular text, both buttons fit. Sign-out was never confirmed.
+- **Evidence** Agent #3 evidence includes `cycle51-account-confirmation-320-200.png` and `cycle51-account-confirmation-422-200.png`.
