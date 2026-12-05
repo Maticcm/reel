@@ -2,6 +2,7 @@ import type { VerifiedJellyfinUser } from '../core/types';
 import { normalizeServerUrl } from '../core/utilities';
 import type { OrbitRepository } from '../storage/repositories';
 import {
+  extractDownloadProgress,
   mapSeerrAvailability,
   resolveTmdbImageUrl,
   SeerrClient,
@@ -108,7 +109,11 @@ export class OrbitSeerrService {
       if (mediaType !== 'movie' && mediaType !== 'tv') return [];
       // Resolve only through this user's accessible index. Never expose a server-wide
       // Jellyfin ID or infer playback permission from Seerr's global availability.
-      const jellyfinItemId = (mediaType === 'movie' ? index.byTmdbMovie : index.byTmdbSeries).get(item.id);
+      const jellyfinItemId =
+        mediaType === 'movie'
+          ? index.byTmdbMovie.get(item.id)
+          : index.byTmdbSeries.get(item.id)
+            ?? (item.mediaInfo?.tvdbId ? index.byTvdbSeries.get(item.mediaInfo.tvdbId) : undefined);
       if (jellyfinItemId) return [];
       const availability = mapSeerrAvailability({ jellyfinItemId: null, mediaInfo: item.mediaInfo, localRequests: this.repo.getSeerrRequestsForTitle(user.serverKey, mediaType, item.id) });
       const date = item.releaseDate || item.firstAirDate;
@@ -537,6 +542,22 @@ export class OrbitSeerrService {
         : await client.getTvDetail(input.tmdbId);
     const title = (detail.title || detail.name || `TMDB ${input.tmdbId}`).trim();
     const tvdbId = detail.externalIds?.tvdbId ?? detail.mediaInfo?.tvdbId ?? null;
+    if (input.mediaType === 'tv' && tvdbId) {
+      const tvdbMatchedId = resolveJellyfinIdForExternal(
+        this.repo,
+        user.serverKey,
+        user.userId,
+        'tv',
+        input.tmdbId,
+        tvdbId
+      );
+      if (tvdbMatchedId) {
+        throw new OrbitSeerrError('This title is already available in your Jellyfin library.', 409, {
+          alreadyAvailable: true,
+          jellyfinItemId: tvdbMatchedId
+        });
+      }
+    }
 
     const existingReqs = this.repo.getSeerrRequestsForTitle(
       user.serverKey,
@@ -672,6 +693,7 @@ export class OrbitSeerrService {
     }
 
     const now = Date.now();
+    const hasSyncedCatalog = this.repo.getUserCounts(user.serverKey, user.userId).accessibleItems > 0;
     const updated: SeerrRequestRecord[] = [];
     for (const rec of records) {
       const jfId = resolveJellyfinIdForExternal(
@@ -684,6 +706,8 @@ export class OrbitSeerrService {
       const live = rec.seerrRequestId ? liveByReqId.get(rec.seerrRequestId) : undefined;
       const downloadArr = live?.media?.downloadStatus;
       const isDownloading = !jfId && Array.isArray(downloadArr) && downloadArr.length > 0;
+      const nextDownloadProgress = isDownloading ? extractDownloadProgress(downloadArr) : null;
+      const nextJellyfinItemId = jfId ?? (hasSyncedCatalog ? null : rec.jellyfinItemId);
       const nextStatus: SeerrRequestRecord['requestStatus'] = jfId
         ? 'available'
         : live?.status === 3
@@ -692,14 +716,17 @@ export class OrbitSeerrService {
             ? 'pending_approval'
             : live?.status === 2
               ? 'approved'
-              : rec.requestStatus;
+              : hasSyncedCatalog && rec.requestStatus === 'available'
+                ? 'approved'
+                : rec.requestStatus;
 
       const next: SeerrRequestRecord = {
         ...rec,
         requestStatus: nextStatus,
         mediaStatus: live?.media?.status ?? rec.mediaStatus,
         isDownloading,
-        jellyfinItemId: jfId ?? rec.jellyfinItemId,
+        downloadProgress: nextDownloadProgress,
+        jellyfinItemId: nextJellyfinItemId,
         updatedAt: now
       };
       this.repo.upsertSeerrRequest(next);

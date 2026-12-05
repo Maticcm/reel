@@ -1,8 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it } from 'vitest';
+import { NextRequest } from 'next/server';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
+import { GET as getSeerrTitleRoute } from '@/app/api/orbit/seerr/title/[mediaType]/[tmdbId]/route';
+import { POST as postSeerrRequestRoute } from '@/app/api/orbit/seerr/request/route';
+import { clearAuthVerificationCache } from '../ingestion/jellyfin-auth';
 import { closeOrbitDb, openOrbitDb } from '../storage/db';
 import { OrbitRepository } from '../storage/repositories';
 import { OrbitService } from '../learning/pipeline';
@@ -15,7 +19,9 @@ import type { VerifiedJellyfinUser } from '../core/types';
 const tempDirs: string[] = [];
 
 afterEach(() => {
+  clearAuthVerificationCache();
   closeOrbitDb();
+  vi.unstubAllGlobals();
   for (const dir of tempDirs.splice(0, tempDirs.length)) {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -759,5 +765,188 @@ describe('ORBIT x Seerr Integration (Opt-In, Encrypted Secrets, Deduplication, R
     expect(wiped.enabled).toBe(false);
     expect(wiped.baseUrl).toBe('http://new-seerr.local:5055');
     expect(wiped.hasApiKey).toBe(false);
+  });
+
+  it('BH-79: blocks TVDB-matched duplicate TV requests, clears revoked jellyfinItemId & updates downloadProgress in syncUserRequests, and enforces strict Seerr route input validation', async () => {
+    const env = makeTestEnv();
+    env.jfItems.push({
+      Id: 'jf-tvdb-show',
+      Name: 'TVDB Only Show',
+      Type: 'Series',
+      Genres: ['Drama'],
+      ProviderIds: { Tvdb: '777001' },
+      DateCreated: new Date().toISOString()
+    });
+
+    env.service.seerr.updateAdminConfig(env.adminUser, {
+      enabled: true,
+      baseUrl: 'http://seerr.local:5055',
+      apiKey: 'valid-seerr-secret-key',
+      externalRecsEnabled: true,
+      allowNonAdminRequests: true
+    });
+
+    await env.service.getHomeRecommendations(env.regularUser, 'tok-bob', {
+      forceRefresh: true,
+      fetchImpl: env.mockFetch
+    });
+
+    let createCalls = 0;
+    const tvdbFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/search?')) {
+        return new Response(
+          JSON.stringify({
+            results: [
+              {
+                id: 9955,
+                mediaType: 'tv',
+                name: 'TVDB Only Show',
+                mediaInfo: { tvdbId: 777001 }
+              },
+              {
+                id: 9956,
+                mediaType: 'tv',
+                name: 'Brand New Show'
+              }
+            ]
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/v1/tv/9955')) {
+        return new Response(
+          JSON.stringify({
+            id: 9955,
+            name: 'TVDB Only Show',
+            externalIds: { tvdbId: 777001 },
+            seasons: [{ seasonNumber: 1, name: 'Season 1' }]
+          }),
+          { status: 200 }
+        );
+      }
+      if (url.includes('/api/v1/request') && init?.method === 'POST') {
+        createCalls += 1;
+      }
+      return env.mockFetch(input, init);
+    }) as typeof fetch;
+
+    const searchRes = await env.service.seerr.search(env.regularUser, 'Show', tvdbFetch);
+    expect(searchRes.items.some((item) => item.tmdbId === 9955)).toBe(false);
+    expect(searchRes.items.some((item) => item.tmdbId === 9956)).toBe(true);
+
+    await expect(
+      env.service.seerr.requestTitle(env.regularUser, { mediaType: 'tv', tmdbId: 9955, seasons: [1] }, tvdbFetch)
+    ).rejects.toMatchObject({
+      statusCode: 409,
+      extra: expect.objectContaining({ alreadyAvailable: true, jellyfinItemId: 'jf-tvdb-show' })
+    });
+    expect(createCalls).toBe(0);
+
+    // syncUserRequests clears stale jellyfinItemId when removed/revoked from catalog and syncs downloadProgress
+    env.repo.upsertSeerrRequest({
+      serverKey: env.regularUser.serverKey,
+      userId: env.regularUser.userId,
+      mediaType: 'movie',
+      tmdbId: 8801,
+      seasonsKey: 'movie',
+      seerrRequestId: 501,
+      seerrMediaId: 601,
+      title: 'Revoked Film',
+      seasons: [],
+      requestStatus: 'available',
+      mediaStatus: 5,
+      isDownloading: false,
+      downloadProgress: null,
+      jellyfinItemId: 'jf-removed',
+      isAutoRequested: false,
+      requestedAt: Date.now() - 10_000,
+      updatedAt: Date.now() - 10_000
+    });
+    env.repo.upsertSeerrRequest({
+      serverKey: env.regularUser.serverKey,
+      userId: env.regularUser.userId,
+      mediaType: 'movie',
+      tmdbId: 8802,
+      seasonsKey: 'movie',
+      seerrRequestId: 502,
+      seerrMediaId: 602,
+      title: 'Active Download',
+      seasons: [],
+      requestStatus: 'approved',
+      mediaStatus: 3,
+      isDownloading: false,
+      downloadProgress: null,
+      jellyfinItemId: null,
+      isAutoRequested: false,
+      requestedAt: Date.now() - 10_000,
+      updatedAt: Date.now() - 10_000
+    });
+
+    const syncFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/request?')) {
+        return new Response(
+          JSON.stringify({
+            results: [
+              {
+                id: 502,
+                status: 2,
+                media: { status: 3, downloadStatus: [{ size: 1000, sizeLeft: 250 }] }
+              }
+            ]
+          }),
+          { status: 200 }
+        );
+      }
+      return env.mockFetch(input, init);
+    }) as typeof fetch;
+
+    const synced = await env.service.seerr.syncUserRequests(env.regularUser, syncFetch);
+    const revokedRec = synced.find((r) => r.tmdbId === 8801);
+    const downloadingRec = synced.find((r) => r.tmdbId === 8802);
+    expect(revokedRec?.jellyfinItemId).toBeNull();
+    expect(revokedRec?.requestStatus).toBe('approved');
+    expect(downloadingRec?.isDownloading).toBe(true);
+    expect(downloadingRec?.downloadProgress).toBe(75);
+
+    // Route-level strict tmdbId and seasons validation
+    for (const badId of ['550abc', '0', '12.3']) {
+      const res = await getSeerrTitleRoute(
+        new NextRequest(`https://reel.example.test/api/orbit/seerr/title/movie/${badId}`),
+        { params: Promise.resolve({ mediaType: 'movie', tmdbId: badId }) }
+      );
+      expect(res.status, badId).toBe(400);
+    }
+
+    vi.stubGlobal('fetch', (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.endsWith('/Users/Me')) {
+        return Response.json({ Id: 'user-2', Name: 'Bob', Policy: { IsAdministrator: false } });
+      }
+      if (url.endsWith('/System/Info/Public')) {
+        return Response.json({ Id: 'srv-seerr-1', ServerName: 'Home' });
+      }
+      return env.mockFetch(input, init);
+    }) as typeof fetch);
+    for (const badBody of [
+      { mediaType: 'movie', tmdbId: 550.5 },
+      { mediaType: 'movie', tmdbId: '550abc' },
+      { mediaType: 'tv', tmdbId: 1399, seasons: 'all' },
+      { mediaType: 'tv', tmdbId: 1399, seasons: [1.5] }
+    ]) {
+      const res = await postSeerrRequestRoute(
+        new NextRequest('https://reel.example.test/api/orbit/seerr/request', {
+          method: 'POST',
+          headers: {
+            'X-Obsidian-Server': 'https://jf.local',
+            Authorization: 'Bearer tok-valid',
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(badBody)
+        })
+      );
+      expect(res.status, JSON.stringify(badBody)).toBe(400);
+    }
   });
 });

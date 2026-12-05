@@ -15,8 +15,11 @@ export async function GET(
     if (mediaType !== 'movie' && mediaType !== 'tv') {
       return jsonNoStore({ error: 'Invalid mediaType.' }, 400);
     }
-    const idNum = Number.parseInt(tmdbId, 10);
-    if (!Number.isFinite(idNum) || idNum <= 0) {
+    if (!/^\d{1,12}$/.test(tmdbId)) {
+      return jsonNoStore({ error: 'Invalid tmdbId.' }, 400);
+    }
+    const idNum = Number(tmdbId);
+    if (!Number.isSafeInteger(idNum) || idNum <= 0) {
       return jsonNoStore({ error: 'Invalid tmdbId.' }, 400);
     }
 
