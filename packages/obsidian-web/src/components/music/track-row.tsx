@@ -147,7 +147,7 @@ export function TrackRow({
     <>
       <div
         className={cn(
-          'group flex items-center gap-3 rounded-[var(--radius-control)] border px-3 py-2 transition-colors duration-150',
+          '@container group flex items-center gap-2 rounded-[var(--radius-control)] border px-2 py-2 transition-colors duration-150 sm:gap-3 sm:px-3',
           isActive
             ? 'border-accent/40 bg-accent/12'
             : 'border-transparent hover:border-white/10 hover:bg-white/[0.05]'
@@ -184,7 +184,7 @@ export function TrackRow({
         </Button>
 
         {showArtwork ? (
-          <div className="size-10 shrink-0 overflow-hidden rounded-md bg-surface obsidian-img-outline">
+          <div className="hidden size-10 shrink-0 overflow-hidden rounded-md bg-surface obsidian-img-outline @[19rem]:block">
             <JellyfinImage
               src={art.url}
               blurhash={art.blurhash}
@@ -202,7 +202,7 @@ export function TrackRow({
             type="button"
             onClick={handleRowPlay}
             className={cn(
-              'block max-w-full truncate text-left text-sm font-medium transition-colors active:scale-[0.99] cursor-pointer',
+              'block max-w-full whitespace-normal text-start text-sm font-medium [overflow-wrap:anywhere] transition-colors active:scale-[0.99] cursor-pointer @[24rem]:truncate',
               isActive ? 'text-accent' : 'text-text-primary hover:text-accent'
             )}
           >

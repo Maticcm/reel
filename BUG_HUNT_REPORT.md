@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 29
+- **Claimed IDs** BH-A3-022
+- **Stage** Verified and preparing the GitHub push
+- **Scope** Compact track rows clip the primary title
+- **Reserved files** packages/obsidian-web/src/components/music/track-row.tsx, packages/obsidian-web/e2e/music.spec.ts
+- **Last updated** 2026-12-05 12:10:16 +01:00
+- **Next** Push the independently verified fix and update its report entry.
 
 ## Executive summary
 
@@ -717,3 +717,13 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/player/video-player.tsx` and `packages/obsidian-web/src/components/__tests__/video-player.test.tsx` (+1 test).
 - **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 215/215 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-bh72-cycle33-a1.mjs`, exit 0) set `1.5×`, volume `0.5`, and `muted: true` on `2 Fast 2 Furious`, switched to **Compatibility Transcode** (`master.m3u8` HLS) and confirmed `playbackRate: 1.5`, `defaultPlaybackRate: 1.5`, `volume: 0.5`, and `muted: true` persisted across reload, verified paused `seeked` immediately synced `Seek timeline` `aria-valuenow` (`>=93`), verified Chapters & Queue Chapter 2 seek and Aspect ratio cycling (`Fit (Original)` -> `Fill Screen` -> `Cinema Zoom` -> `Fit`), navigated via SPA through `Series` -> `9-1-1: Lone Star` to a second `/watch/[id]` route and confirmed remounted `<VideoPlayer>` retained `1.5×`, `volume: 0.5`, and `muted: true`, with `0` console errors, `0` page errors, `0` HTTP `>=400` responses, and full `UserData` restoration in `finally`.
 - **GitHub** Fix commit `41f3d72f20eb47c7bf0bc9adb73bed14b8e80ef9` (`41f3d72`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### BH-A3-022 | Keep Popular Songs track titles readable at compact widths
+
+- **Severity** High, compact layout. At 320×568 in Chromium, all eight Popular Songs title buttons measured 18 CSS px wide. Open an artist, scroll to Popular Songs, and compare the title beside the row's artwork and control buttons. Even the shortest title clipped.
+- **Cause and fix** Track rows allocated fixed space to artwork and three controls. At compact widths, the remaining space could not hold a recognizable title. The row now uses its container width to hide the thumbnail when space is tight and allows the title to wrap in compact rows. Playback, favorite, and menu controls retain their sizes.
+- **Live verified** All eight sampled titles fit with no horizontal page overflow at 320×568, 375×667, 390×844, 430×932, 568×320, 640×450, 768×1024, 1440×900, 3440×1440, and 3840×2160. See All and Show Less kept keyboard focus and the expected row count. The mirrored Popular Songs region kept its controls clear of the title at 320 and 1440 CSS px.
+- **Limits** The 640×450 viewport approximated the layout dimensions of a 1280×900 window at 200% zoom. Actual browser zoom and translated text were outside this check. No playback or account changes were triggered.
+- **Fixture verified** The 320 px regression failed before the patch and passed on Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/music/track-row.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle29-artist-tracks-320.png` and `cycle29-after-artist-tracks-320.png` in the Agent #3 evidence directory.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-022`.
