@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 27
-- **Claimed IDs** BH-A3-021
-- **Stage** Verified and preparing the GitHub push
-- **Scope** Track menu loses focus after Add to Playlist closes
-- **Reserved files** packages/obsidian-web/src/components/music/track-row.tsx, packages/obsidian-web/src/components/music/add-to-playlist-dialog.tsx, packages/obsidian-web/e2e/music.spec.ts
-- **Last updated** 2026-12-05 07:35:11 +01:00
-- **Next** Push the independently verified fix and update its report entry.
+- **Cycle** Agent #3 Cycle 28
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live track menu navigation to artist details
+- **Reserved files** None
+- **Last updated** 2026-12-05 07:35:28 +01:00
+- **Next** Check navigation from a track menu to the live artist and browser Back to its original album position.
 
 ## Executive summary
 
@@ -617,4 +617,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Add to Playlist opened via keyboard and restored focus to the same track button at 320×568, 568×320, 768×1024, and 1440×900. The dialog fit each viewport. No playlist changes were submitted.
 - **Fixture verified** A longer menu exit animation made the focus loss reproducible before the change. The new test checks Escape and Close, and verifies the album-wide direct trigger. It passed in Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/music/track-row.tsx`, `packages/obsidian-web/src/components/music/add-to-playlist-dialog.tsx`, and `packages/obsidian-web/e2e/music.spec.ts`. Agent #3 evidence includes `BH-A3-021-before` and `cycle27-after-playlist-focus-1440.png`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-021`.
+- **Status** Verified and pushed as commit 5fc8b9767f33eea71456f5126521827bc5744ecd on branch codex/reel-agent3-bh-a3-021. GitHub returned the same commit for the branch tip immediately after the push.
