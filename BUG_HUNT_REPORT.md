@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 43
-- **Claimed IDs** BH-A2-043 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 44
+- **Claimed IDs** BH-A2-044 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live music queue persistence without starting playback
+- **Scope** Keyboard focus after clearing an isolated music queue
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:35:55 +01:00
-- **Next** Add tracks to an isolated local queue and check that order and selection survive reload without playback or shared account writes.
+- **Last updated** 2026-12-05 12:42:28 +01:00
+- **Next** Clear a nonplaying local queue and verify that the empty drawer and return focus remain keyboard-accessible.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -801,3 +801,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/search/search-experience.tsx` and `packages/obsidian-web/e2e/reel-search.spec.ts`.
 - **Verification** The fixture and live Jellyfin browser probe reproduced lost focus before the fix. Afterward the live run verified adjacent, last-entry, and clear-all focus behavior. All 10 Chromium search cases and both focused Firefox and WebKit checks passed, including persistence across reload in the fixture. TypeScript, targeted ESLint, and diff checks passed.
 - **GitHub** Fix `8648136e4ec7d50ceeb0639a7005aad93d2a4080` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 43 — BH-A2-043
+
+- **Severity** P3. Reproduced 2026-12-05 CET.
+- **Reproduction and cause** Add several tracks without playing them, open the queue, and activate Move up with Enter until the track reaches the first position. Once the row settles, the native disabled state removes focus from the reorder button.
+- **Fix** Mark unavailable directions through aria-disabled, exclude them from sequential Tab navigation, and ignore activation there. An already focused reorder control remains focused as the row reaches either end.
+- **Modified files** `packages/obsidian-web/src/components/music/queue-drawer.tsx` and `packages/obsidian-web/e2e/music.spec.ts`.
+- **Verification** The fixture and live Chromium reproduced lost focus before the fix. Afterward the live run kept focus at the boundary, preserved three reordered tracks and the selected track after reload, and made zero audio requests. All four Chromium music cases and both focused Firefox and WebKit checks passed. The Firefox runner initially crashed while resolving a role-based queue-order locator; reading the same ordered button labels directly from the dialog passed on rerun. Seven music store unit tests, TypeScript, targeted ESLint, and diff checks passed.
+- **GitHub** Fix `d29708ca8eff0c260c6f18b18c0b4c95c507a71b` pushed to `origin/main` and verified by fetching the remote branch.
