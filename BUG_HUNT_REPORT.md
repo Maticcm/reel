@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Core functionality, security & reliability (Directive v2)`
-- **Current cycle**: `Cycle 37 — Directive v2 Playback & Session Recovery`
+- **Current cycle**: `Cycle 38 — Directive v2 Auth Trust-Boundary & SSRF Hardening`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`, `BH-75`, `BH-76`
-- **Next free Bug ID for any agent**: `BH-77`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`, `BH-75`, `BH-76`, `BH-77`
+- **Next free Bug ID for any agent**: `BH-78`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-76 fixed, verified (Vitest 48/48 files 234/234 tests + live 1920p direct->HLS 120s transcode switch & 401 session-expiry redirect on video.maticcm.com 0 errors), and pushed (c1ed0d3) to origin/main — ready for Cycle 38` (Updated `2026-12-05 14:26 CET`)
-- **Claimed files**: `None active (BH-76 files released)`
+- **Status**: `BH-77 fixed, verified (Vitest 48/48 files 237/237 tests + live allowServerSelection=false persisted-auth scrub, SSRF IPv6/0.0.0.0/8 rejection, and updater 401 header on video.maticcm.com 0 errors), and pushed (88f93cc) to origin/main — ready for Cycle 39` (Updated `2026-12-05 14:37 CET`)
+- **Claimed files**: `None active (BH-77 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -1502,3 +1502,20 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
   - *Unit/Integration (mocked `hls.js`, `fetch`, and `auth-store`)*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**48/48 files, 234/234 tests**), and `pnpm run build:worker` (37 JS modules) all passed. Note: transient HLS `NETWORK_ERROR` `startLoad()` retries and `onEnded` completion reporting were verified via mocked `hls.js`/jsdom media events.
   - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + Playwright)*: Verified invalid Bearer token on `GET /api/recommendations` returns HTTP `401` with `X-Obsidian-Auth-Expired: 1`, 1920p direct playback at `t=120s` and live compatibility transcode switch to HLS (`master.m3u8`) resumed cleanly at `120s` (`1920px`), and an injected ORBIT `401` + `X-Obsidian-Auth-Expired: 1` response cleanly revoked the session and redirected to `/login` with the expired-session prompt (`0` console, page, or HTTP `>=500` errors; item `UserData` restored in `finally`).
 - **GitHub** Fix commit `c1ed0d37b764ea9a99c6219caedea3ee2bc6a4dd` (`c1ed0d3`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #1 Cycle 38 — BH-77
+
+- **Severity** P1 (Deployment server-selection enforcement, SSRF defense-in-depth, and admin session-expiry UX).
+- **Root causes**
+  1. `useAuthStore` (`packages/obsidian-web/src/store/auth-store.ts`) only defaulted `activeServerUrl` on clean boots and hid the login server switcher in UI when `allowServerSelection === false`. Previously persisted `servers`, `sessions`, and `activeServerUrl` pointing to a disallowed Jellyfin host stayed active across fast-boot and cold-boot, and programmatic `connectServer()` calls were never checked against `runtimeConfig.defaultServerUrls`.
+  2. `normalizeServerUrl` (`packages/obsidian-web/src/orbit/core/utilities.ts`) relied on narrow regex literals (`host === '0.0.0.0'` and unexpanded `::ffff:...`) to block metadata/unspecified targets, letting Node `URL`-canonicalized hex IPv6-mapped (`[::ffff:0:0]`, `[::ffff:a9fe:a9fe]`), SIIT (`[::ffff:0:a9fe:a9fe]`), IPv4-compatible (`[::169.254.169.254]`), NAT64 (`[64:ff9b::169.254.169.254]`, `[64:ff9b:1::169.254.169.254]`), IPv6 zone-ID, and `0.0.0.0/8` (`0.1.2.3`) addresses bypass validation while keeping homelab IPs untouched.
+  3. `fetchSystemUpdateStatus` and `triggerSystemUpdateRequest` (`packages/obsidian-web/src/lib/system/update-client.ts`) did not invoke `reportUnauthorizedSession` on HTTP `401` responses carrying `X-Obsidian-Auth-Expired: 1`.
+- **Fix**
+  - Added `canonicalizeServerUrl`, `filterPersistedByRuntimeConfig`, and `enforceServerSelectionPolicy` in `useAuthStore` so returning clients (fast-boot and cold-boot) scrub disallowed servers/sessions from memory and `localStorage`, disconnect stale sockets/API caches when `activeServerUrl` changes, fall back to `defaultServerUrls[0]`, and block disallowed `connectServer` attempts before probing.
+  - Replaced regex host checks in `normalizeServerUrl` with structured IPv4 octet (`0.0.0.0/8`, `169.254.0.0/16`, `100.100.100.200`) and full IPv6 hextet parsing (`::`, `fe80::/10`, `fd00:ec2::254`, IPv6 zone IDs, and embedded-IPv4 inspection across `::ffff:0:0/96`, SIIT `::ffff:0:0:0/96`, `::/96` excluding `::1`, `64:ff9b::/96`, and `64:ff9b:1::/48`) while preserving loopback `[::1]`, RFC1918/CGNAT, ULA `[fd12:3456:789a::1]`, and mapped LAN hosts.
+  - Wired `notifyIfAuthExpired` in `update-client.ts` to call `reportUnauthorizedSession` only when `/api/system/update` returns HTTP `401` with `X-Obsidian-Auth-Expired: 1`.
+- **Modified files** `packages/obsidian-web/src/store/auth-store.ts`, `packages/obsidian-web/src/orbit/core/utilities.ts`, `packages/obsidian-web/src/lib/system/update-client.ts`, `packages/obsidian-web/src/store/__tests__/auth-verification.test.ts` (+1 unit test), `packages/obsidian-web/src/orbit/tests/orbit-storage-security.test.ts` (+1 unit test), `packages/obsidian-web/src/components/__tests__/system-update-section.test.tsx` (+1 unit test).
+- **Verification**
+  - *Unit/Integration (mocked Jellyfin probe/fetch)*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**48/48 files, 237/237 tests**), and `pnpm run build:worker` (37 JS modules) all passed. Note: admin updater `401` callback verification used mocked `fetch` (`test` account on the live server is non-admin).
+  - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` with `REEL_ALLOW_SERVER_SELECTION=false` + fresh SQLite + Playwright)*: Verified `/api/runtime-config` lock flag, HTTP `401` server-header rejection across 4 IPv6/NAT64/`0.0.0.0/8` SSRF payloads, HTTP `401` + `X-Obsidian-Auth-Expired: 1` on `/api/system/update` with invalid token, automatic scrubbing of seeded disallowed persisted server/session into `/login` with no `"Servers"` button, live `test` sign-in to `/` with 5 ORBIT shelves, and clean warm fast-boot reload (`0` console, page, or HTTP `>=500` errors).
+- **GitHub** Fix commit `88f93cc0bbdcba46c5f95fa279711d5c3bc642d6` (`88f93cc`) pushed to `origin/main` and verified by `git ls-remote origin refs/heads/main`.
