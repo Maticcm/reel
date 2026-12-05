@@ -132,10 +132,12 @@ function ArtistDetailContent({ artistId }: { artistId: string }) {
     if (!api || !userId || !artist.Id) return;
     try {
       const mix = await fetchInstantMix(api, userId, artist.Id, 25);
-      if (mix.length > 0) {
-        playQueue(mix, 0);
-        notify(`Started ${artist.Name} Radio`, { tone: 'info', persistent: false });
+      if (mix.length === 0) {
+        notify('No tracks available for Artist Radio.');
+        return;
       }
+      playQueue(mix, 0);
+      notify(`Started ${artist.Name} Radio`, { tone: 'info', persistent: false });
     } catch {
       notify('Unable to start artist radio right now.', { tone: 'error', persistent: false });
     }

@@ -142,10 +142,12 @@ function AlbumDetailContent({ albumId }: { albumId: string }) {
     if (!api || !userId || !album.Id) return;
     try {
       const mix = await fetchInstantMix(api, userId, album.Id, 25);
-      if (mix.length > 0) {
-        playQueue(mix, 0);
-        notify(`Started Instant Mix from "${album.Name}"`, { tone: 'info', persistent: false });
+      if (mix.length === 0) {
+        notify('No tracks available for this Instant Mix.');
+        return;
       }
+      playQueue(mix, 0);
+      notify(`Started Instant Mix from "${album.Name}"`, { tone: 'info', persistent: false });
     } catch {
       notify('Unable to create Instant Mix for this album.', { tone: 'error', persistent: false });
     }

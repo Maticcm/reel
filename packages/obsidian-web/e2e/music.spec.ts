@@ -836,6 +836,57 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
     }
   });
 
+  test('announces empty mixes without replacing the paused music queue', async ({ page }) => {
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.route((url) => url.origin === mock.url && /^\/Items\/[^/]+\/InstantMix$/.test(url.pathname), (route) => route.fulfill({
+        json: { Items: [], TotalRecordCount: 0 }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music/album/album-double');
+
+      const tracks = ['Submerged Mirror', 'Telemetry One'];
+      for (const track of tracks) {
+        await page.getByRole('button', { name: `More actions for ${track}`, exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Add to Queue', exact: true }).click();
+      }
+      const mini = page.getByTestId('music-mini-player');
+      const paused = mini.getByRole('button', { name: 'Play music', exact: true });
+      const announcement = page.locator('[role="status"][aria-live="polite"]');
+      const notice = async (label: string, message: string) => {
+        const action = page.getByRole('button', { name: label, exact: true });
+        await action.press('Enter');
+        await expect(page.locator('p').filter({ hasText: message })).toBeVisible();
+        await expect(announcement.filter({ hasText: message })).toHaveText(message);
+        await expect(action).toBeFocused();
+        await expect(paused).toBeVisible();
+        await expect(mini.getByText('Submerged Mirror', { exact: true })).toBeVisible();
+      };
+
+      await notice('Instant Mix', 'No tracks available for this Instant Mix.');
+      await page.getByRole('link', { name: 'Kinetix Echo', exact: true }).click();
+      await notice('Artist Radio', 'No tracks available for Artist Radio.');
+
+      await mini.getByRole('button', { name: 'Open music queue' }).click();
+      const queue = page.getByRole('dialog', { name: 'Up Next Queue' });
+      await expect(queue.getByRole('button', { name: /^Play .* from queue$/ })).toHaveCount(tracks.length);
+      const queuedTracks = await queue.evaluate((panel) =>
+        Array.from(panel.querySelectorAll('button[aria-label^="Play "][aria-label$=" from queue"]'),
+          (button) => button.getAttribute('aria-label'))
+      );
+      expect(queuedTracks).toEqual(tracks.map((track) => `Play ${track} from queue`));
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('waits for one playlist move before accepting another', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     const moveStarted = Promise.withResolvers<void>();
