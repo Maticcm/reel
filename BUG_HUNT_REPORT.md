@@ -1223,3 +1223,32 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** Before the patch the new regression found two copies of the title. Afterward the case passed in Chromium, Firefox, and WebKit, covering the title, timestamp, and chapter URL. All 26 Chromium media detail cases, targeted ESLint, TypeScript, and staged whitespace checks passed.
 - **Evidence** Compare `cycle40-chapter-gallery-0.png` and `cycle40-chapter-gallery-after-0.png` in the Agent #3 evidence directory.
 - **Status** Verified and pushed as commit 7a08defd4ede874155b0370a14a4663887cc7318 on branch codex/reel-agent3-bh-a3-030. GitHub returned the same commit for the branch tip immediately after the push.
+
+### BH-A3-031 | Keep enlarged dropdown labels inside narrow viewports
+
+- **Severity** Medium. In a live movie, double the root font size and open More actions at 320×568 or 422×195. The menu extends beyond the right edge, clipping labels and their focus indicators. The 320×568 fixture exposed only 66% of the menu.
+- **Cause and fix** A fixed 14 rem minimum overrode the viewport maximum when the root font grew. Limit both sizing bounds to Radix's available width and limit item side padding on narrow screens so long labels can wrap without overflowing.
+- **Live verified** At 200% root text size Chromium fit the menu and the last focused item at 320×568, 568×320, 422×195, and 720×450. Escape restored the trigger at each size. Firefox and WebKit also fit the menu horizontally and restored focus. No live menu actions were executed.
+- **Fixture verified** The original Chromium fixture failed on bounds. The final regression passed in Chromium, Firefox, and WebKit. All 30 Chromium media-detail and music tests, TypeScript, targeted ESLint, production build, and staged whitespace checks passed.
+- **Height follow-up** At 422×195 with enlarged text, Firefox and WebKit provided only 45 and 35 px of usable menu height for a 112 px item. The label fit horizontally but required scrolling to read in full. At 100% text size the same viewport passed in live Firefox. Investigate the height limit separately.
+- **Evidence** Compare `cycle41-movie-menu-320.png` and `cycle41-movie-menu-after-320.png` in the Agent #3 evidence directory.
+- **Status** Verified and pushed as commit a52091e4e477e84f613882023572e39816159dd9 on branch codex/reel-agent3-bh-a3-031. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 42 | Live dropdown height at 200% root text size
+
+- **Live verified** At 422 px wide, the 112 px final item exceeded the Firefox and WebKit menu scrollport at every tested height from 195 through 320 px. Firefox exposed 45 to 107 px and WebKit exposed 35 to 97 px. The menu fit horizontally and Escape restored focus in every case. The Firefox check at 100% text passed at 422×195, 568×220, and 640×200. No live menu actions were executed.
+- **Evidence** Agent #3 evidence includes `cycle42-movie-menu-firefox-422-320.png` and `cycle42-movie-menu-webkit-422-195.png`.
+
+### BH-A3-032 | Keep detail menu items readable in short viewports
+
+- **Severity** Medium. With 200% root text size at 422 px wide and 195 to 320 px high, the final focused movie action was taller than the Firefox and WebKit menu scrollport. At 422×195 the scrollport showed 45 px in Firefox and 35 px in WebKit against a 112 px row.
+- **Fix** When a row cannot fit above or below the More actions trigger and there is enough room beside it, use a side placement with the available vertical space. As the menu resizes, scroll the focused item within the menu to keep it visible. The menu continues to use its original positioning when rows fit.
+- **Live verified** At 200% root text size in Firefox and WebKit, the final focused item was visible at all five tested heights from 195 to 320 px at 422 px wide. The 195 px viewport had a 161 px menu scrollport. Escape restored focus without executing a live action. An earlier headless WebKit probe occasionally opened the menu offscreen when pressing Enter on a trigger without first bringing it onscreen. The repeat brought the trigger into view before activating it.
+- **Fixture verified** Before the fix, only 41% of the final item was visible in the Firefox case. The opening and resize-while-open regressions passed in Chromium, Firefox, and WebKit. All 27 Chromium media-detail cases, targeted ESLint, TypeScript, production build, and staged whitespace checks passed.
+- **Evidence** Compare `cycle42-movie-menu-webkit-422-195.png` with `cycle42-movie-menu-after-webkit-422-195.png`. The topic branch builds on BH-A3-031 for the width fix.
+- **Status** Verified and pushed as commit 393ba758e04aa306f1f184a6b40eabfcafaa1163 on branch codex/reel-agent3-bh-a3-032. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 43 | Technical specifications sheet reflow lead
+
+- **Live reproduced** Keyboard opening and Escape restored focus at all four checked sizes with a 200% root font. At 320×568 the settled sheet had 53 px of internal horizontal overflow and 26 of 27 track labels were clipped. Truncation also occurred at 422×195, 568×320, and 720×450. The sheet exterior stayed within the viewport. No account data changed.
+- **Evidence** Agent #3 evidence includes `cycle43-technical-sheet-settled-320.png`. Investigate the container grid and track label wrapping.

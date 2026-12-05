@@ -939,7 +939,13 @@ video.obsidian-video[data-reel-captions-custom="true"]::cue {
 }
 [data-slot="select-content"] { max-height: min(22rem, var(--radix-select-content-available-height)); max-width: calc(100vw - 2rem); }
 [data-slot="popover-content"] { max-height: min(70dvh, var(--radix-popover-content-available-height)); max-width: calc(100vw - 2rem); }
-[data-slot="dropdown-menu-content"] { max-height: min(75dvh, var(--radix-dropdown-menu-content-available-height)); max-width: calc(100vw - 2rem); }
+[data-slot="dropdown-menu-content"] {
+  --reel-dropdown-max-width: var(--radix-dropdown-menu-content-available-width, calc(100vw - 2rem));
+  min-width: min(14rem, var(--reel-dropdown-max-width));
+  max-width: var(--reel-dropdown-max-width);
+  max-height: min(75dvh, var(--radix-dropdown-menu-content-available-height));
+  overflow-wrap: anywhere;
+}
 [data-slot="tooltip-content"] { max-width: min(20rem, calc(100vw - 2rem)); }
 [data-slot="dialog-content"], [data-slot="sheet-content"] { scroll-padding-block: 1.5rem; }
 [data-slot="sheet-content"] { padding-bottom: max(1.5rem, env(safe-area-inset-bottom)); }
