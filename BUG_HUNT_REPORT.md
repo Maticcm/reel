@@ -1205,3 +1205,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live verified** A 51-character audio value and a 562-character subtitles value wrapped within Playback details at 320×568, 568×320, 768×1024, and 1440×900. There was zero measured horizontal text or page overflow. At 320 px the subtitles value used 16 lines.
 - **Evidence** Agent #3 evidence includes `cycle38-technical-320.png` and the other responsive captures. No account data changed.
+
+### BH-A3-029 | Keep the chapter card visible during keyboard navigation
+
+- **Severity** Medium. In a live movie with 24 chapters, Tab reached links with clipped focus outlines. At 320×568, four of the first eight focused cards had centers outside the hit-testable area, and a card clipped by up to 189 CSS px after the scroll settled.
+- **Cause and fix** The chapter rail clipped the surrounding outline and native focus scrolling sometimes left a card mostly outside the visible rail. Add space for the outline and bring keyboard-focused links into view using the same focus treatment as the cast strip.
+- **Live verified** In Chromium, all 24 focused cards were fully visible at 320×568, 568×320, 768×1024, and 1440×900. Each card center was hit-testable, and its horizontal and top outline edges showed zero measured clipping. No playback started or account data changed.
+- **Fixture verified** The regression failed before the patch and passed in Chromium, Firefox, and WebKit. All 26 Chromium media detail tests, including the automated accessibility audit and visual snapshots, passed. Targeted ESLint, TypeScript, and the production build passed. WebKit exercised programmatic focus because its Playwright port skips links in its default Tab order. A screen-reader walkthrough was not run.
+- **Evidence** Compare `cycle39-chapter-focus-320-2.png` and `cycle39-chapter-focus-after-320-2.png` in the Agent #3 evidence directory.
+- **Status** Verified and pushed as commit 5fe026f818fabfd51212eddce14666b144586085 on branch codex/reel-agent3-bh-a3-029. GitHub returned the same commit for the branch tip immediately after the push.
