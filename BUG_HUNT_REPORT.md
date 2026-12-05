@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 48
-- **Claimed IDs** BH-A2-048 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 49
+- **Claimed IDs** BH-A2-049 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live Artist discography navigation and keyboard access
+- **Scope** Live album overview readability and keyboard access
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:54:13 +01:00
-- **Next** Open a live artist from Music and check that all discography and biography controls remain reachable with the keyboard.
+- **Last updated** 2026-12-05 12:57:08 +01:00
+- **Next** Sample live album pages at a narrow viewport and check whether full album notes can be reached.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -846,3 +846,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** `packages/obsidian-web/src/lib/jellyfin/music-queries.ts` returns the successful section and identifies the failed section. `packages/obsidian-web/src/app/music/genre/[name]/page.tsx` provides Retry, keeps available content and its playback controls, and reserves the empty state for successful requests.
 - **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies album-only and song-only failures, control availability, Retry, and Back. The live Chromium test preserved both songs and Play Genre during the injected album outage and restored Albums on Retry. Seven Chromium music tests, the focused Firefox and WebKit checks, nine unit tests, TypeScript, ESLint, and diff checks passed.
 - **Status** Fix `65780a7631a03600c587af1bdbc399f8e901781d` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 48 — BH-A2-048
+
+- **Severity** Medium. Long artist biographies were clipped with no way to reveal the remaining text.
+- **Discovered** 2026-12-05 12:55 CET. Open an artist with a long overview at 390 × 844. The fixture measured 60 pixels of visible biography text with additional content clipped and no disclosure. Five catalog artists inspected before fault reproduction had no overview in their live responses.
+- **Root cause** The artist page applied a permanent three-line clamp to the only biography element.
+- **Fix** `packages/obsidian-web/src/app/music/artist/[id]/page.tsx` provides a native, collapsed Biography disclosure with keyboard focus styling and displays the full overview when open.
+- **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies Tab reaches the disclosure, Enter reveals the full text without clipping, and Space closes it while focus stays on the control. Eight Chromium music cases, the focused Firefox and WebKit checks, five supporting unit tests, TypeScript, ESLint, and diff checks passed. An authenticated Chromium probe also verified keyboard interaction with a synthetic biography added to one real artist response in the test browser. No catalog data was changed.
+- **Status** Fix `7670f37ab3a74689030762f3a3d88498e8c85820` pushed to `origin/main` and verified by fetching the remote branch.
