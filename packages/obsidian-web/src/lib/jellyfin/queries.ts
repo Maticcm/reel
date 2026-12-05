@@ -467,6 +467,68 @@ export async function fetchMyListCollections(
   };
 }
 
+export interface LibraryMeta {
+  name: string;
+  collectionType: string | null;
+}
+
+export function normalizeCollectionType(collectionType?: string | null): string | null {
+  const normalized = collectionType?.trim().toLowerCase();
+  return normalized || null;
+}
+
+export function getLibraryHref(lib: Pick<BaseItemDto, 'Id' | 'CollectionType'>): string {
+  if (normalizeCollectionType(lib.CollectionType) === 'music') {
+    return '/music';
+  }
+  return `/library/${encodeURIComponent(lib.Id ?? '')}`;
+}
+
+export function resolveLibraryItemTypes(collectionType?: string | null): BaseItemKind[] {
+  switch (normalizeCollectionType(collectionType)) {
+    case 'movies':
+      return [BaseItemKind.Movie];
+    case 'tvshows':
+      return [BaseItemKind.Series];
+    case 'boxsets':
+      return [BaseItemKind.BoxSet];
+    case 'musicvideos':
+      return [BaseItemKind.MusicVideo];
+    case 'homevideos':
+      return [BaseItemKind.Video];
+    case 'playlists':
+      return [BaseItemKind.Playlist];
+    case 'livetv':
+      return [BaseItemKind.LiveTvChannel];
+    case 'music':
+      return [BaseItemKind.MusicAlbum];
+    default:
+      return [
+        BaseItemKind.Movie,
+        BaseItemKind.Series,
+        BaseItemKind.BoxSet,
+        BaseItemKind.Video,
+        BaseItemKind.MusicVideo
+      ];
+  }
+}
+
+export async function fetchLibraryMeta(
+  api: Api,
+  userId: string,
+  libraryId: string,
+  signal?: AbortSignal
+): Promise<LibraryMeta> {
+  const res = await getLibraryApi(api).getItem(
+    { itemId: libraryId, userId },
+    signal ? { signal } : undefined
+  );
+  return {
+    name: res.data.Name ?? 'Library',
+    collectionType: normalizeCollectionType(res.data.CollectionType)
+  };
+}
+
 export async function fetchAllGenres(
   api: Api,
   userId: string,

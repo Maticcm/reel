@@ -19,6 +19,7 @@ import {
   fetchHomeFallbackShelves,
   fetchHomeShelves,
   fetchOrderedItemsByIds,
+  getLibraryHref,
   obsidianQueryKeys,
   type HomeShelvesPayload
 } from '@/lib/jellyfin/queries';
@@ -523,7 +524,7 @@ export default function HomePage() {
                 return (
                   <Link
                     key={lib.Id}
-                    href={`/library/${lib.Id}`}
+                    href={getLibraryHref(lib)}
                     className="group relative flex aspect-[16/10] items-end overflow-hidden rounded-[var(--radius-card)] bg-surface shadow-[var(--shadow-obsidian-card)] transition-transform duration-200 hover:-translate-y-0.5"
                   >
                     {img.url ? (
