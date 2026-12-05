@@ -1186,3 +1186,22 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The controlled-clock test failed before the patch and passed in Chromium, Firefox, and WebKit. It checks hover hold, rotation after leaving, and persistence of explicit pause. Two Chromium fixture tests passed. The opt-in runtime case skipped, with live data checked separately. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/media/hero-billboard.tsx` and `packages/obsidian-web/e2e/obsidian.spec.ts`. Agent #3 evidence includes `BH-A3-027-before` and `cycle35-after-featured-hover-1440.png`.
 - **Status** Verified and pushed as commit 9d3529dc8ad0ba63a9df47df58851c97db496a31 on branch codex/reel-agent3-bh-a3-027. GitHub returned the same commit for the branch tip immediately after the push.
+
+### BH-A3-028 | Keep focus at both ends of a media shelf
+
+- **Severity** Medium. In live More Like This, pressing Enter on the right arrow through the last page dropped keyboard focus to the document body.
+- **Cause and fix** A native disabled state blurred the focused button as soon as the shelf reached its boundary. The arrows now expose an unavailable direction through aria-disabled, skip it in sequential navigation, and ignore activation there. A focused arrow keeps its full-strength focus ring.
+- **Live verified** Keyboard Enter reached both boundaries and retained focus at 768×1024 and 1440×900. The opposite direction stayed available and another Enter at the boundary left its state unchanged. No account data changed.
+- **Fixture verified** The regression failed before the patch and passed in Chromium, Firefox, and WebKit. All six Chromium shelf tests passed on rerun. One initial concurrent run timed out opening a movie from the existing pointer test. The first live retest returned an unspecific assertion error, and two subsequent probes completed. Targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/media/media-carousel.tsx` and `packages/obsidian-web/e2e/carousel-interaction.spec.ts`. Compare `cycle36-recommendation-end-1440.png` and `cycle36-recommendation-after-right-1440.png` in the Agent #3 evidence directory.
+- **Status** Verified and pushed as commit db43a294497d8f54456727b14342ca15a0f1659f on branch codex/reel-agent3-bh-a3-028. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 37 | Live recommendation shelf edge layout
+
+- **Live verified** After reaching either edge of More Like This, the boundary card settled within 2 CSS px of the shelf edge at 768×1024, 1024×768, 1440×900, 1920×1080, and 3440×1440. The apparently cropped boundary card was captured during scroll animation. No persistent clipping was observed.
+- **Evidence** Agent #3 evidence includes `cycle37-recommendation-settled-right-1440.png` and the other responsive captures. No account data changed.
+
+### Agent #3 Cycle 38 | Live Playback details text wrapping
+
+- **Live verified** A 51-character audio value and a 562-character subtitles value wrapped within Playback details at 320×568, 568×320, 768×1024, and 1440×900. There was zero measured horizontal text or page overflow. At 320 px the subtitles value used 16 lines.
+- **Evidence** Agent #3 evidence includes `cycle38-technical-320.png` and the other responsive captures. No account data changed.

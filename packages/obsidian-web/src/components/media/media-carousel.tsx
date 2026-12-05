@@ -142,13 +142,16 @@ export function MediaCarousel({
               size="custom"
               type="button"
               aria-label={`Scroll ${title} left`}
-              disabled={!canScrollPrev}
-              onClick={() => emblaApi?.scrollPrev()}
+              aria-disabled={!canScrollPrev}
+              tabIndex={canScrollPrev ? undefined : -1}
+              onClick={() => {
+                if (canScrollPrev) emblaApi?.scrollPrev();
+              }}
               className={cn(
                 'inline-flex size-9 items-center justify-center rounded-full obsidian-glass-subtle transition-[color,transform,border-color,opacity] duration-150 ease-out',
                 canScrollPrev
                   ? 'text-text-secondary hover:border-white/25 hover:text-text-primary enabled:active:scale-[0.96] cursor-pointer'
-                  : 'opacity-30 text-text-muted cursor-default'
+                  : 'opacity-30 text-text-muted cursor-default focus-visible:opacity-100'
               )}
             >
               <ChevronLeft className="size-4" aria-hidden="true" />
@@ -158,13 +161,16 @@ export function MediaCarousel({
               size="custom"
               type="button"
               aria-label={`Scroll ${title} right`}
-              disabled={!canScrollNext}
-              onClick={() => emblaApi?.scrollNext()}
+              aria-disabled={!canScrollNext}
+              tabIndex={canScrollNext ? undefined : -1}
+              onClick={() => {
+                if (canScrollNext) emblaApi?.scrollNext();
+              }}
               className={cn(
                 'inline-flex size-9 items-center justify-center rounded-full obsidian-glass-subtle transition-[color,transform,border-color,opacity] duration-150 ease-out',
                 canScrollNext
                   ? 'text-text-secondary hover:border-white/25 hover:text-text-primary enabled:active:scale-[0.96] cursor-pointer'
-                  : 'opacity-30 text-text-muted cursor-default'
+                  : 'opacity-30 text-text-muted cursor-default focus-visible:opacity-100'
               )}
             >
               <ChevronRight className="size-4" aria-hidden="true" />
