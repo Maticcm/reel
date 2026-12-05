@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 29
-- **Claimed IDs** BH-A3-022
-- **Stage** Verified and preparing the GitHub push
-- **Scope** Compact track rows clip the primary title
-- **Reserved files** packages/obsidian-web/src/components/music/track-row.tsx, packages/obsidian-web/e2e/music.spec.ts
-- **Last updated** 2026-12-05 12:10:16 +01:00
-- **Next** Push the independently verified fix and update its report entry.
+- **Cycle** Agent #3 Cycle 30
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live Popular Songs row identification and repeated titles
+- **Reserved files** None
+- **Last updated** 2026-12-05 12:10:35 +01:00
+- **Next** Check whether identical visible rows represent repeated IDs or separate versions in the catalog.
 
 ## Executive summary
 
@@ -726,4 +726,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Limits** The 640×450 viewport approximated the layout dimensions of a 1280×900 window at 200% zoom. Actual browser zoom and translated text were outside this check. No playback or account changes were triggered.
 - **Fixture verified** The 320 px regression failed before the patch and passed on Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/music/track-row.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle29-artist-tracks-320.png` and `cycle29-after-artist-tracks-320.png` in the Agent #3 evidence directory.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-022`.
+- **Status** Verified and pushed as commit 0d4964e60cbf3be50083de22ad3ecf62f8afb863 on branch codex/reel-agent3-bh-a3-022. GitHub returned the same commit for the branch tip immediately after the push.
