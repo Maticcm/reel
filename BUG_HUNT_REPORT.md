@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 51
-- **Claimed IDs** BH-A3-041
-- **Stage** Publishing
-- **Scope** Live sign-out confirmation clips the focused Cancel button with enlarged text
-- **Reserved files** `packages/obsidian-web/src/components/ui/alert-dialog.tsx`, `packages/obsidian-web/src/components/settings/account-section.tsx`, `packages/obsidian-web/e2e/settings.spec.ts`
-- **Last updated** 2026-12-05 13:39:29 +01:00
-- **Next** Verify the GitHub push and release the Account confirmation files.
+- **Cycle** Agent #3 Cycle 52
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live General Settings restore confirmation layout at enlarged text
+- **Reserved files** None
+- **Last updated** 2026-12-05 13:39:47 +01:00
+- **Next** Check whether the restore-preferences confirmation keeps both actions visible at compact viewport sizes, then dismiss it.
 
 ## Executive summary
 
@@ -983,4 +983,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Chromium showed both buttons and no horizontal overflow at 320×568, 390×844, 422×195, and 568×320 with enlarged text, and at 320×568 with regular text. Escape restored focus to the opener. The remove-server confirmation passed at 320×568 and 422×195 using a synthetic saved server in the test browser. No sign-out or removal was confirmed.
 - **Fixture verified** Chromium, Firefox, and WebKit passed the focus and visibility assertions, including Shift+Tab and Page Down to scroll the explanation at 422×195. Ten Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle51-account-confirmation-422-200.png` and `cycle51-account-confirmation-after-422-200.png`. The branch builds on the Account layout changes in BH-A3-040.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-041`.
+- **Status** Verified and pushed as commit 118263b669e936993b08f6a823931d1ca97cb05e on branch codex/reel-agent3-bh-a3-041. GitHub returned the same commit for the branch tip immediately after the push.
