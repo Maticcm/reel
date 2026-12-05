@@ -10,14 +10,14 @@
 
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
-- **Active agent**: `A1 — Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 33 — Live Integration Hunt (https://video.maticcm.com)`
+- **Active agent**: `A1 — Core functionality, security & reliability (Directive v2)`
+- **Current cycle**: `Cycle 34 — Live Integration Hunt (https://video.maticcm.com)`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`
-- **Next free Bug ID for any agent**: `BH-73`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`
+- **Next free Bug ID for any agent**: `BH-74`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-72 fixed, verified (Vitest 48/48 files 215/215 tests + live 1.5x/0.5/muted survival across HLS transcode reload & Series episode remount, paused seeked sync, Chapters & Aspect ratio toggles, 0 HTTP/console errors), and pushed (41f3d72) to origin/main — ready for Cycle 34` (Updated `2026-12-05 09:12 CET`)
-- **Claimed files**: `None active (BH-72 files released)`
+- **Status**: `BH-73 fixed, verified (integrated Vitest 48/48 files 229/229 tests + live Shows 16 Series, Movies 139 Movies, Music -> /music & cold reload 0 errors), and pushed (d604280) to origin/main — ready for Cycle 35` (Updated `2026-12-05 13:59 CET`)
+- **Claimed files**: `None active (BH-73 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -1414,3 +1414,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Verification** The new browser regression failed before the fix with focused Cancel at 0% visibility. After the fix, all 12 isolated Settings Chromium cases and all 227 unit tests passed. TypeScript, targeted ESLint, and diff checks passed. The fixture checks both actions, keyboard scrolling, and opener focus restoration. The separate read-only probe against live Jellyfin verified both visible actions and zero horizontal overflow at all four enlarged viewports and at the 320×568 default text size. It restored focus on Escape and recorded zero writes.
 - **Evidence** Compare `cycle52-restore-confirmation-320-200.png` and `cycle52-restore-confirmation-after-320-200.png`.
 - **Status** Verified and pushed as commit 6846bf42b3162ea532f186584414622a536346a5 on branch main. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #1 Cycle 34 — BH-73
+
+- **Severity** P2. Reproduced & verified against live Jellyfin server `https://video.maticcm.com` (`2026-12-05 09:18 CET`) and re-verified on combined `origin/main` (`2026-12-05 13:58 CET`).
+- **Reproduction** Open a Jellyfin library folder from Home's **"Your Libraries"** row (`/library/[id]`). Before the fix: (1) `app/library/[id]/page.tsx` passed no `includeItemTypes` to `BrowseLibraryView` and fired queries before library metadata loaded, causing `Shows` (`CollectionType: 'tvshows'`) to return 1,254 mixed items (`Series`, `Season`, `Episode`) instead of 16 TV Series and `Movies` (`CollectionType: 'movies'`) to return 163 mixed items (including 24 `Folder` items) instead of 139 Movies; (2) Home's `"Music"` library card (`CollectionType: 'music'`) linked to `/library/<musicId>` instead of `/music`, dumping 206 raw `Audio` files into the video grid; and (3) `prefetch.ts` prefetched `/library/[id]` unfiltered (`itemTypes = []`).
+- **Cause and fix** Added `LibraryMeta`, `normalizeCollectionType`, `getLibraryHref`, `resolveLibraryItemTypes`, and `fetchLibraryMeta` in `packages/obsidian-web/src/lib/jellyfin/queries.ts`. Extracted `LibraryPageView` (`packages/obsidian-web/src/components/media/library-page-view.tsx`) so `/library/[id]` resolves metadata (from warm Home cache or `fetchLibraryMeta`) before querying `BrowseLibraryView` with `CollectionType`-scoped `includeItemTypes` (and redirects `'music'` libraries to `/music`). Updated Home library links (`packages/obsidian-web/src/app/page.tsx`) via `getLibraryHref` and updated `packages/obsidian-web/src/lib/navigation/prefetch.ts` to prefetch `/library/[id]` metadata and scoped item kinds (or Music home).
+- **Modified files** `packages/obsidian-web/src/lib/jellyfin/queries.ts`, `packages/obsidian-web/src/components/media/library-page-view.tsx`, `packages/obsidian-web/src/app/library/[id]/page.tsx`, `packages/obsidian-web/src/app/page.tsx`, `packages/obsidian-web/src/lib/navigation/prefetch.ts`, and `packages/obsidian-web/src/components/__tests__/browse-library-view.test.tsx` (+2 unit tests).
+- **Verification** Integrated checks after rebasing onto combined `origin/main` (`4a25df3`) passed (`tsc --noEmit` 0 errors, `eslint .` 0 errors/warnings, Vitest unit suite **48/48 files, 229/229 tests**, `pnpm run build:worker` 37 JS modules). Standalone live Playwright verification (`live-bh73-cycle34-a1.mjs`, exit 0 against `https://video.maticcm.com` prior to rebase onto Agent #3 UI changes on non-overlapping files) verified Home's Music card linked directly to `/music`, `Shows` showed `"16 titles in your library"` with `0` leaked Season cards, `Movies` showed `"139 titles in your library"`, direct `/library/<musicId>` redirected to `/music`, cold reload of `/library/<showsId>` resolved `16` titles with zero unfiltered recursive `/Items` queries, and `0` console/page/HTTP `>=400` errors occurred.
+- **GitHub** Fix commit `d60428029f8dbef85e39e0e958f7db5d0087c6b4` (`d604280`) pushed to `origin/main` and verified by fetching `origin/main`.
