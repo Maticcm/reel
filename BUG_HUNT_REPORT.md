@@ -42,8 +42,8 @@
 - **Stage** Investigating
 - **Scope** Live mobile dock overlaps focused page content at short heights
 - **Reserved files** None
-- **Last updated** 2026-12-05 13:06:59 +01:00
-- **Next** Check compact landscape navigation clearance at 200% root text and compare neighboring heights.
+- **Last updated** 2026-12-05 13:07:53 +01:00
+- **Next** Validate the compact dock on other signed-in pages and test a regression before changing shared navigation.
 
 ## Executive summary
 
@@ -883,3 +883,9 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Focus follow-up** At 568×320 with 200% root text, the floating dock still covers the center of the focused Browse Series link. Its full horizontal bounds fit. The same link center is unobscured with 100% and 150% root text, and at 568×360 and 568×400 with 200% root text.
 - **Evidence** Compare `cycle44-mylist-actions-320-200.png` and `cycle44-mylist-actions-after-320-200.png`. Dock overlap is visible in `cycle45-mylist-focus-568-320-200.png`.
 - **Status** Verified and pushed as commit 16be26302d89bfd75609cf14c74c5d31651257ee on branch codex/reel-agent3-bh-a3-034. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 45 | Mobile dock clearance with enlarged text
+
+- **Live reproduced** At 568×320 with 200% root text, the My List header ended at y=138 and the floating dock began at y=182. The focused Browse Series link spanned y=148–236, with its center hit-testing to the dock.
+- **Browser-only prototype** At the same size, a compact dock with 44 px controls and matching document scroll padding moved the dock top to y=250. The focused link fit from y=148–236 and its center was hit-testable. The prototype also kept the target clear at 100% and 150% root text and at 568×360 with 200% root text. The prototype was injected into the test browser.
+- **Evidence** Compare `cycle45-mylist-focus-568-320-200.png` and `cycle45-mylist-focus-compact-insets-568-320-200.png`.
