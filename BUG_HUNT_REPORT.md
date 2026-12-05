@@ -1141,3 +1141,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live verified** The sampled artist's Popular Songs response contained 25 track records and 25 unique Jellyfin IDs. Five pairs shared the visible title, artist, album and track number, with identical exact runtimes and album IDs. Reel presented each distinct catalog record once.
 - **Scope** The probe compared the live response with the displayed rows. It made no account changes. The catalog records alone do not establish whether the audio files are equivalent.
+
+### BH-A3-023 | Keep the Related Artists link name concise
+
+- **Severity** Low. In live Chromium, a Related Artists card with a portrait exposed the artist name twice in its accessible link name at 320×568 and 1440×900.
+- **Cause and fix** The portrait alt text and visible name both contributed to the link name. The card now treats the portrait as decorative. Its visible name and Artist label provide the link name.
+- **Live verified** The portrait remained visible, the artist name appeared once in the accessibility snapshot, and Enter opened the expected artist at both sizes. This check measured browser accessibility output. Screen reader speech was outside its scope.
+- **Fixture verified** The test failed on the duplicated name before the change and passed in Chromium, Firefox, and WebKit afterward. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/music/music-cards.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle31-related-artist-320.png` and `cycle31-after-related-artist-320.png` in the Agent #3 evidence directory.
+- **Status** Verified and pushed as commit 181b5bf8376bed3eabf42f33eefde4740e90965b on branch codex/reel-agent3-bh-a3-023. GitHub returned the same commit for the branch tip immediately after the push.

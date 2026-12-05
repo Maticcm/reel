@@ -592,6 +592,31 @@ async function startMockJellyfinMusicServer(firstTrackName = 'Telemetry One'): P
 }
 
 test.describe('Obsidian Music & Persistent Audio Engine', () => {
+  test('exposes the Related Artists link name once when the portrait is present', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music/artist/artist-a');
+
+      const related = page.getByRole('region', { name: 'Related Artists' });
+      const artist = related.getByRole('link');
+      await expect(artist.locator('img')).toBeVisible();
+      await expect(artist).toHaveAccessibleName('Harbor Strings Artist');
+      await artist.press('Enter');
+      await expect(page.getByRole('heading', { name: 'Harbor Strings', exact: true })).toBeVisible();
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('wraps a long unbroken query inside the Music Search no-match message', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     const mock = await startMockJellyfinMusicServer();
