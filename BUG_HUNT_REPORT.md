@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 38
+- **Cycle** Agent #3 Cycle 39
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live movie detail technical metadata at compact widths
+- **Scope** Live movie chapter rail keyboard focus and compact layout
 - **Reserved files** None
-- **Last updated** 2026-12-05 12:36:33 +01:00
-- **Next** Check how large audio and subtitle lists wrap and stay readable at compact and wide viewport sizes.
+- **Last updated** 2026-12-05 12:37:25 +01:00
+- **Next** Tab across the chapter links and check visibility and artwork alignment without starting playback.
 
 ## Executive summary
 
@@ -797,3 +797,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live verified** After reaching either edge of More Like This, the boundary card settled within 2 CSS px of the shelf edge at 768×1024, 1024×768, 1440×900, 1920×1080, and 3440×1440. The apparently cropped boundary card was captured during scroll animation. No persistent clipping was observed.
 - **Evidence** Agent #3 evidence includes `cycle37-recommendation-settled-right-1440.png` and the other responsive captures. No account data changed.
+
+### Agent #3 Cycle 38 | Live Playback details text wrapping
+
+- **Live verified** A 51-character audio value and a 562-character subtitles value wrapped within Playback details at 320×568, 568×320, 768×1024, and 1440×900. There was zero measured horizontal text or page overflow. At 320 px the subtitles value used 16 lines.
+- **Evidence** Agent #3 evidence includes `cycle38-technical-320.png` and the other responsive captures. No account data changed.
