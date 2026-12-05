@@ -5,6 +5,8 @@ import path from 'node:path';
 import { expect, test, type Locator } from '@playwright/test';
 
 const VISUAL_DIR = path.resolve(import.meta.dirname, '../test-results/visual');
+const PERCENT_GENRE = 'Field %2F Tape';
+const PUNCTUATED_GENRE = 'C++ / Pré-1980 100%';
 
 function createTestWav(durationSec = 4, sampleRate = 22050, freqHz = 330): Buffer {
   const numSamples = Math.floor(durationSec * sampleRate);
@@ -60,7 +62,7 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
       Id: 'artist-a',
       Name: 'Kinetix Echo',
       Type: 'MusicArtist',
-      Genres: ['Electronic', 'Ambient'],
+      Genres: ['Electronic', PERCENT_GENRE, 'Ambient'],
       Overview: [
         'A Berlin-based modular synth duo exploring textured polyrhythms and warm spatial electronics.',
         'Their early concerts paired live tape loops with analog percussion.',
@@ -100,7 +102,7 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
       Artists: ['Kinetix Echo'],
       ArtistItems: [{ Id: 'artist-a', Name: 'Kinetix Echo' }],
       AlbumArtists: [{ Id: 'artist-a', Name: 'Kinetix Echo' }],
-      Genres: ['Electronic', 'Ambient'],
+      Genres: ['Electronic', 'Ambient', PUNCTUATED_GENRE],
       ProductionYear: 2025,
       DateCreated: '2026-01-12T00:00:00Z',
       ImageTags: { Primary: 'tag-album-double' },
@@ -135,7 +137,7 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
       Artists: ['Kinetix Echo'],
       ArtistItems: [{ Id: 'artist-a', Name: 'Kinetix Echo' }],
       AlbumArtists: [{ Id: 'artist-a', Name: 'Kinetix Echo' }],
-      Genres: ['Electronic'],
+      Genres: ['Electronic', PERCENT_GENRE, PUNCTUATED_GENRE],
       ProductionYear: 2025,
       ParentIndexNumber: 1,
       IndexNumber: 1,
@@ -709,6 +711,53 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
       failSearch = false;
       await fullError.getByRole('button', { name: 'Retry' }).click();
       await expect(emptyState).toBeVisible();
+    } finally {
+      await mock.close();
+    }
+  });
+
+  test('preserves genre names with URL-sensitive characters through link navigation and reload', async ({ page }) => {
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+
+      const filters = new Set<string>();
+      page.on('request', (request) => {
+        const url = new URL(request.url());
+        const filter = url.searchParams.get('genres');
+        if (url.origin === mock.url && url.searchParams.get('includeItemTypes') === 'Audio' && filter) {
+          filters.add(filter);
+        }
+      });
+
+      for (const { path, genre } of [
+        { path: '/music/artist/artist-a', genre: PERCENT_GENRE },
+        { path: '/music/album/album-double', genre: PUNCTUATED_GENRE }
+      ]) {
+        await page.goto(path);
+        filters.clear();
+        const link = page.getByRole('link', { name: genre, exact: true });
+        await expect(link).toHaveAttribute('href', '/music/genre/' + encodeURIComponent(genre));
+        await link.click();
+        const heading = page.getByRole('heading', { name: genre, exact: true, level: 1 });
+        const song = page.getByRole('region', { name: 'Songs' }).getByText('Telemetry One', { exact: true });
+        await expect(heading).toBeVisible();
+        await expect(song).toBeVisible();
+        expect([...filters]).toEqual([genre]);
+
+        filters.clear();
+        await page.reload();
+        await expect(heading).toBeVisible();
+        await expect(song).toBeVisible();
+        expect([...filters]).toEqual([genre]);
+      }
     } finally {
       await mock.close();
     }
