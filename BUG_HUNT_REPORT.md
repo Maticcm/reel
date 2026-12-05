@@ -1159,3 +1159,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** Two fixed artist names with the same prefix failed the text-fit check before the patch and passed in Chromium, Firefox, and WebKit afterward. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/music/music-cards.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle32-artist-names-768.png` and `cycle32-after-artist-names-768.png` in the Agent #3 evidence directory.
 - **Status** Verified and pushed as commit 87f5e748280e20008db59d189071bca6525eeaae on branch codex/reel-agent3-bh-a3-024. GitHub returned the same commit for the branch tip immediately after the push.
+
+### BH-A3-025 | Keep a focused Featured destination stable
+
+- **Severity** Medium. In live Chromium with standard motion at 320×568 and 568×320, automatic rotation changed the destination of More info while keyboard focus stayed on the link.
+- **Cause and fix** The rotation timer only recognized the explicit pause setting and reduced motion. The section now pauses when a control receives visible keyboard focus. Leaving focus keeps it paused until Resume is activated.
+- **Live verified** More info retained its destination while focused at both compact sizes. The explicit Resume button restarted rotation, and keyboard slide selection continued to work. At 568×320 under reduced motion, automatic rotation remained disabled and manual selection worked.
+- **Fixture verified** The controlled-clock test failed before the patch and passed on Chromium, Firefox, and WebKit. It verifies staying paused after focus leaves and pausing again when keyboard focus moves to a slide picker. Both Chromium fixture tests in the spec passed. The opt-in runtime case skipped. The separate live probe, targeted ESLint, TypeScript, production build, and staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/media/hero-billboard.tsx` and `packages/obsidian-web/e2e/obsidian.spec.ts`. Agent #3 evidence includes `BH-A3-025-before` and `cycle33-after-featured-568-no-preference.png`.
+- **Status** Verified and pushed as commit 0fb267313463bda75791ac91e5c908f4498979fa on branch codex/reel-agent3-bh-a3-025. GitHub returned the same commit for the branch tip immediately after the push.

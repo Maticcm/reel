@@ -1,6 +1,7 @@
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
+import { fulfillMedia, installMediaFixture, MEDIA_SERVER, movie } from './fixtures/media-detail';
 
 const VISUAL_DIR = path.resolve(import.meta.dirname, '../test-results/visual');
 
@@ -658,6 +659,46 @@ async function installMockJellyfinServer(page: Page) {
     resetCounts: () => counts.clear()
   };
 }
+
+test('keeps Featured rotation paused after keyboard focus until explicitly resumed', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.clock.install();
+  await installMediaFixture(page);
+  await page.route(`${MEDIA_SERVER}/Items/Latest?**`, (route) =>
+    fulfillMedia(route, {
+      json: [movie, { ...movie, Id: 'second-feature', Name: 'Second Feature' }]
+    })
+  );
+  await page.goto('/');
+
+  const featured = page.getByRole('region', { name: 'Featured media' });
+  const info = featured.getByRole('link', { name: 'More info' });
+  const pause = featured.getByRole('button', { name: 'Pause featured rotation' });
+  const resume = featured.getByRole('button', { name: 'Resume featured rotation' });
+  await expect(pause).toBeVisible();
+  const firstDestination = (await info.getAttribute('href'))!;
+  await page.keyboard.press('Shift');
+  await info.focus();
+  await page.clock.fastForward(9_200);
+  await expect(info).toHaveAttribute('href', firstDestination);
+  await expect(info).toBeFocused();
+
+  await page.getByRole('link', { name: 'Skip to content' }).focus();
+  await page.clock.fastForward(9_200);
+  await expect(info).toHaveAttribute('href', firstDestination);
+  await resume.press('Enter');
+  await expect(pause).toBeFocused();
+  await page.clock.fastForward(9_200);
+  await expect(info).not.toHaveAttribute('href', firstDestination);
+
+  const firstSlide = featured.getByRole('group', { name: 'Featured slides' }).getByRole('button').first();
+  await firstSlide.press('Enter');
+  await expect(firstSlide).toHaveAttribute('aria-pressed', 'true');
+  await expect(info).toHaveAttribute('href', firstDestination);
+  await page.clock.fastForward(9_200);
+  await expect(info).toHaveAttribute('href', firstDestination);
+});
 
 test('live runtime config connects to configured Jellyfin server without errors or horizontal overflow', async ({
   page

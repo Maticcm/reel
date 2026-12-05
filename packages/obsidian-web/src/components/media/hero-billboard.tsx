@@ -162,6 +162,9 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
       key="hero-active"
       ref={sectionRef}
       aria-label="Featured media"
+      onFocus={(event) => {
+        if (event.target.matches(':focus-visible')) setIsPaused(true);
+      }}
       className="relative flex min-h-[70dvh] sm:min-h-[76dvh] lg:min-h-[84dvh] max-h-[880px] w-full items-end overflow-hidden"
     >
       {/* Masked Full-Bleed Backdrop + Directional Cinema Scrims fading smoothly into page blooms */}
