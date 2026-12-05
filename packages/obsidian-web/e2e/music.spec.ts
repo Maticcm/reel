@@ -743,18 +743,28 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
 
   test('keeps music search results visible when a category fails and recovers on retry', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
+    const retryStarted = Promise.withResolvers<void>();
+    const releaseRetry = Promise.withResolvers<void>();
     try {
       await page.route('**/api/runtime-config', (route) => route.fulfill({
         json: { defaultServerUrls: [mock.url], allowServerSelection: true }
       }));
       let failSearch = true;
+      let holdNext = false;
       await page.route((url) => {
         if (url.origin !== mock.url) return false;
         const term = url.searchParams.get('searchTerm');
         return (term === 'Harbor' && url.pathname === '/Artists')
           || (term === 'Glass Horizons' && url.searchParams.get('includeItemTypes') === 'MusicAlbum')
           || (term === 'missing-note-123' && (/\/Items$/.test(url.pathname) || url.pathname === '/Artists'));
-      }, (route) => failSearch ? route.fulfill({ status: 503 }) : route.continue());
+      }, async (route) => {
+        if (holdNext) {
+          holdNext = false;
+          retryStarted.resolve();
+          await releaseRetry.promise;
+        }
+        return failSearch ? route.fulfill({ status: 503 }) : route.continue();
+      });
 
       await page.goto('/login');
       await page.getByRole('textbox', { name: 'Username' }).fill('listener');
@@ -767,11 +777,26 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
       await expect(partialError).toContainText('Artists');
       const song = page.getByRole('button', { name: 'Play Harbor Fog' });
       await expect(song).toBeVisible();
+      const results = page.getByRole('region', { name: 'Music search results' });
+      const partialRetry = partialError.getByRole('button', { name: 'Retry' });
+      holdNext = true;
+      await partialRetry.press('Enter');
+      await retryStarted.promise;
+      await expect(results).toBeFocused();
+      await expect(results).toHaveAttribute('aria-busy', 'true');
+      releaseRetry.resolve();
+
+      await expect(results).toHaveAttribute('aria-busy', 'false');
+      await expect(partialError).toContainText('Artists');
+      await page.keyboard.press('Tab');
+      await expect(partialRetry).toBeFocused();
       failSearch = false;
-      await partialError.getByRole('button', { name: 'Retry' }).click();
+      await page.keyboard.press('Enter');
       await expect(page.getByRole('region', { name: 'Artists' }).getByText('Harbor Strings')).toBeVisible();
       await expect(partialError).toBeHidden();
-      await expect(song).toBeVisible();
+      await expect(results).toBeFocused();
+      await page.keyboard.press('Tab');
+      await expect(song).toBeFocused();
 
       failSearch = true;
       const input = page.getByRole('textbox', { name: 'Search music library' });
@@ -785,9 +810,11 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
       await expect(fullError).toBeVisible();
       await expect(emptyState).toBeHidden();
       failSearch = false;
-      await fullError.getByRole('button', { name: 'Retry' }).click();
+      await fullError.getByRole('button', { name: 'Retry' }).press('Enter');
       await expect(emptyState).toBeVisible();
+      await expect(results).toBeFocused();
     } finally {
+      releaseRetry.resolve();
       await mock.close();
     }
   });

@@ -43,6 +43,7 @@ function MusicSearchContent({ initialParam }: { initialParam: string }) {
 
   const [lastParam, setLastParam] = useState(initialParam);
   const inputRef = useRef<HTMLInputElement>(null);
+  const resultsRef = useRef<HTMLElement>(null);
 
   if (initialParam !== lastParam) {
     setLastParam(initialParam);
@@ -145,106 +146,119 @@ function MusicSearchContent({ initialParam }: { initialParam: string }) {
         </div>
       </LiquidGlassSurface>
 
-      {searchQuery.isLoading ? (
-        <Skeleton className="h-64 w-full rounded-[var(--radius-panel)]" />
-      ) : null}
-
-      {showSearchError || hasPartialFailure ? (
-        <LiquidGlassSurface
-          tier="subtle"
-          glassQuality={glassQuality}
-          role="alert"
-          className="rounded-[var(--radius-panel)] border border-error/35 p-8 text-center space-y-3"
+      {debounced ? (
+        <section
+          ref={resultsRef}
+          aria-label="Music search results"
+          aria-busy={searchQuery.isFetching}
+          tabIndex={-1}
+          className="space-y-8 rounded-[var(--radius-panel)] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
         >
-          <p className="text-base font-medium text-error">
-            {hasPartialFailure ? 'Some music results are unavailable' : 'Unable to search your music library'}
-          </p>
-          <p className="text-sm text-text-muted">
-            {hasPartialFailure ? (
-              <>Could not load {failedCategories.join(', ')}.</>
-            ) : searchQuery.error instanceof Error ? (
-              searchQuery.error.message
-            ) : (
-              'Check your Jellyfin connection and try again.'
-            )}
-          </p>
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            disabled={searchQuery.isFetching}
-            onClick={() => void searchQuery.refetch()}
-          >
-            Retry
-          </Button>
-        </LiquidGlassSurface>
-      ) : null}
+          {searchQuery.isLoading ? (
+            <Skeleton className="h-64 w-full rounded-[var(--radius-panel)]" />
+          ) : null}
 
-      {debounced && !searchQuery.isLoading && !searchQuery.isError && !searchQuery.isPlaceholderData && !hasPartialFailure && !hasResults ? (
-        <LiquidGlassSurface
-          tier="subtle"
-          glassQuality={glassQuality}
-          className="rounded-[var(--radius-panel)] p-8 text-center"
-        >
-          <p className="text-base font-medium text-text-primary">
-            No music matches &ldquo;{debounced}&rdquo;
-          </p>
-          <p className="mt-1 text-sm text-text-muted">
-            Try another track title, artist, or album name.
-          </p>
-        </LiquidGlassSurface>
-      ) : null}
+          {showSearchError || hasPartialFailure ? (
+            <LiquidGlassSurface
+              tier="subtle"
+              glassQuality={glassQuality}
+              role="alert"
+              className="rounded-[var(--radius-panel)] border border-error/35 p-8 text-center space-y-3"
+            >
+              <p className="text-base font-medium text-error">
+                {hasPartialFailure ? 'Some music results are unavailable' : 'Unable to search your music library'}
+              </p>
+              <p className="text-sm text-text-muted">
+                {hasPartialFailure ? (
+                  <>Could not load {failedCategories.join(', ')}.</>
+                ) : searchQuery.error instanceof Error ? (
+                  searchQuery.error.message
+                ) : (
+                  'Check your Jellyfin connection and try again.'
+                )}
+              </p>
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={searchQuery.isFetching}
+                onClick={() => {
+                  resultsRef.current?.focus({ preventScroll: true });
+                  void searchQuery.refetch();
+                }}
+              >
+                Retry
+              </Button>
+            </LiquidGlassSurface>
+          ) : null}
 
-      {data && data.tracks.length > 0 ? (
-        <section aria-label="Songs" className="space-y-3">
-          <h2 className="text-xl font-bold text-text-primary">Songs</h2>
-          <LiquidGlassSurface
-            tier="subtle"
-            glassQuality={glassQuality}
-            className="rounded-[var(--radius-panel)] p-2 sm:p-3 space-y-1"
-          >
-            {data.tracks.map((track, idx) => (
-              <TrackRow
-                key={track.Id ?? idx}
-                track={track}
-                index={idx}
-                queueContext={data.tracks}
-              />
-            ))}
-          </LiquidGlassSurface>
-        </section>
-      ) : null}
+          {debounced && !searchQuery.isLoading && !searchQuery.isError && !searchQuery.isPlaceholderData && !hasPartialFailure && !hasResults ? (
+            <LiquidGlassSurface
+              tier="subtle"
+              glassQuality={glassQuality}
+              className="rounded-[var(--radius-panel)] p-8 text-center"
+            >
+              <p className="text-base font-medium text-text-primary">
+                No music matches &ldquo;{debounced}&rdquo;
+              </p>
+              <p className="mt-1 text-sm text-text-muted">
+                Try another track title, artist, or album name.
+              </p>
+            </LiquidGlassSurface>
+          ) : null}
 
-      {data && data.albums.length > 0 ? (
-        <section aria-label="Albums" className="space-y-4">
-          <h2 className="text-xl font-bold text-text-primary">Albums</h2>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {data.albums.map((album) => (
-              <MusicAlbumCard key={album.Id} album={album} />
-            ))}
-          </div>
-        </section>
-      ) : null}
+          {data && data.tracks.length > 0 ? (
+            <section aria-label="Songs" className="space-y-3">
+              <h2 className="text-xl font-bold text-text-primary">Songs</h2>
+              <LiquidGlassSurface
+                tier="subtle"
+                glassQuality={glassQuality}
+                className="rounded-[var(--radius-panel)] p-2 sm:p-3 space-y-1"
+              >
+                {data.tracks.map((track, idx) => (
+                  <TrackRow
+                    key={track.Id ?? idx}
+                    track={track}
+                    index={idx}
+                    queueContext={data.tracks}
+                  />
+                ))}
+              </LiquidGlassSurface>
+            </section>
+          ) : null}
 
-      {data && data.artists.length > 0 ? (
-        <section aria-label="Artists" className="space-y-4">
-          <h2 className="text-xl font-bold text-text-primary">Artists</h2>
-          <div className="grid grid-cols-2 gap-5 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
-            {data.artists.map((artist) => (
-              <MusicArtistCard key={artist.Id} artist={artist} />
-            ))}
-          </div>
-        </section>
-      ) : null}
+          {data && data.albums.length > 0 ? (
+            <section aria-label="Albums" className="space-y-4">
+              <h2 className="text-xl font-bold text-text-primary">Albums</h2>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                {data.albums.map((album) => (
+                  <MusicAlbumCard key={album.Id} album={album} />
+                ))}
+              </div>
+            </section>
+          ) : null}
 
-      {data && data.playlists.length > 0 ? (
-        <section aria-label="Playlists" className="space-y-4">
-          <h2 className="text-xl font-bold text-text-primary">Playlists</h2>
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
-            {data.playlists.map((pl) => (
-              <MusicPlaylistCard key={pl.Id} playlist={pl} />
-            ))}
-          </div>
+          {data && data.artists.length > 0 ? (
+            <section aria-label="Artists" className="space-y-4">
+              <h2 className="text-xl font-bold text-text-primary">Artists</h2>
+              <div className="grid grid-cols-2 gap-5 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8">
+                {data.artists.map((artist) => (
+                  <MusicArtistCard key={artist.Id} artist={artist} />
+                ))}
+              </div>
+            </section>
+          ) : null}
+
+          {data && data.playlists.length > 0 ? (
+            <section aria-label="Playlists" className="space-y-4">
+              <h2 className="text-xl font-bold text-text-primary">Playlists</h2>
+              <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+                {data.playlists.map((pl) => (
+                  <MusicPlaylistCard key={pl.Id} playlist={pl} />
+                ))}
+              </div>
+            </section>
+          ) : null}
         </section>
       ) : null}
     </div>
