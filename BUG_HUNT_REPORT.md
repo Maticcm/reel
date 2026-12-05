@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 16 — Live Integration Hunt (https://video.maticcm.com)`
+- **Current cycle**: `Cycle 21 — Live Integration Hunt (https://video.maticcm.com)`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`
-- **Next free Bug ID for any agent**: `BH-61`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`
+- **Next free Bug ID for any agent**: `BH-62`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-60 fixed, verified (Vitest 48/48 files 193/193 tests + e2e/seerr.spec.ts + live /discover/movie/550 0 HTTP/console errors), and pushed (9d142a2) to origin/main — starting Cycle 19 live probes` (Updated `2026-12-04 23:56 CET`)
-- **Claimed files**: `None active (BH-60 files released)`
+- **Status**: `BH-61 fixed, verified (Vitest 48/48 files 196/196 tests + live Episode/Season/Settings/Search checks 0 HTTP/console errors), and pushed (5c0418a) to origin/main — ready for Cycle 22` (Updated `2026-12-05 07:39 CET`)
+- **Claimed files**: `None active (BH-61 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -609,3 +609,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/e2e/reel-items-live.spec.ts` and `packages/obsidian-web/e2e/reel-search-live.spec.ts`.
 - **Verification** Both suites skipped with empty, URL-only, and URL-plus-user configurations. The source check verified runtime inputs in all three opt-in live suites. With the full environment supplied privately, the live search suite passed before and after synchronizing the remote branch. The Chromium search fixtures passed 7/7, plus TypeScript, targeted ESLint, and diff checks. The items suite was verified for its opt-in gate. Playback actions from that suite were outside this check.
 - **GitHub** Fix `4d22b4f371d80461e76ec7d9bf3c2f00fdae9582` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #1 Cycle 21 — BH-61
+
+- **Severity** P2. Reproduced live 2026-12-05 07:36 CET.
+- **Reproduction** Open any Episode or Season detail page against live Jellyfin, open **More actions**, and select **Recommend more like this**, **Not interested**, or **Clear recommendation feedback**. `MediaActions` submitted the episode or season ID directly to `POST /api/recommendations/feedback`, which rejected the item with HTTP `404` (`Cannot submit feedback for an inaccessible item.`) because ORBIT only indexes top-level `Movie` and `Series` items. BoxSet/Playlist collection detail pages also exposed ORBIT feedback actions for non-ORBIT collection IDs.
+- **Cause and fix** In `packages/obsidian-web/src/components/media/detail/media-actions.tsx`, added optional `orbitTargetId` and `orbitTargetName` props with a safe fallback that resolves `Episode`/`Season` items to `SeriesId`/`SeriesName` and omits ORBIT feedback menu items (along with their separator) on folders/collections (`BoxSet`, `Playlist`, `CollectionFolder`, music entities). Updated `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx` to pass its already-resolved `orbitTargetId` (which handles episodes without `SeriesId` via parent lookup) and parent series display name into `MediaActions`.
+- **Modified files** `packages/obsidian-web/src/components/media/detail/media-actions.tsx`, `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx`, and `packages/obsidian-web/src/components/__tests__/cycle16-live-regressions.test.tsx` (+3 tests).
+- **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 196/196 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-bh61-verify-a1.mjs`, exit 0) confirmed HTTP `200` on both Episode and Season `Recommend more like this` + `Clear recommendation feedback` targeting the parent series ID, Episode Resume link visibility with temporary 90s progress (restored afterward), Settings Playback Reel Captions preset persistence across reload, and Movie Genre/Cast search links with `0` console errors, `0` page errors, and `0` HTTP `>=400` responses. Also verified live `Next episode` transition (`ep1 -> ep2` playing in 6s, `Back to details` exiting cleanly) and `/movies` Genre/Refine/Clear filters in `live-cycle21-diag-a1.mjs`.
+- **GitHub** Fix commit `5c0418a091e6fb45ca1d7df93b81616ac80bb7c6` (`5c0418a`) pushed to `origin/main` and verified by fetching `origin/main`.
