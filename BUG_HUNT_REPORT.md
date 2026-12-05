@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 45
-- **Claimed IDs** BH-A3-035
-- **Stage** Publishing
-- **Scope** Live mobile dock overlaps focused page content at short heights
-- **Reserved files** `packages/obsidian-web/src/app/globals.css`, `packages/obsidian-web/src/components/layout/floating-nav.tsx`, `packages/obsidian-web/e2e/my-list.spec.ts`
-- **Last updated** 2026-12-05 13:10:38 +01:00
-- **Next** Verify the GitHub push and release the navigation files.
+- **Cycle** Agent #3 Cycle 46
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live fixed header obscures content in very short mobile viewports
+- **Reserved files** None
+- **Last updated** 2026-12-05 13:10:55 +01:00
+- **Next** Measure the top and bottom chrome at 422×195 and 568×240 and compare a layout that allows both navigation and content to be reached.
 
 ## Executive summary
 
@@ -898,4 +898,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** My List and Settings passed eight Chromium cases, with the opt-in live write audit skipped. The focused case passed in Firefox and WebKit. WebKit exercised programmatic focus because its Playwright port skips links in its default Tab order. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Shorter viewport follow-up** Live Playback Settings at 200% text still had an obscured quality control at 422×195 and 568×240. The same control cleared the dock at 568×280. The fixed header and dock consume much of the available space at the two shorter sizes.
 - **Evidence** Compare `cycle45-mylist-focus-568-320-200.png` and `cycle45-mylist-focus-after-568-320-200.png` in the Agent #3 evidence directory. This topic branch builds on BH-A3-034 for My List reflow.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-035`.
+- **Status** Verified and pushed as commit a6db9b2d92362939e01129a6f357ce75b7264d31 on branch codex/reel-agent3-bh-a3-035. GitHub returned the same commit for the branch tip immediately after the push.
