@@ -9,8 +9,8 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
+  AlertDialogFooter,
   AlertDialogTitle,
-  DialogFooter,
   DialogHeader
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -19,9 +19,6 @@ import { selectActiveServer, selectActiveSession, useAuthStore } from '@/store/a
 import { revealFocusedSettingAction, SettingsRow, SettingsSection, SettingsStatusBanner } from './settings-primitives';
 
 const accountActionClass = 'max-w-full whitespace-normal px-[min(0.875rem,4vw)] text-left';
-
-const confirmationFooterClass = 'mt-0 shrink-0 gap-[min(0.75rem,3vw)] [@media(max-height:360px)]:grid [@media(max-height:360px)]:grid-cols-2';
-const confirmationButtonClass = 'min-h-[44px] min-w-0 max-w-full whitespace-normal px-[min(1.25rem,4vw)] py-[min(0.625rem,8px)]';
 
 function revealFocusedAccountAction(event: FocusEvent<HTMLButtonElement>) {
   revealFocusedSettingAction(event, 'center');
@@ -217,21 +214,20 @@ export function AccountSection() {
       >
         <AlertDialogContent
           footer={
-            <DialogFooter className={confirmationFooterClass}>
+            <AlertDialogFooter>
               <AlertDialogCancel asChild>
-                <Button className={confirmationButtonClass} variant="secondary" disabled={signingOut}>
+                <Button variant="secondary" disabled={signingOut}>
                   Cancel
                 </Button>
               </AlertDialogCancel>
               <Button
-                className={confirmationButtonClass}
                 variant="destructive"
                 loading={signingOut}
                 onClick={() => void handleConfirmSignOut()}
               >
                 Sign out
               </Button>
-            </DialogFooter>
+            </AlertDialogFooter>
           }
         >
           <DialogHeader className="pr-0">
@@ -255,12 +251,11 @@ export function AccountSection() {
       >
         <AlertDialogContent
           footer={
-            <DialogFooter className={confirmationFooterClass}>
+            <AlertDialogFooter>
               <AlertDialogCancel asChild>
-                <Button className={confirmationButtonClass} variant="secondary">Cancel</Button>
+                <Button variant="secondary">Cancel</Button>
               </AlertDialogCancel>
               <Button
-                className={confirmationButtonClass}
                 variant="destructive"
                 onClick={() => {
                   if (!serverToRemove) return;
@@ -271,7 +266,7 @@ export function AccountSection() {
               >
                 Remove server
               </Button>
-            </DialogFooter>
+            </AlertDialogFooter>
           }
         >
           <DialogHeader className="pr-0">

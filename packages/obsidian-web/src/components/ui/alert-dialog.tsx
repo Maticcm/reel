@@ -3,6 +3,7 @@
 import { useRef, type ComponentProps, type ReactNode } from 'react';
 import { AlertDialog as Primitive } from 'radix-ui';
 import { cn } from '@/lib/utils';
+import { DialogFooter } from './dialog';
 
 export const AlertDialog = Primitive.Root;
 export const AlertDialogTrigger = Primitive.Trigger;
@@ -68,6 +69,21 @@ export function AlertDialogContent({
     </Primitive.Portal>
   );
 }
+
+export function AlertDialogFooter({ className, ...props }: ComponentProps<typeof DialogFooter>) {
+  return (
+    <DialogFooter
+      className={cn(
+        'mt-0 shrink-0 gap-[min(0.75rem,3vw)] [@media(max-height:360px)]:grid [@media(max-height:360px)]:grid-cols-2',
+        '[&>button]:min-h-[44px] [&>button]:min-w-0 [&>button]:max-w-full [&>button]:whitespace-normal',
+        '[&>button]:px-[min(1.25rem,4vw)] [&>button]:py-[min(0.625rem,8px)]',
+        className
+      )}
+      {...props}
+    />
+  );
+}
+
 export function AlertDialogTitle({ className, ...props }: ComponentProps<typeof Primitive.Title>) {
   return (
     <Primitive.Title className={cn('text-xl font-semibold tracking-tight', className)} {...props} />

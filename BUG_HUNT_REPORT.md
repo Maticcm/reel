@@ -39,11 +39,11 @@
 
 - **Cycle** Agent #3 Cycle 52
 - **Claimed IDs** BH-A3-042
-- **Stage** Fixing
+- **Stage** Verified
 - **Scope** Restore defaults confirmation at 200% root text size
-- **Reserved files** packages/obsidian-web/src/components/settings/general-section.tsx, packages/obsidian-web/src/components/settings/account-section.tsx, packages/obsidian-web/src/components/ui/alert-dialog.tsx, packages/obsidian-web/e2e/settings.spec.ts
-- **Last updated** 2026-12-05 13:52:17 +01:00
-- **Next** Add a regression and reuse the responsive confirmation layout.
+- **Reserved files** Settings confirmation source and browser regression
+- **Last updated** 2026-12-05 13:54:39 +01:00
+- **Next** Verify the push and release the files.
 
 ## Executive summary
 
@@ -1405,3 +1405,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - Merged every GitHub branch into `main` through an isolated worktree. A fresh fetch confirmed that all 40 other GitHub branch tips were ancestors of the pushed integration.
 - The integration suite passed 227 unit tests. TypeScript, targeted ESLint, and production compilation passed. The Chromium suite passed 110 cases, skipped two dedicated live-server opt-ins, and exposed one Featured Pause regression. All three affected Featured cases passed three times after BH-A3-043.
 - The local-only legacy `feat/obsidian` branch remains local by request. The shared checkout retained its in-progress edits.
+
+### BH-A3-042 | Keep Restore defaults confirmation actions visible
+
+- **Severity** Medium. At 200% root text size the keyboard focused Cancel was clipped at 320×568, 390×844, 422×195, and 568×320. Restore defaults was clipped in both portrait sizes.
+- **Root cause** The confirmation scrolled its description and actions as a single panel. Its long description and button sizing could push the actions beyond the visible area and cause horizontal overflow.
+- **Fix** Reused the scrollable details and fixed action area from Account confirmations. General and Account now share the responsive action layout. The General description and error remain in the scrollable details area.
+- **Verification** The new browser regression failed before the fix with focused Cancel at 0% visibility. After the fix, all 12 isolated Settings Chromium cases and all 227 unit tests passed. TypeScript, targeted ESLint, and diff checks passed. The fixture checks both actions, keyboard scrolling, and opener focus restoration. The separate read-only probe against live Jellyfin verified both visible actions and zero horizontal overflow at all four enlarged viewports and at the 320×568 default text size. It restored focus on Escape and recorded zero writes.
+- **Evidence** Compare `cycle52-restore-confirmation-320-200.png` and `cycle52-restore-confirmation-after-320-200.png`.
+- **Status** Verified. Publishing to `main`.

@@ -9,8 +9,8 @@ import {
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
+  AlertDialogFooter,
   AlertDialogTitle,
-  DialogFooter,
   DialogHeader
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
@@ -247,9 +247,22 @@ export function GeneralSection() {
           }
         }}
       >
-        <AlertDialogContent>
-          <DialogHeader>
-            <AlertDialogTitle>Restore default Reel preferences?</AlertDialogTitle>
+        <AlertDialogContent
+          footer={
+            <AlertDialogFooter>
+              <AlertDialogCancel asChild>
+                <Button variant="secondary" disabled={resetting}>
+                  Cancel
+                </Button>
+              </AlertDialogCancel>
+              <Button loading={resetting} onClick={() => void handleConfirmReset()}>
+                Restore defaults
+              </Button>
+            </AlertDialogFooter>
+          }
+        >
+          <DialogHeader className="pr-0">
+            <AlertDialogTitle className="leading-tight [@media(max-height:360px)]:text-lg">Restore default Reel preferences?</AlertDialogTitle>
             <AlertDialogDescription>
               This resets your visual layout, streaming quality cap, audio/subtitle defaults, and subtitle styling to factory values. Your ORBIT profile and library data remain untouched.
             </AlertDialogDescription>
@@ -258,17 +271,6 @@ export function GeneralSection() {
           {resetError ? (
             <SettingsStatusBanner tone="error" title={resetError} className="mt-4" />
           ) : null}
-
-          <DialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant="secondary" disabled={resetting}>
-                Cancel
-              </Button>
-            </AlertDialogCancel>
-            <Button loading={resetting} onClick={() => void handleConfirmReset()}>
-              Restore defaults
-            </Button>
-          </DialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>

@@ -149,6 +149,47 @@ test('Account sign-out confirmation keeps Cancel visible with enlarged text', as
   }
 });
 
+test('Restore defaults keeps Cancel and confirm reachable with enlarged text', async ({ page }) => {
+  await installMediaFixture(page);
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 390, height: 844 },
+    { width: 422, height: 195 },
+    { width: 568, height: 320 }
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/settings?section=general');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const opener = page.getByRole('button', { name: 'Reset defaults' });
+    await opener.press('Enter');
+
+    const dialog = page.getByRole('alertdialog', { name: 'Restore default Reel preferences?' });
+    const cancel = dialog.getByRole('button', { name: 'Cancel' });
+    const confirm = dialog.getByRole('button', { name: 'Restore defaults' });
+    await expect(cancel).toBeFocused();
+    await expect(cancel).toBeInViewport({ ratio: 0.99 });
+    await expect(confirm).toBeInViewport({ ratio: 0.99 });
+    await expect.poll(() => dialog.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(1);
+
+    if (viewport.height === 195) {
+      const details = dialog.getByRole('group', { name: 'Confirmation details' });
+      await page.keyboard.press('Shift+Tab');
+      await expect(details).toBeFocused();
+      await page.keyboard.press('PageDown');
+      await expect.poll(() => details.evaluate((region) => region.scrollTop)).toBeGreaterThan(0);
+      await page.keyboard.press('Tab');
+      await expect(cancel).toBeFocused();
+      await expect(cancel).toBeInViewport({ ratio: 0.99 });
+    }
+
+    await page.keyboard.press('Tab');
+    await expect(confirm).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+});
+
 test('mobile Settings names and summaries fit with enlarged text', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await installMediaFixture(page);
