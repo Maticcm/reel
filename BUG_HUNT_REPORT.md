@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 28
+- **Cycle** Agent #3 Cycle 29
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live track menu navigation to artist details
+- **Scope** Live artist album links and detail layouts at wide viewports
 - **Reserved files** None
-- **Last updated** 2026-12-05 07:35:28 +01:00
-- **Next** Check navigation from a track menu to the live artist and browser Back to its original album position.
+- **Last updated** 2026-12-05 07:36:07 +01:00
+- **Next** Check artist detail album links and artwork at compact and ultrawide widths.
 
 ## Executive summary
 
@@ -618,3 +618,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** A longer menu exit animation made the focus loss reproducible before the change. The new test checks Escape and Close, and verifies the album-wide direct trigger. It passed in Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/music/track-row.tsx`, `packages/obsidian-web/src/components/music/add-to-playlist-dialog.tsx`, and `packages/obsidian-web/e2e/music.spec.ts`. Agent #3 evidence includes `BH-A3-021-before` and `cycle27-after-playlist-focus-1440.png`.
 - **Status** Verified and pushed as commit 5fc8b9767f33eea71456f5126521827bc5744ecd on branch codex/reel-agent3-bh-a3-021. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 28 | Live track menu to artist and back
+
+- **Live verified** The Go to Artist command from an album track opened a real artist page. Browser Back restored the exact album offset and the original track button was visible at 320×568, 568×320, 768×1024, and 1440×900. No track was played and no account data changed.
+- **Evidence** Agent #3 evidence includes `cycle28-track-back-320.png` and the other responsive captures.
