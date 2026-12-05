@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 25 — Live Integration Hunt (https://video.maticcm.com)`
+- **Current cycle**: `Cycle 26 — Live Integration Hunt (https://video.maticcm.com)`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`
-- **Next free Bug ID for any agent**: `BH-65`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`
+- **Next free Bug ID for any agent**: `BH-66`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-64 fixed, verified (Vitest 48/48 files 201/201 tests + live Combobox/Hero/Settings menu/My List sort/Compatibility transcode round-trip 0 HTTP/console errors), and pushed (02ebfa3) to origin/main — ready for Cycle 26` (Updated `2026-12-05 08:08 CET`)
-- **Claimed files**: `None active (BH-64 files released)`
+- **Status**: `BH-65 fixed, verified (Vitest 48/48 files 202/202 tests + live Seek timeline/Ctrl+/Command Search/Tech specs/Switch profile 0 HTTP/console errors), and pushed (25f91ee) to origin/main — ready for Cycle 27` (Updated `2026-12-05 08:12 CET`)
+- **Claimed files**: `None active (BH-65 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -645,3 +645,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/ui/combobox.tsx` and `packages/obsidian-web/src/components/__tests__/cycle12-ui-regressions.test.tsx` (+1 test).
 - **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 201/201 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-bh64-cycle25-a1.mjs`, exit 0) confirmed `"Search options…"` placeholder, reopening after selecting `"Action"` preserved `"Action"` on `Enter` and advanced cleanly to `"Adventure"` on `ArrowDown + Enter`, Hero Billboard pause/slide/resume worked across 5 slides, Header Account menu -> `Settings` loaded `/settings`, `/my-list` Sort radios (`A–Z`, `Year`, `Order`) switched cleanly, and `Switch to compatibility transcode` -> `Return to direct play auto-detect` resumed active video playback with `0` console/page/HTTP `>=400` errors.
 - **GitHub** Fix commit `02ebfa37cd4c1e5c139ca7f082cde51dd1e8d661` (`02ebfa3`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #1 Cycle 26 — BH-65
+
+- **Severity** P3. Verified in code & live standalone build 2026-12-05 08:11 CET.
+- **Reproduction** Focus the `Seek timeline` slider inside `/watch/<id>` (`[role="slider"][aria-label="Seek timeline"]`) and press `Ctrl`/`Meta`/`Alt`-modified navigation keys (`Alt+ArrowLeft`, `Alt+ArrowRight`, `Ctrl+Home`, `Meta+ArrowLeft`), or press `Ctrl+/` anywhere in the app outside text inputs. Before the fix, `PlayerTimeline.handleKeyDown` intercepted modified arrows/`Home`/`End`/`PageUp`/`PageDown` with `preventDefault()` and `stopPropagation()` and triggered `onScrubCommit`, and `Providers` `handleGlobalKey` intercepted `Ctrl`/`Meta`/`Alt` + `/` to open Command Search.
+- **Cause and fix** In `packages/obsidian-web/src/components/player/player-timeline.tsx`, updated `handleKeyDown` to return early when `event.ctrlKey || event.metaKey || event.altKey` is pressed while preserving plain and `Shift`-modified seek shortcuts. In `packages/obsidian-web/src/components/providers.tsx`, guarded the global `'/'` Command Search trigger with `!event.ctrlKey && !event.metaKey && !event.altKey`.
+- **Modified files** `packages/obsidian-web/src/components/player/player-timeline.tsx`, `packages/obsidian-web/src/components/providers.tsx`, and `packages/obsidian-web/src/components/__tests__/video-player.test.tsx` (+1 test).
+- **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 202/202 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-bh65-cycle26-a1.mjs`, exit 0) confirmed `Ctrl+/` stayed uncanceled without opening Command Search while plain `/` opened/closed it, modified shortcuts on the focused `Seek timeline` slider (`Alt+ArrowLeft`, `Alt+ArrowRight`, `Ctrl+Home`, `Meta+ArrowLeft`) bubbled uncanceled without seeking, timeline hover rendered `[data-slot="timeline-preview"]`, duration toggle switched `"1:47:41"` ↔ `"-1:47:41"`, item `More actions -> Technical file specifications` rendered stream metadata (`329` chars), and Header `Account and settings menu -> Switch profile` navigated to `/login` with `0` console errors, `0` page errors, and `0` HTTP `>=400` responses.
+- **GitHub** Fix commit `25f91ee7848ae219ebf586d381642e11b4603038` (`25f91ee`) pushed to `origin/main` and verified by fetching `origin/main`.
