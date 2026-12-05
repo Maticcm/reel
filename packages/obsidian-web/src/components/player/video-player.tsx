@@ -113,6 +113,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
   const currentTimeRef = useRef(0);
   const durationRef = useRef(0);
   const volumeRef = useRef(1);
+  const lastAudibleVolumeRef = useRef(1);
   const activeSegmentRef = useRef<(typeof segments)[number] | null>(null);
   const lastTouchTapRef = useRef<{ time: number; zone: 'left' | 'center' | 'right' }>({
     time: 0,
@@ -252,6 +253,9 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
     currentTimeRef.current = currentTimeSec;
     durationRef.current = durationSec;
     volumeRef.current = volume;
+    if (volume > 0) {
+      lastAudibleVolumeRef.current = volume;
+    }
   }, [currentTimeSec, durationSec, volume]);
 
   useEffect(() => {
@@ -729,7 +733,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
   );
 
   const commitSeek = useCallback(
-    (seconds: number, feedbackKind?: 'rewind' | 'forward') => {
+    (seconds: number, feedbackKind?: 'rewind' | 'forward', feedbackDeltaSec?: number) => {
       const video = videoRef.current;
       if (!video) return;
       const maxDuration = durationSec || video.duration || 0;
@@ -738,10 +742,11 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
       setScrubPreviewSec(null);
       setTimeState(clamped, maxDuration);
       void reportPlaybackProgress(video.paused);
+      const deltaLabel = Math.max(1, Math.round(feedbackDeltaSec ?? 10));
       if (feedbackKind === 'rewind') {
-        flashFeedback('rewind', '-10s');
+        flashFeedback('rewind', `-${deltaLabel}s`);
       } else if (feedbackKind === 'forward') {
-        flashFeedback('forward', '+10s');
+        flashFeedback('forward', `+${deltaLabel}s`);
       }
       revealHud();
     },
@@ -761,19 +766,30 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
   const handleMuteToggle = useCallback(() => {
     const v = videoRef.current;
     if (!v) return;
-    v.muted = !v.muted;
-    setPlaybackFlags({ muted: v.muted });
-    flashFeedback(
-      v.muted ? 'mute' : 'volume',
-      v.muted ? 'Muted' : `${Math.round(v.volume * 100)}%`
-    );
+    const isEffectivelyMuted = v.muted || v.volume === 0;
+    if (isEffectivelyMuted) {
+      v.muted = false;
+      if (v.volume === 0) {
+        v.volume = lastAudibleVolumeRef.current > 0 ? lastAudibleVolumeRef.current : 0.5;
+      }
+      setPlaybackFlags({ muted: false, volume: v.volume });
+      flashFeedback('volume', `${Math.round(v.volume * 100)}%`);
+    } else {
+      lastAudibleVolumeRef.current = v.volume;
+      v.muted = true;
+      setPlaybackFlags({ muted: true });
+      flashFeedback('mute', 'Muted');
+    }
     revealHud();
   }, [setPlaybackFlags, flashFeedback, revealHud]);
 
   const handleVolumeChange = useCallback(
     (nextVol: number) => {
       const v = videoRef.current;
-      const clamped = Math.max(0, Math.min(1, nextVol));
+      const clamped = Math.round(Math.max(0, Math.min(1, nextVol)) * 100) / 100;
+      if (clamped > 0) {
+        lastAudibleVolumeRef.current = clamped;
+      }
       if (v) {
         v.volume = clamped;
         v.muted = clamped === 0;
@@ -988,14 +1004,16 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
         event.key === 'MediaRewind'
       ) {
         event.preventDefault();
-        commitSeek(currentTimeRef.current - (event.shiftKey ? 30 : 10), 'rewind');
+        const seekStep = event.shiftKey ? 30 : 10;
+        commitSeek(currentTimeRef.current - seekStep, 'rewind', seekStep);
       } else if (
         (event.key === 'ArrowRight' && !inMenuOrSlider) ||
         key === 'l' ||
         event.key === 'MediaFastForward'
       ) {
         event.preventDefault();
-        commitSeek(currentTimeRef.current + (event.shiftKey ? 30 : 10), 'forward');
+        const seekStep = event.shiftKey ? 30 : 10;
+        commitSeek(currentTimeRef.current + seekStep, 'forward', seekStep);
       } else if (event.key === 'ArrowUp' && !inMenuOrSlider) {
         event.preventDefault();
         handleVolumeChange(volumeRef.current + 0.1);

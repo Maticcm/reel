@@ -492,4 +492,43 @@ describe('Obsidian Cinema Player', () => {
     });
     expect(usePlaybackStore.getState().activeSubtitleIndex).toBe(3);
   });
+
+  it('BH-63: restores audible volume when unmuting after reducing volume to 0', () => {
+    render(<VideoPlayer itemId="movie-1" />);
+    const video = document.querySelector('video')!;
+
+    for (let i = 0; i < 10; i += 1) {
+      fireEvent.keyDown(window, { key: 'ArrowDown' });
+    }
+
+    expect(video.volume).toBe(0);
+    expect(video.muted).toBe(true);
+    expect(usePlaybackStore.getState().volume).toBe(0);
+    expect(screen.getByRole('button', { name: 'Unmute' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Unmute' }));
+
+    expect(video.muted).toBe(false);
+    expect(video.volume).toBeGreaterThan(0);
+    expect(usePlaybackStore.getState().volume).toBeCloseTo(video.volume, 2);
+    expect(screen.getByRole('button', { name: 'Mute' })).toBeInTheDocument();
+  });
+
+  it('BH-63: shows ±30s feedback pill on Shift+Arrow seeks while keeping ±10s on plain seeks', () => {
+    usePlaybackStore.setState({ currentTimeSec: 100 });
+    render(<VideoPlayer itemId="movie-1" />);
+    const video = document.querySelector('video')!;
+
+    fireEvent.keyDown(window, { key: 'ArrowRight', shiftKey: true });
+    expect(video.currentTime).toBe(130);
+    expect(screen.getByText('+30s')).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'ArrowLeft', shiftKey: true });
+    expect(video.currentTime).toBe(100);
+    expect(screen.getByText('-30s')).toBeInTheDocument();
+
+    fireEvent.keyDown(window, { key: 'ArrowRight' });
+    expect(video.currentTime).toBe(110);
+    expect(screen.getByText('+10s')).toBeInTheDocument();
+  });
 });
