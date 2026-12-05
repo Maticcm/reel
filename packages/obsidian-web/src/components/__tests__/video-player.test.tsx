@@ -382,4 +382,114 @@ describe('Obsidian Cinema Player', () => {
     expect(signals[1]?.aborted).toBe(true);
     fetchSpy.mockRestore();
   });
+
+  it('BH-62: leaves Ctrl, Meta, and Alt browser shortcuts uncanceled without altering playback while keeping plain shortcuts active', () => {
+    const origSwitchSubtitleTrack = usePlaybackStore.getState().switchSubtitleTrack;
+    const switchSubtitleSpy = vi.fn().mockResolvedValue(undefined);
+    const startPlaybackMock = vi.fn().mockResolvedValue(undefined);
+    usePlaybackStore.setState({
+      startPlayback: startPlaybackMock,
+      switchSubtitleTrack: switchSubtitleSpy,
+      externalSubtitles: [
+        {
+          index: 2,
+          codec: 'vtt',
+          label: 'English',
+          language: 'eng',
+          url: '/subtitles/eng.vtt',
+          isDefault: true
+        }
+      ],
+      activeSubtitleIndex: 2,
+      queue: [
+        { Id: 'movie-1', Name: 'Current' },
+        { Id: 'movie-2', Name: 'Next' }
+      ],
+      queueIndex: 0
+    });
+
+    try {
+      render(<VideoPlayer itemId="movie-1" />);
+      const video = document.querySelector('video')!;
+      video.currentTime = 12;
+
+      const modifiedCombos: Array<KeyboardEventInit & { label: string }> = [
+        { label: 'Alt+ArrowLeft', key: 'ArrowLeft', altKey: true },
+        { label: 'Alt+ArrowRight', key: 'ArrowRight', altKey: true },
+        { label: 'Ctrl+l', key: 'l', ctrlKey: true },
+        { label: 'Meta+l', key: 'l', metaKey: true },
+        { label: 'Ctrl+k', key: 'k', ctrlKey: true },
+        { label: 'Ctrl+m', key: 'm', ctrlKey: true },
+        { label: 'Ctrl+f', key: 'f', ctrlKey: true },
+        { label: 'Ctrl+c', key: 'c', ctrlKey: true },
+        { label: 'Alt+2', key: '2', altKey: true },
+        { label: 'Ctrl+Shift+N', key: 'N', ctrlKey: true, shiftKey: true }
+      ];
+
+      for (const combo of modifiedCombos) {
+        const event = new KeyboardEvent('keydown', {
+          key: combo.key,
+          ctrlKey: Boolean(combo.ctrlKey),
+          metaKey: Boolean(combo.metaKey),
+          altKey: Boolean(combo.altKey),
+          shiftKey: Boolean(combo.shiftKey),
+          bubbles: true,
+          cancelable: true
+        });
+        const uncanceled = window.dispatchEvent(event);
+        expect(uncanceled, `${combo.label} should not be canceled`).toBe(true);
+        expect(event.defaultPrevented, `${combo.label} defaultPrevented`).toBe(false);
+      }
+
+      expect(usePlaybackStore.getState().muted).toBe(false);
+      expect(usePlaybackStore.getState().paused).toBe(false);
+      expect(video.currentTime).toBe(12);
+      expect(switchSubtitleSpy).not.toHaveBeenCalled();
+
+      fireEvent.keyDown(window, { key: 'm' });
+      expect(usePlaybackStore.getState().muted).toBe(true);
+
+      fireEvent.keyDown(window, { key: 'ArrowRight', shiftKey: true });
+      expect(video.currentTime).toBe(42);
+    } finally {
+      usePlaybackStore.setState({ switchSubtitleTrack: origSwitchSubtitleTrack });
+    }
+  });
+
+  it('BH-62: restores the previously selected subtitle track when pressing C twice instead of resetting to track 0', async () => {
+    usePlaybackStore.setState({
+      externalSubtitles: [
+        {
+          index: 2,
+          codec: 'vtt',
+          label: 'English',
+          language: 'eng',
+          url: '/subtitles/eng.vtt',
+          isDefault: true
+        },
+        {
+          index: 3,
+          codec: 'vtt',
+          label: 'Slovenian',
+          language: 'slv',
+          url: '/subtitles/slv.vtt',
+          isDefault: false
+        }
+      ],
+      activeSubtitleIndex: 3
+    });
+
+    render(<VideoPlayer itemId="movie-1" />);
+    expect(usePlaybackStore.getState().activeSubtitleIndex).toBe(3);
+
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'c' });
+    });
+    expect(usePlaybackStore.getState().activeSubtitleIndex).toBeNull();
+
+    await act(async () => {
+      fireEvent.keyDown(window, { key: 'c' });
+    });
+    expect(usePlaybackStore.getState().activeSubtitleIndex).toBe(3);
+  });
 });

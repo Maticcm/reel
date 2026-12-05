@@ -104,6 +104,8 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
   const feedbackTimerRef = useRef<number | null>(null);
   const clickTimerRef = useRef<number | null>(null);
   const lastAutoSkippedIdRef = useRef<string | null>(null);
+  const lastSubtitleIndexRef = useRef<number | null>(null);
+  const prevSubtitleItemIdRef = useRef<string>(itemId);
   const fallbackStageRef = useRef<0 | 1 | 2>(0);
   const hlsMediaRecoverAttemptedRef = useRef(false);
   const lastTimeCommitRef = useRef(0);
@@ -251,6 +253,17 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
     durationRef.current = durationSec;
     volumeRef.current = volume;
   }, [currentTimeSec, durationSec, volume]);
+
+  useEffect(() => {
+    if (prevSubtitleItemIdRef.current !== itemId) {
+      prevSubtitleItemIdRef.current = itemId;
+      lastSubtitleIndexRef.current = null;
+      return;
+    }
+    if (activeSubtitleIndex !== null) {
+      lastSubtitleIndexRef.current = activeSubtitleIndex;
+    }
+  }, [activeSubtitleIndex, itemId]);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -949,6 +962,9 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
       const target = event.target instanceof HTMLElement ? event.target : null;
       if (
         event.defaultPrevented ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
         target?.isContentEditable ||
         target?.closest('[role=dialog], [role=listbox], [role=combobox]') ||
         target?.tagName === 'INPUT' ||
@@ -1002,8 +1018,14 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
         event.preventDefault();
         if (activeSubtitleIndex !== null) {
           void switchSubtitleTrack(null);
-        } else if (externalSubtitles[0]) {
-          void switchSubtitleTrack(externalSubtitles[0].index);
+        } else {
+          const fallbackTrack =
+            (lastSubtitleIndexRef.current !== null
+              ? externalSubtitles.find((track) => track.index === lastSubtitleIndexRef.current)
+              : undefined) ?? externalSubtitles[0];
+          if (fallbackTrack) {
+            void switchSubtitleTrack(fallbackTrack.index);
+          }
         }
       } else if ((event.shiftKey && key === 'n') || event.key === 'MediaTrackNext') {
         if (nextEpisode) {
