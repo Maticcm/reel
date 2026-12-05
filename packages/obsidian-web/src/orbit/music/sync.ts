@@ -153,10 +153,12 @@ export async function syncUserMusicCatalog(
     states.push(norm.userState);
   }
 
-  repo.upsertMusicFeatures(features);
-  const snap = repo.replaceUserMusicSnapshot(user.serverKey, user.userId, states);
-  const compositePolicyHash = `${user.policyHash}:${snap.accessibleHash}`;
-  repo.saveSyncState(user.serverKey, user.userId, now, snap.count, compositePolicyHash);
-
-  return { itemCount: snap.count, policyHash: compositePolicyHash };
+  return repo.saveCatalogSnapshot({
+    serverKey: user.serverKey,
+    userId: user.userId,
+    policyHash: user.policyHash,
+    syncedAt: now,
+    features,
+    userItems: states
+  });
 }
