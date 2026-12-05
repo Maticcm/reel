@@ -236,4 +236,30 @@ describe('preference persistence & isolation', () => {
     expect(usePreferencesStore.getState().cardDensity).toBe('comfortable');
     expect(usePreferencesStore.getState().activeScopeKey).toContain('user-b');
   });
+
+  it('BH-83: rolls back when initial loadPreferences finishes before a queued updatePreferences fails', async () => {
+    usePreferencesStore.getState().resetForSessionChange();
+    let resolveLoad!: (val: { data: { CustomPrefs: Record<string, string> } }) => void;
+    getPrefs.mockReturnValueOnce(
+      new Promise<{ data: { CustomPrefs: Record<string, string> } }>((resolve) => {
+        resolveLoad = resolve;
+      })
+    );
+    update.mockRejectedValueOnce(new Error('save failed'));
+
+    const loading = usePreferencesStore.getState().loadPreferences();
+    // User toggles setting before loadPreferences settles (loadedFromServer is initially false).
+    const saving = usePreferencesStore.getState().updatePreferences({ autoPlayNext: false });
+
+    resolveLoad({
+      data: { CustomPrefs: { 'obsidian.preferences': JSON.stringify({ autoPlayNext: true }) } }
+    });
+    await loading;
+    const saved = await saving;
+
+    expect(saved).toBe(false);
+    expect(usePreferencesStore.getState().loadedFromServer).toBe(true);
+    expect(usePreferencesStore.getState().autoPlayNext).toBe(true);
+    expect(usePreferencesStore.getState().syncStatus).toBe('error');
+  });
 });

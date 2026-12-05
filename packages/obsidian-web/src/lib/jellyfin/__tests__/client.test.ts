@@ -1,10 +1,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { AxiosAdapter } from 'axios';
 import { ImageType, type BaseItemDto, type UserDto } from '@jellyfin/sdk/lib/generated-client';
 import {
   clearJellyfinApiCache,
   createJellyfinApi,
   getObsidianDeviceId,
-  normalizeServerUrl
+  normalizeServerUrl,
+  setUnauthorizedHandler
 } from '../client';
 import { getItemImageUrl, getUserAvatarUrl } from '../images';
 
@@ -76,5 +78,60 @@ describe('Obsidian Jellyfin client & image URLs', () => {
 
     getSpy.mockRestore();
     setSpy.mockRestore();
+  });
+
+  it('BH-83: extracts failed token from X-Emby-Authorization, X-Emby-Token, and api_key query params on 401', async () => {
+    const unauthorizedCalls: Array<{ serverUrl: string; token?: string }> = [];
+    setUnauthorizedHandler((serverUrl, token) => {
+      unauthorizedCalls.push({ serverUrl, token });
+    });
+
+    try {
+      const api = createJellyfinApi('https://media.example.com', 'sdk-tok');
+      const reject401Adapter: AxiosAdapter = async (config) => {
+        const err = Object.assign(new Error('Unauthorized'), {
+          isAxiosError: true,
+          config,
+          response: { status: 401, data: {}, headers: {}, config }
+        });
+        throw err;
+      };
+
+      await api.axiosInstance
+        .get('https://media.example.com/Items', {
+          adapter: reject401Adapter,
+          headers: { 'X-Emby-Authorization': 'MediaBrowser Client="Reel", Token="emby-hdr-tok"' }
+        })
+        .catch(() => {});
+
+      await api.axiosInstance
+        .get('https://media.example.com/Items', {
+          adapter: reject401Adapter,
+          headers: { 'X-Emby-Token': 'x-emby-tok-123' }
+        })
+        .catch(() => {});
+
+      await api.axiosInstance
+        .get('https://media.example.com/Videos/1/stream?api_key=query-tok-999', {
+          adapter: reject401Adapter,
+          headers: {}
+        })
+        .catch(() => {});
+
+      await api.axiosInstance
+        .post('https://media.example.com/Users/AuthenticateByName', {}, { adapter: reject401Adapter })
+        .catch(() => {});
+
+      expect(unauthorizedCalls).toEqual([
+        { serverUrl: 'https://media.example.com/Items', token: 'emby-hdr-tok' },
+        { serverUrl: 'https://media.example.com/Items', token: 'x-emby-tok-123' },
+        {
+          serverUrl: 'https://media.example.com/Videos/1/stream?api_key=query-tok-999',
+          token: 'query-tok-999'
+        }
+      ]);
+    } finally {
+      setUnauthorizedHandler(() => {});
+    }
   });
 });

@@ -1,8 +1,11 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import SettingsPage from '@/app/settings/page';
 import { OrbitOnboardingDialog } from '@/components/orbit/orbit-onboarding-dialog';
+import { AdministrationSection } from '@/components/settings/administration-section';
+import { useToastStore } from '@/components/obsidian/toast-provider';
+import * as orbitClient from '@/orbit/client/orbit-client';
 import { useAuthStore } from '@/store/auth-store';
 import { usePreferencesStore } from '@/store/preferences-store';
 
@@ -21,6 +24,14 @@ vi.mock('next/dynamic', () => ({
       return null;
     };
   }
+}));
+
+vi.mock('@/components/settings/system-update-section', () => ({
+  SystemUpdateSection: () => null
+}));
+
+vi.mock('@/components/orbit/seerr-admin-settings', () => ({
+  SeerrAdminSettings: () => null
 }));
 
 function renderWithQuery(ui: React.ReactElement) {
@@ -156,5 +167,98 @@ describe('Settings UI architecture, permissions, and onboarding', () => {
       expect(screen.getByRole('alert')).toHaveTextContent('Network write failed');
     });
     expect(onOpenChange).not.toHaveBeenCalledWith(false);
+  });
+
+  it('BH-83: ignores in-flight AdministrationSection evaluation & rebuild results after account switch', async () => {
+    useToastStore.setState({ toasts: [], announcement: '', alertAnnouncement: '' });
+    useAuthStore.setState({
+      sessions: {
+        'https://jf.unit.local': {
+          accessToken: 'tok-admin-a',
+          user: {
+            Id: 'admin-a',
+            Name: 'AdminA',
+            Policy: {
+              IsAdministrator: true,
+              AuthenticationProviderId: 'default',
+              PasswordResetProviderId: 'default'
+            }
+          }
+        }
+      }
+    });
+
+    let resolveEval!: (value: Awaited<ReturnType<typeof orbitClient.fetchOrbitStatus>>) => void;
+    const statusSpy = vi.spyOn(orbitClient, 'fetchOrbitStatus').mockImplementation((withBaselines) => {
+      if (withBaselines) {
+        return new Promise((resolve) => {
+          resolveEval = resolve;
+        });
+      }
+      return Promise.resolve({
+        modelVersion: 'orbit-v1',
+        semanticProvider: 'local',
+        indexedItems: 10,
+        embeddedItems: 10,
+        lastSyncAt: Date.now(),
+        lastWorkerRunAt: Date.now(),
+        latency: { p50Ms: 12, p95Ms: 24, sampleCount: 1 },
+        metrics: { clickThroughRate: 0.5, catalogCoverage: 0.8 },
+        baselines: []
+      } as unknown as Awaited<ReturnType<typeof orbitClient.fetchOrbitStatus>>);
+    });
+
+    try {
+      renderWithQuery(<AdministrationSection />);
+      const evalBtn = await screen.findByRole('button', { name: /Run evaluation/i });
+      fireEvent.click(evalBtn);
+
+      // Switch admin account while offline benchmark evaluation is still running
+      act(() => {
+        useAuthStore.setState({
+          sessions: {
+            'https://jf.unit.local': {
+              accessToken: 'tok-admin-b',
+              user: {
+                Id: 'admin-b',
+                Name: 'AdminB',
+                Policy: {
+                  IsAdministrator: true,
+                  AuthenticationProviderId: 'default',
+                  PasswordResetProviderId: 'default'
+                }
+              }
+            }
+          }
+        });
+      });
+
+      await act(async () => {
+        resolveEval({
+          modelVersion: 'orbit-v1',
+          semanticProvider: 'local',
+          indexedItems: 10,
+          embeddedItems: 10,
+          lastSyncAt: Date.now(),
+          lastWorkerRunAt: Date.now(),
+          latency: { p50Ms: 12, p95Ms: 24, sampleCount: 1 },
+          metrics: { clickThroughRate: 0.5, catalogCoverage: 0.8 },
+          baselines: [
+            {
+              name: 'orbit_hybrid',
+              recallAt10: 0.72,
+              ndcgAt10: 0.68,
+              intraListDiversity: 0.55
+            }
+          ]
+        } as unknown as Awaited<ReturnType<typeof orbitClient.fetchOrbitStatus>>);
+        await Promise.resolve();
+      });
+
+      expect(screen.queryByTestId('orbit-eval-result')).not.toBeInTheDocument();
+      expect(useToastStore.getState().toasts).toHaveLength(0);
+    } finally {
+      statusSpy.mockRestore();
+    }
   });
 });

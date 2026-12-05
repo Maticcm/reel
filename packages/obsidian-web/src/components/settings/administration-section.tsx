@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Activity, DatabaseZap, RefreshCw, Shield } from 'lucide-react';
 import { SeerrAdminSettings } from '@/components/orbit/seerr-admin-settings';
@@ -32,12 +32,47 @@ export function AdministrationSection() {
   const isAdmin = Boolean(session?.user.Policy?.IsAdministrator);
   const serverUrl = server?.url;
   const userId = session?.user.Id;
+  const activeScope = serverUrl && userId ? `${serverUrl}::${userId}` : null;
 
-  const [rebuildingCache, setRebuildingCache] = useState(false);
-  const [evaluating, setEvaluating] = useState(false);
-  const [baselines, setBaselines] = useState<BaselineComparisonResult[] | null>(null);
-  const [evalRunAt, setEvalRunAt] = useState<number | null>(null);
-  const [diagError, setDiagError] = useState<string | null>(null);
+  const [diagState, setDiagState] = useState<{
+    scope: string | null;
+    baselines: BaselineComparisonResult[] | null;
+    evalRunAt: number | null;
+    diagError: string | null;
+  }>({
+    scope: activeScope,
+    baselines: null,
+    evalRunAt: null,
+    diagError: null
+  });
+  const [rebuildingState, setRebuildingState] = useState<{ scope: string | null; seq: number } | null>(
+    null
+  );
+  const [evaluatingState, setEvaluatingState] = useState<{ scope: string | null; seq: number } | null>(
+    null
+  );
+
+  const mountedRef = useRef(true);
+  const scopeRef = useRef<string | null>(activeScope);
+  const actionSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    scopeRef.current = activeScope;
+    actionSeqRef.current += 1;
+  }, [activeScope]);
+
+  const rebuildingCache = rebuildingState !== null && rebuildingState.scope === activeScope;
+  const evaluating = evaluatingState !== null && evaluatingState.scope === activeScope;
+  const baselines = diagState.scope === activeScope ? diagState.baselines : null;
+  const evalRunAt = diagState.scope === activeScope ? diagState.evalRunAt : null;
+  const diagError = diagState.scope === activeScope ? diagState.diagError : null;
 
   const statusQuery = useQuery({
     queryKey: orbitQueryKeys.status(serverUrl, userId),
@@ -51,44 +86,77 @@ export function AdministrationSection() {
   }
 
   const handleRebuildOrbitCache = async () => {
-    setRebuildingCache(true);
-    setDiagError(null);
+    const targetScope = activeScope;
+    const seq = ++actionSeqRef.current;
+    setRebuildingState({ scope: targetScope, seq });
+    setDiagState({ scope: targetScope, baselines, evalRunAt, diagError: null });
     try {
       await fetchOrbitHome({ refresh: true });
+      if (!mountedRef.current || scopeRef.current !== targetScope || actionSeqRef.current !== seq) {
+        return;
+      }
       await queryClient.invalidateQueries({ queryKey: orbitQueryKeys.root });
+      if (!mountedRef.current || scopeRef.current !== targetScope || actionSeqRef.current !== seq) {
+        return;
+      }
       notify('Catalog synced and ORBIT recommendation cache rebuilt', {
         tone: 'success',
         persistent: false
       });
     } catch (err) {
+      if (!mountedRef.current || scopeRef.current !== targetScope || actionSeqRef.current !== seq) {
+        return;
+      }
       const msg = err instanceof Error ? err.message : 'Unable to rebuild ORBIT cache.';
-      setDiagError(msg);
+      setDiagState({ scope: targetScope, baselines, evalRunAt, diagError: msg });
       notify(msg, { tone: 'error' });
     } finally {
-      setRebuildingCache(false);
+      if (mountedRef.current) {
+        setRebuildingState((curr) =>
+          curr && curr.scope === targetScope && curr.seq === seq ? null : curr
+        );
+      }
     }
   };
 
   const handleRunEvaluation = async () => {
-    setEvaluating(true);
-    setDiagError(null);
+    const targetScope = activeScope;
+    const targetServerUrl = serverUrl;
+    const targetUserId = userId;
+    const seq = ++actionSeqRef.current;
+    setEvaluatingState({ scope: targetScope, seq });
+    setDiagState({ scope: targetScope, baselines, evalRunAt, diagError: null });
     try {
       const res = (await fetchOrbitStatus(true)) as Awaited<
         ReturnType<typeof fetchOrbitStatus>
       > & { baselines?: BaselineComparisonResult[] };
-      queryClient.setQueryData(orbitQueryKeys.status(serverUrl, userId), res);
-      setBaselines(res.baselines ?? []);
-      setEvalRunAt(Date.now());
+      if (!mountedRef.current || scopeRef.current !== targetScope || actionSeqRef.current !== seq) {
+        return;
+      }
+      queryClient.setQueryData(orbitQueryKeys.status(targetServerUrl, targetUserId), res);
+      setDiagState({
+        scope: targetScope,
+        baselines: res.baselines ?? [],
+        evalRunAt: Date.now(),
+        diagError: null
+      });
       notify('ORBIT offline benchmark evaluation completed', {
         tone: 'success',
         persistent: false
       });
     } catch (err) {
+      if (!mountedRef.current || scopeRef.current !== targetScope || actionSeqRef.current !== seq) {
+        return;
+      }
       const msg = err instanceof Error ? err.message : 'Unable to run offline evaluation.';
-      setDiagError(msg);
+      setDiagState({ scope: targetScope, baselines, evalRunAt, diagError: msg });
       notify(msg, { tone: 'error' });
     } finally {
-      setEvaluating(false);
+      if (mountedRef.current) {
+        setEvaluatingState((curr) =>
+          curr && curr.scope === targetScope && curr.seq === seq ? null : curr
+        );
+      }
     }
   };
 

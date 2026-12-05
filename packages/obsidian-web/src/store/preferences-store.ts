@@ -570,7 +570,7 @@ export const usePreferencesStore = create<PreferencesStoreState>((set, get) => (
           return;
         }
 
-        if (previousLoadedFromServer) {
+        if (previousLoadedFromServer || get().loadedFromServer) {
           saved = false;
           // Roll back only this failed operation's fields; newer edits keep their value.
           const rollback: Partial<ObsidianPreferences> = {};
@@ -626,8 +626,9 @@ export const usePreferencesStore = create<PreferencesStoreState>((set, get) => (
       }
     };
 
-    saveQueue = saveQueue.then(save, save);
-    await saveQueue;
+    const queued = saveQueue.then(save, save);
+    saveQueue = queued;
+    await queued;
     return saved;
   },
 

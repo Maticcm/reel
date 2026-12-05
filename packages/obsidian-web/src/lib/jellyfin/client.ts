@@ -64,6 +64,63 @@ export function getObsidianDeviceId(): string {
 let sharedAxios: AxiosInstance | null = null;
 let sharedSdk: Jellyfin | null = null;
 
+function readHeaderCaseInsensitive(headers: unknown, targetName: string): string {
+  if (!headers || typeof headers !== 'object') return '';
+  const maybeAxiosHeaders = headers as { get?: (name: string) => unknown };
+  if (typeof maybeAxiosHeaders.get === 'function') {
+    const val = maybeAxiosHeaders.get(targetName);
+    if (typeof val === 'string') return val;
+  }
+  const needle = targetName.toLowerCase();
+  for (const [key, val] of Object.entries(headers as Record<string, unknown>)) {
+    if (key.toLowerCase() === needle && typeof val === 'string') {
+      return val;
+    }
+  }
+  return '';
+}
+
+function extractUnauthorizedToken(config?: {
+  url?: string;
+  headers?: unknown;
+  params?: unknown;
+}): string | undefined {
+  if (!config) return undefined;
+
+  const authHeader =
+    readHeaderCaseInsensitive(config.headers, 'Authorization') ||
+    readHeaderCaseInsensitive(config.headers, 'X-Emby-Authorization');
+  if (authHeader) {
+    const headerToken =
+      authHeader.match(/\bToken="([^"]+)"/i)?.[1] ??
+      authHeader.match(/^Bearer\s+(.+)$/i)?.[1];
+    if (headerToken?.trim()) return headerToken.trim();
+  }
+
+  const embyToken = readHeaderCaseInsensitive(config.headers, 'X-Emby-Token');
+  if (embyToken.trim()) return embyToken.trim();
+
+  const rawUrl = String(config.url ?? '');
+  const queryMatch = rawUrl.match(/[?&](?:api_key|ApiKey)=([^&#]+)/i);
+  if (queryMatch?.[1]) {
+    try {
+      return decodeURIComponent(queryMatch[1]);
+    } catch {
+      return queryMatch[1];
+    }
+  }
+
+  if (config.params && typeof config.params === 'object') {
+    const params = config.params as Record<string, unknown>;
+    const paramToken = params.api_key ?? params.ApiKey;
+    if (typeof paramToken === 'string' && paramToken.trim()) {
+      return paramToken.trim();
+    }
+  }
+
+  return undefined;
+}
+
 function getSharedAxios(): AxiosInstance {
   if (!sharedAxios) {
     sharedAxios = axios.create({
@@ -80,12 +137,7 @@ function getSharedAxios(): AxiosInstance {
             requestUrl.includes('Authenticate') || requestUrl.includes('QuickConnect');
 
           if (!isAuthCall && unauthorizedCallback) {
-            const authorization = String(
-              error.config?.headers?.Authorization ?? error.config?.headers?.authorization ?? ''
-            );
-            const token =
-              authorization.match(/\bToken="([^"]+)"/i)?.[1] ??
-              authorization.match(/^Bearer\s+(.+)$/i)?.[1];
+            const token = extractUnauthorizedToken(error.config);
             unauthorizedCallback(base || requestUrl, token);
           }
         }
