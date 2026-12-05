@@ -1080,3 +1080,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** A 21-episode season fit at 320×568, 568×320, 768×1024, and 1440×900. Keyboard season selection returned focus to the picker. Opening an episode marked its current row, and Back returned to the season.
 - **Keyboard coverage** At 320×568, 390×844, and 568×320, 16 consecutive episode link and button focus targets per size fit in the viewport without overlapping the header or dock. No playback or watched-status actions were activated.
 - **Limit** Thirteen sampled seasons across eight live series had between 6 and 23 episodes, so this sample did not exercise the Show more episodes button. The Agent #3 evidence directory contains `cycle22-season-320.png` and the other responsive captures.
+
+### BH-A3-018 | Reveal the current Music section on narrow screens
+
+- **Severity** Medium. Opening Music Search directly at 320×568 or 390×844 clipped the active tab label. The 320 px fixture exposed only 10% of the selected link.
+- **Cause and fix** The horizontal Music sections strip mounted at its leading edge regardless of the current route. It now reveals the current link within the strip's padding when the route or strip size changes. The adjustment scrolls only the strip and leaves keyboard focus in place.
+- **Live verified** Search Music was fully visible at 320×568, 390×844, 568×320, and 1440×900. Resizing from desktop to 320 px kept the search field focused and the page at 0 px. Favorites navigation and the local playlist draft form also passed. No playlist changes were submitted.
+- **Fixture verified** The regression failed before the change and passed on Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/music/music-subnav.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle23-music-search-320.png` with `cycle23-after-music-search-320.png` in the Agent #3 evidence directory.
+- **Status** Verified and pushed as commit d3647cac91119baa779070442d6de8254f6a51a0 on branch codex/reel-agent3-bh-a3-018. GitHub returned the same commit for the branch tip immediately after the push.
