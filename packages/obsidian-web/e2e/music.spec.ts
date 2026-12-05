@@ -51,6 +51,7 @@ function createArtSvg(label: string, c1: string, c2: string): string {
 interface MockMusicEnv {
   url: string;
   addCatalogTrack: (track: Record<string, unknown> & { Id: string }) => void;
+  setCatalogUnavailable: (unavailable: boolean) => void;
   close: () => Promise<void>;
 }
 
@@ -255,6 +256,7 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
     { Id: 'lib-movies', Name: 'Movies', CollectionType: 'movies', Type: 'CollectionFolder' }
   ];
 
+  let catalogUnavailable = false;
   let nextPlaylistCounter = 1;
   let nextEntryCounter = 10;
 
@@ -283,6 +285,10 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
       res.end(JSON.stringify(obj));
     };
 
+    if (catalogUnavailable && /^\/Users\/[^/]+\/Items$/.test(p) &&
+      u.searchParams.get('IncludeItemTypes') === 'Audio,MusicAlbum,MusicArtist') {
+      return sendJson({ error: 'Fixture catalog unavailable' }, 503);
+    }
     if (p === '/System/Info/Public') {
       return sendJson({ ServerName: 'MockMusic', Id: 'mock-music-srv', Version: '10.10.0' });
     }
@@ -510,6 +516,7 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
 
   return {
     url: `http://127.0.0.1:${addr.port}`,
+    setCatalogUnavailable: (unavailable) => { catalogUnavailable = unavailable; },
     addCatalogTrack: (track) => {
       tracks.push(track);
       allItemsById.set(track.Id, track);
@@ -564,6 +571,50 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
       expect(refreshed.ok()).toBe(true);
       expect((await refreshed.json()).itemCount).toBe(initialData.itemCount + 1);
       await expect(discovery.getByText('New Catalog Track', { exact: true })).toBeVisible();
+    } finally {
+      await mock.close();
+    }
+  });
+
+  test('reports an upstream catalog outage on manual refresh and keeps cached picks', async ({ page }) => {
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music');
+      const shelf = page.getByTestId('orbit-music-shelf-made_for_you');
+      await expect(shelf).toBeVisible();
+
+      mock.setCatalogUnavailable(true);
+      const isManualRefresh = (response: { url: () => string }) => {
+        const url = new URL(response.url());
+        return url.pathname === '/api/recommendations/music' && url.searchParams.get('refresh') === '1';
+      };
+      const attempts: number[] = [];
+      page.on('response', (response) => {
+        if (isManualRefresh(response)) attempts.push(response.status());
+      });
+      const refresh = page.getByRole('button', { name: 'Refresh Picks' });
+      await refresh.press('Enter');
+
+      const error = page.getByRole('alert').filter({ hasText: 'Unable to refresh music picks' });
+      await expect(error).toContainText('Showing your previous picks.');
+      expect(attempts).toEqual([500, 500]);
+      await expect(shelf).toBeVisible();
+      await expect(page.getByRole('region', { name: 'Browse Music Genres' })).toBeVisible();
+
+      mock.setCatalogUnavailable(false);
+      const recovered = page.waitForResponse(isManualRefresh);
+      await refresh.press('Enter');
+      expect((await recovered).ok()).toBe(true);
+      await expect(error).toBeHidden();
+      await expect(shelf).toBeVisible();
     } finally {
       await mock.close();
     }

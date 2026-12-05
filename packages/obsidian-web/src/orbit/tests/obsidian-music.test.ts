@@ -294,6 +294,47 @@ describe('ORBIT Music isolated recommendation domain', () => {
     expect(albumsAfter).not.toContain('album-2');
   });
 
+  it('reports explicit catalog refresh failures and preserves the snapshot for ordinary loads', async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-music-refresh-test-'));
+    tempDirs.push(dir);
+    const service = getOrbitMusicService(path.join(dir, 'orbit.sqlite'));
+    const user: VerifiedJellyfinUser = {
+      serverUrl: 'http://mock-music.local',
+      serverKey: 'srv-refresh',
+      serverId: 'srv-refresh',
+      serverName: 'MockMusic',
+      userId: 'refresh-user',
+      username: 'listener',
+      isAdmin: false,
+      policyHash: 'refresh-policy'
+    };
+    const track = makeTrack({ Id: 'cached-track', Name: 'Cached Track' });
+    const successfulScan = async () => Response.json({ Items: [track], TotalRecordCount: 1 });
+    await service.getMusicRecommendations(user, 'fixture-token', { fetchImpl: successfulScan });
+
+    const snapshot = service.repo.getSyncState(user.serverKey, user.userId)!;
+    const staleTime = Date.now() - 11 * 60_000;
+    service.repo.saveSyncState(user.serverKey, user.userId, staleTime, snapshot.itemCount, snapshot.policyHash);
+    let failedScans = 0;
+    const failScan = async () => {
+      failedScans++;
+      return Response.json({}, { status: 503 });
+    };
+
+    const cached = await service.getMusicRecommendations(user, 'fixture-token', { fetchImpl: failScan });
+    expect(failedScans).toBe(1);
+    expect(cached.itemCount).toBe(1);
+    expect(cached.shelves.flatMap((shelf) => shelf.items.map((entry) => entry.item.Id))).toContain('cached-track');
+
+    await expect(service.getMusicRecommendations(user, 'fixture-token', {
+      forceRefresh: true,
+      fetchImpl: failScan
+    })).rejects.toThrow('Jellyfin music catalog refresh failed.');
+    expect(failedScans).toBe(2);
+    expect(service.repo.getSyncState(user.serverKey, user.userId)?.lastSyncAt).toBe(staleTime);
+    expect(service.repo.getAccessibleMusicCatalog(user.serverKey, user.userId)).toHaveLength(1);
+  });
+
   it('enforces redirect:error, rethrows 401 errors, coalesces syncs, recovers closed DBs, and avoids event ID collisions (BH-26, BH-27)', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-music-bh26-'));
     tempDirs.push(dir);

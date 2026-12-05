@@ -63,7 +63,10 @@ export class OrbitMusicService {
         if (err instanceof OrbitAuthError) {
           throw err;
         }
-        // Degrade gracefully to cached catalog snapshot if sync fails temporarily.
+        if (options?.forceRefresh) {
+          throw new Error('Jellyfin music catalog refresh failed.', { cause: err });
+        }
+        // Ordinary loads can continue with the last successful catalog snapshot.
       }
     }
 

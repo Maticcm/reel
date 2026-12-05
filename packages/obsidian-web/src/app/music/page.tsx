@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { CancelledError, isCancelledError, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Disc3, ListMusic, Music2, Play, RefreshCw, Shuffle, Sparkles } from 'lucide-react';
 import { AuthGuard } from '@/components/auth/auth-guard';
 import { ReelCompactLoader } from '@/components/brand/reel-loader';
@@ -48,28 +48,31 @@ function MusicHomeContent() {
     staleTime: 2 * 60_000
   });
 
-  const orbitMusicOptions = {
-    queryKey: orbitQueryKeys.musicHome(server?.url, userId),
-    retry: 1
-  };
+  const orbitMusicKey = orbitQueryKeys.musicHome(server?.url, userId);
   const orbitMusicQuery = useQuery({
-    ...orbitMusicOptions,
+    queryKey: orbitMusicKey,
     enabled: Boolean(server?.url && userId),
     queryFn: ({ signal }) => fetchOrbitMusicHome(false, signal),
-    staleTime: 2 * 60_000
+    staleTime: 2 * 60_000,
+    retry: 1
   });
 
-  const refreshPicks = async () => {
-    try {
-      await queryClient.fetchQuery({
-        ...orbitMusicOptions,
-        queryFn: ({ signal }) => fetchOrbitMusicHome(true, signal),
-        staleTime: 0
-      });
-    } catch {
-      // The observed query renders the refresh error and keeps its cached picks.
+  const refreshPicks = useMutation({
+    mutationKey: [...orbitMusicKey, 'refresh'],
+    mutationFn: async ({ serverUrl, userId }: { serverUrl: string; userId: string }) => {
+      const auth = useAuthStore.getState();
+      if (auth.getActiveServer()?.url !== serverUrl || auth.getActiveSession()?.user.Id !== userId) {
+        throw new CancelledError();
+      }
+      return fetchOrbitMusicHome(true);
+    },
+    retry: (count, error) => !isCancelledError(error) && count < 1,
+    onSuccess: async (picks, { serverUrl, userId }) => {
+      const queryKey = orbitQueryKeys.musicHome(serverUrl, userId);
+      await queryClient.cancelQueries({ queryKey, exact: true });
+      queryClient.setQueryData(queryKey, picks);
     }
-  };
+  });
 
   const home = homeQuery.data;
   const orbitShelves = (orbitMusicQuery.data?.shelves ?? []).filter((s) => s.items.length > 0);
@@ -137,15 +140,17 @@ function MusicHomeContent() {
             <Button
               variant="secondary"
               size="sm"
-              loading={orbitMusicQuery.isFetching}
-              onClick={() => void refreshPicks()}
+              loading={orbitMusicQuery.isFetching || refreshPicks.isPending}
+              onClick={() => {
+                if (server?.url && userId) refreshPicks.mutate({ serverUrl: server.url, userId });
+              }}
             >
               <RefreshCw className="size-4" aria-hidden="true" />
               <span>Refresh Picks</span>
             </Button>
           </div>
         </div>
-        {orbitMusicQuery.isError ? (
+        {orbitMusicQuery.isError || refreshPicks.isError ? (
           <ReelCompactLoader
             layout="inline"
             className="mt-4"
