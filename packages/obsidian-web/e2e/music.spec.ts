@@ -504,6 +504,43 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
 }
 
 test.describe('Obsidian Music & Persistent Audio Engine', () => {
+  test('clears a shared music query without losing input focus or adding a history entry', async ({ page }) => {
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music');
+      await page.goto('/music/search?q=Telemetry&source=library#music-search');
+
+      const input = page.getByRole('textbox', { name: 'Search music library' });
+      await expect(input).toHaveValue('Telemetry');
+      await page.getByRole('button', { name: 'Clear music search' }).press('Enter');
+      await expect(input).toHaveValue('');
+      await expect(input).toBeFocused();
+      await expect(page).toHaveURL(/\/music\/search\?source=library#music-search$/);
+      await page.reload();
+      await expect(input).toHaveValue('');
+      await page.goBack();
+      await expect(page).toHaveURL(/\/music$/);
+      await page.goForward();
+      await expect(input).toHaveValue('');
+
+      await page.evaluate(() => window.history.pushState(null, '', '/music/search?q=Harbor'));
+      await expect(input).toHaveValue('Harbor');
+      await input.fill('');
+      await expect(page).toHaveURL(/\/music\/search$/);
+      await expect(input).toBeFocused();
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('keeps queue focus through reordering, reload, and clearing', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     try {

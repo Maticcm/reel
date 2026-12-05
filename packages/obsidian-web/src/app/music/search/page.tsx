@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { Suspense, useEffect, useState } from 'react';
+import { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
@@ -31,7 +31,7 @@ export default function MusicSearchPage() {
 function MusicSearchRouteParams() {
   const searchParams = useSearchParams();
   const initialParam = searchParams.get('q') ?? '';
-  return <MusicSearchContent key={initialParam} initialParam={initialParam} />;
+  return <MusicSearchContent initialParam={initialParam} />;
 }
 
 function MusicSearchContent({ initialParam }: { initialParam: string }) {
@@ -40,6 +40,27 @@ function MusicSearchContent({ initialParam }: { initialParam: string }) {
   const initial = initialParam || storedQuery;
   const [rawQuery, setRawQuery] = useState(initial);
   const [debounced, setDebounced] = useState(initial.trim());
+
+  const [lastParam, setLastParam] = useState(initialParam);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  if (initialParam !== lastParam) {
+    setLastParam(initialParam);
+    setRawQuery(initial);
+    setDebounced(initial.trim());
+  }
+
+  const clearSearch = () => {
+    setRawQuery('');
+    setDebounced('');
+    setMusicSearchQuery('');
+    const url = new URL(window.location.href);
+    if (url.searchParams.has('q')) {
+      url.searchParams.delete('q');
+      window.history.replaceState(null, '', url);
+    }
+    inputRef.current?.focus();
+  };
 
   const api = useAuthStore((s) => s.getApi());
   const server = useAuthStore(selectActiveServer);
@@ -91,11 +112,16 @@ function MusicSearchContent({ initialParam }: { initialParam: string }) {
             aria-hidden="true"
           />
           <Input
+            ref={inputRef}
             value={rawQuery}
-            onChange={(e) => {
-              const nextVal = e.target.value;
-              setRawQuery(nextVal);
-              setMusicSearchQuery(nextVal);
+            onChange={(event) => {
+              const query = event.target.value;
+              if (!query) {
+                clearSearch();
+                return;
+              }
+              setRawQuery(query);
+              setMusicSearchQuery(query);
             }}
             placeholder="Search songs, albums, artists, playlists…"
             aria-label="Search music library"
@@ -107,11 +133,7 @@ function MusicSearchContent({ initialParam }: { initialParam: string }) {
               size="custom"
               type="button"
               aria-label="Clear music search"
-              onClick={() => {
-                setRawQuery('');
-                setDebounced('');
-                setMusicSearchQuery('');
-              }}
+              onClick={clearSearch}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-text-muted hover:text-text-primary cursor-pointer"
             >
               <X className="size-4" aria-hidden="true" />
