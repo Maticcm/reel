@@ -32,6 +32,7 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
   const reducedMotion = Boolean(systemReducedMotion || reduceMotionOverride);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
   const sectionRef = useRef<HTMLElement | null>(null);
@@ -52,7 +53,7 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
   );
 
   useEffect(() => {
-    if (slides.length <= 1 || isPaused || reducedMotion) {
+    if (slides.length <= 1 || isPaused || isHovered || reducedMotion) {
       return;
     }
 
@@ -61,7 +62,7 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
     }, 9000);
 
     return () => window.clearInterval(timer);
-  }, [slides.length, isPaused, reducedMotion]);
+  }, [slides.length, isPaused, isHovered, reducedMotion]);
 
   // Lightweight GPU scroll parallax on desktop without bundling GSAP/ScrollTrigger
   useEffect(() => {
@@ -161,6 +162,12 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
     <section
       key="hero-active"
       ref={sectionRef}
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') setIsHovered(true);
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'mouse') setIsHovered(false);
+      }}
       aria-label="Featured media"
       className="relative flex min-h-[70dvh] sm:min-h-[76dvh] lg:min-h-[84dvh] max-h-[880px] w-full items-end overflow-hidden"
     >

@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 35
+- **Claimed IDs** BH-A3-027
+- **Stage** Verified and preparing the GitHub push
+- **Scope** Featured rotation changes the hovered link destination
+- **Reserved files** packages/obsidian-web/src/components/media/hero-billboard.tsx, packages/obsidian-web/e2e/obsidian.spec.ts
+- **Last updated** 2026-12-05 12:28:33 +01:00
+- **Next** Push the independently verified fix and update its report entry.
 
 ## Executive summary
 
@@ -774,3 +774,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx` and `packages/obsidian-web/e2e/reel-media-pages.spec.ts`.
 - **Verification** The fixture and live browser probe reproduced loss of the cached detail. The final live probes recovered both cached and cold movie details in the original route. Chromium media detail tests passed 22/22. Firefox and WebKit passed the focused 503 recovery and 403 denial checks. Twelve supporting unit tests, TypeScript, targeted ESLint, and diff checks passed. The first verification changed the fault while an automatic refetch was active, allowing recovery before the manual click. The final test waits for Retry to become enabled. Fault injection was confined to the browser.
 - **GitHub** Fix `f8b759fda217c4c35d183dcf6b3ac487777790c2` pushed to `origin/main` and verified by fetching the remote branch.
+
+### BH-A3-027 | Keep a hovered Featured action stable
+
+- **Severity** Medium. In live Chromium, hovering More info through one rotation interval changed its destination while the pointer stayed over the link.
+- **Cause and fix** The rotation timer ignored mouse hover. It now suspends while a mouse pointer is in the Featured region and starts a fresh interval after it leaves. Explicit pause remains in effect independently.
+- **Live verified** More info held its destination through a full interval at 1440×900 and 568×320, then changed after the pointer left. No playback or account data changed.
+- **Fixture verified** The controlled-clock test failed before the patch and passed in Chromium, Firefox, and WebKit. It checks hover hold, rotation after leaving, and persistence of explicit pause. Two Chromium fixture tests passed. The opt-in runtime case skipped, with live data checked separately. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/media/hero-billboard.tsx` and `packages/obsidian-web/e2e/obsidian.spec.ts`. Agent #3 evidence includes `BH-A3-027-before` and `cycle35-after-featured-hover-1440.png`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-027`.
