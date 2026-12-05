@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bookmark, Check, EyeOff, Heart, Info, MoreHorizontal, Plus, ThumbsUp } from 'lucide-react';
-import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
+import { BaseItemKind, type BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -20,7 +20,15 @@ import { useUiStore } from '@/store/ui-store';
 import { LocalTrailers } from './local-trailers';
 import { withUserData, safeTrailerUrl } from '@/lib/jellyfin/media-detail';
 
-export function MediaActions({ item }: { item: BaseItemDto }) {
+export function MediaActions({
+  item,
+  orbitTargetId,
+  orbitTargetName
+}: {
+  item: BaseItemDto;
+  orbitTargetId?: string;
+  orbitTargetName?: string;
+}) {
   const client = useQueryClient();
   const saved = useWatchlistStore((state) => state.isInMyList(item.Id));
   const override = useWatchlistStore((state) => state.userDataOverrides[item.Id ?? '']);
@@ -31,6 +39,25 @@ export function MediaActions({ item }: { item: BaseItemDto }) {
   const [busy, setBusy] = useState<string | null>(null);
   const busyRef = useRef(false);
   const effective = withUserData(item, override);
+  const resolvedOrbitTargetId =
+    orbitTargetId !== undefined
+      ? orbitTargetId
+      : item.Type === BaseItemKind.Episode || item.Type === BaseItemKind.Season
+        ? (item.SeriesId ?? '')
+        : item.IsFolder ||
+            item.Type === BaseItemKind.BoxSet ||
+            item.Type === BaseItemKind.Playlist ||
+            item.Type === BaseItemKind.CollectionFolder ||
+            item.Type === BaseItemKind.MusicAlbum ||
+            item.Type === BaseItemKind.MusicArtist ||
+            item.Type === BaseItemKind.Audio
+          ? ''
+          : (item.Id ?? '');
+  const resolvedOrbitTargetName =
+    orbitTargetName ??
+    (item.Type === BaseItemKind.Episode || item.Type === BaseItemKind.Season
+      ? (item.SeriesName ?? item.Name ?? 'Title')
+      : (item.Name ?? 'Title'));
   const favorite = Boolean(effective.UserData?.IsFavorite);
   const played = Boolean(effective.UserData?.Played);
   const trailer = item.RemoteTrailers?.map((entry) => safeTrailerUrl(entry.Url)).find(Boolean);
@@ -132,38 +159,49 @@ export function MediaActions({ item }: { item: BaseItemDto }) {
             <Info className="size-4" aria-hidden="true" />
             Technical file specifications
           </DropdownMenuItem>
-          <DropdownMenuSeparator className="my-1 h-px bg-white/10" />
-          <DropdownMenuItem
-            disabled={!item.Id || feedback.isPending}
-            onSelect={() =>
-              item.Id && feedback.mutate({ itemId: item.Id, itemName: item.Name ?? 'Title', value: 'like' })
-            }
-          >
-            <ThumbsUp className="size-4" aria-hidden="true" />
-            Recommend more like this
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={!item.Id || feedback.isPending}
-            onSelect={() =>
-              item.Id &&
-              feedback.mutate({
-                itemId: item.Id,
-                itemName: item.Name ?? 'Title',
-                value: 'not_interested'
-              })
-            }
-          >
-            <EyeOff className="size-4" aria-hidden="true" />
-            Not interested
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={!item.Id || feedback.isPending}
-            onSelect={() =>
-              item.Id && feedback.mutate({ itemId: item.Id, itemName: item.Name ?? 'Title', value: 'clear' })
-            }
-          >
-            Clear recommendation feedback
-          </DropdownMenuItem>
+          {resolvedOrbitTargetId ? (
+            <>
+              <DropdownMenuSeparator className="my-1 h-px bg-white/10" />
+              <DropdownMenuItem
+                disabled={feedback.isPending}
+                onSelect={() =>
+                  feedback.mutate({
+                    itemId: resolvedOrbitTargetId,
+                    itemName: resolvedOrbitTargetName,
+                    value: 'like'
+                  })
+                }
+              >
+                <ThumbsUp className="size-4" aria-hidden="true" />
+                Recommend more like this
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={feedback.isPending}
+                onSelect={() =>
+                  feedback.mutate({
+                    itemId: resolvedOrbitTargetId,
+                    itemName: resolvedOrbitTargetName,
+                    value: 'not_interested'
+                  })
+                }
+              >
+                <EyeOff className="size-4" aria-hidden="true" />
+                Not interested
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={feedback.isPending}
+                onSelect={() =>
+                  feedback.mutate({
+                    itemId: resolvedOrbitTargetId,
+                    itemName: resolvedOrbitTargetName,
+                    value: 'clear'
+                  })
+                }
+              >
+                Clear recommendation feedback
+              </DropdownMenuItem>
+            </>
+          ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
     </>

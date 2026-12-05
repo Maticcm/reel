@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { BaseItemKind, type BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -15,7 +15,9 @@ const mocks = vi.hoisted(() => ({
   fetchOrbitExplanation: vi.fn(),
   fetchSeerrStatus: vi.fn(),
   fetchSeerrTitleDetail: vi.fn(),
-  trackOrbitEvent: vi.fn()
+  submitOrbitFeedback: vi.fn(),
+  trackOrbitEvent: vi.fn(),
+  notify: vi.fn()
 }));
 
 vi.mock('next/navigation', () => ({
@@ -56,12 +58,18 @@ vi.mock('@/orbit/client/orbit-client', async () => {
     fetchOrbitExplanation: mocks.fetchOrbitExplanation,
     fetchSeerrStatus: mocks.fetchSeerrStatus,
     fetchSeerrTitleDetail: mocks.fetchSeerrTitleDetail,
+    submitOrbitFeedback: mocks.submitOrbitFeedback,
     trackOrbitEvent: mocks.trackOrbitEvent,
     useOrbitImpression: () => () => {}
   };
 });
 
+vi.mock('@/components/obsidian/toast-provider', () => ({
+  notify: mocks.notify
+}));
+
 import { ExternalMediaDetail } from '@/components/media/detail/external-media-detail';
+import { MediaActions } from '@/components/media/detail/media-actions';
 import { MediaDetailPage } from '@/components/media/detail/media-detail-page';
 import { useAuthStore } from '@/store/auth-store';
 import { useWatchlistStore } from '@/store/watchlist-store';
@@ -295,5 +303,97 @@ describe('Cycle 16 live integration regressions (BH-58)', () => {
 
     expect(await screen.findByRole('heading', { name: 'Fight Club', level: 1 })).toBeInTheDocument();
     expect(mocks.fetchSeerrTitleDetail).toHaveBeenCalledWith('movie', 550, expect.any(AbortSignal));
+  });
+
+  it('BH-61: targets parent SeriesId and SeriesName when submitting ORBIT feedback from Episode MediaActions', async () => {
+    mocks.submitOrbitFeedback.mockResolvedValue({ updated: true, feedbackType: 'like' });
+
+    const episodeItem: BaseItemDto = {
+      Id: 'ep-1',
+      Name: 'Pilot',
+      Type: BaseItemKind.Episode,
+      SeriesId: 'ser-1',
+      SeriesName: 'Starfall'
+    };
+
+    renderWithQuery(<MediaActions item={episodeItem} />);
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+    fireEvent.click(await screen.findByRole('menuitem', { name: /Recommend more like this/i }));
+
+    await waitFor(() => {
+      expect(mocks.submitOrbitFeedback).toHaveBeenCalledWith('ser-1', 'like');
+    });
+    expect(mocks.notify).toHaveBeenCalledWith(
+      'ORBIT noted your interest in "Starfall"',
+      expect.objectContaining({ tone: 'success' })
+    );
+  });
+
+  it('BH-61: omits ORBIT feedback items on BoxSet collections while keeping watched and specs actions', async () => {
+    const boxSetItem: BaseItemDto = {
+      Id: 'box-1',
+      Name: 'Trilogy Collection',
+      Type: BaseItemKind.BoxSet,
+      IsFolder: true
+    };
+
+    renderWithQuery(<MediaActions item={boxSetItem} />);
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+    expect(await screen.findByRole('menuitem', { name: /Mark as watched/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('menuitem', { name: /Technical file specifications/i })
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Recommend more like this/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Not interested/i })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('menuitem', { name: /Clear recommendation feedback/i })
+    ).not.toBeInTheDocument();
+  });
+
+  it('BH-61: MediaDetailPage resolves parent SeriesId via episodeParent for MediaActions when Episode omits SeriesId', async () => {
+    mocks.submitOrbitFeedback.mockResolvedValue({ updated: true, feedbackType: 'clear' });
+
+    const episodeWithoutSeriesId: BaseItemDto = {
+      Id: 'ep-no-series',
+      Name: 'Hidden Links',
+      Type: BaseItemKind.Episode,
+      SeasonId: 'sea-1',
+      ParentId: 'sea-1',
+      SeriesName: 'Starfall',
+      MediaType: 'Video'
+    };
+
+    mocks.getItem.mockImplementation(async ({ itemId }: { itemId: string }) => {
+      if (itemId === 'ep-no-series') return { data: episodeWithoutSeriesId };
+      if (itemId === 'sea-1') {
+        return {
+          data: {
+            Id: 'sea-1',
+            Name: 'Season 1',
+            Type: BaseItemKind.Season,
+            SeriesId: 'ser-resolved',
+            ParentId: 'ser-resolved'
+          }
+        };
+      }
+      return { data: null };
+    });
+
+    renderWithQuery(<MediaDetailPage id="ep-no-series" />);
+
+    await waitFor(() => {
+      expect(mocks.fetchOrbitSimilar).toHaveBeenCalledWith('ser-resolved', 16, expect.any(AbortSignal));
+    });
+
+    fireEvent.keyDown(screen.getByRole('button', { name: 'More actions' }), { key: 'Enter' });
+    fireEvent.click(
+      await screen.findByRole('menuitem', { name: /Clear recommendation feedback/i })
+    );
+
+    await waitFor(() => {
+      expect(mocks.submitOrbitFeedback).toHaveBeenCalledWith('ser-resolved', 'clear');
+    });
   });
 });

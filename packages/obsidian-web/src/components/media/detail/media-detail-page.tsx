@@ -507,7 +507,17 @@ export function MediaDetailPage({ id }: { id: string }) {
                 </Button>
               )
             )}
-            {!audio && <MediaActions item={item} />}
+            {!audio && (
+              <MediaActions
+                item={item}
+                orbitTargetId={orbitTargetId}
+                orbitTargetName={
+                  episode || season
+                    ? (item.SeriesName ?? item.Name ?? undefined)
+                    : (item.Name ?? undefined)
+                }
+              />
+            )}
             {audio && item.AlbumId && (
               <Button variant="secondary" asChild>
                 <Link href={`/music/album/${encodeURIComponent(item.AlbumId)}`}>Open album</Link>
