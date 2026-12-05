@@ -40,10 +40,10 @@
 - **Cycle** Agent #3 Cycle 52
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live General Settings restore confirmation layout at enlarged text
+- **Scope** Live General Settings restore confirmation clips focused actions
 - **Reserved files** None
-- **Last updated** 2026-12-05 13:39:47 +01:00
-- **Next** Check whether the restore-preferences confirmation keeps both actions visible at compact viewport sizes, then dismiss it.
+- **Last updated** 2026-12-05 13:40:37 +01:00
+- **Next** Compare the existing scrollable confirmation layout and verify keyboard dismissal without resetting preferences.
 
 ## Executive summary
 
@@ -984,3 +984,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** Chromium, Firefox, and WebKit passed the focus and visibility assertions, including Shift+Tab and Page Down to scroll the explanation at 422×195. Ten Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle51-account-confirmation-422-200.png` and `cycle51-account-confirmation-after-422-200.png`. The branch builds on the Account layout changes in BH-A3-040.
 - **Status** Verified and pushed as commit 118263b669e936993b08f6a823931d1ca97cb05e on branch codex/reel-agent3-bh-a3-041. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 52 | Restore preferences confirmation clipping
+
+- **Live reproduced** With a 200% root font, opening the General Settings restore confirmation focused Cancel outside the visible scroll area at 320×568, 390×844, 422×195, and 568×320. After Tab, Restore defaults was also clipped at both portrait sizes. At 320×568 the dialog had 48 px of horizontal overflow and the description exceeded its text width by 112 px. Both actions fit with regular text. Escape restored focus to Reset defaults in every case. No preferences were reset.
+- **Evidence** Agent #3 evidence includes `cycle52-restore-confirmation-320-200.png` and `cycle52-restore-confirmation-390-200.png`.
