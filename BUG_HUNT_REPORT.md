@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 56
-- **Claimed IDs** BH-A2-056 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 57
+- **Claimed IDs** BH-A2-057 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Music Search keyboard focus after Retry
+- **Scope** Music Home Refresh Picks failure feedback
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 13:20:01 +01:00
-- **Next** Recover a partial Music Search failure with the keyboard and inspect focus when the Retry button is removed.
+- **Last updated** 2026-12-05 13:22:49 +01:00
+- **Next** Interrupt the recommendation refresh in the authenticated browser and check whether Reel reports the error and retains available music content.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -917,3 +917,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** `packages/obsidian-web/src/components/music/add-to-playlist-dialog.tsx` focuses the existing-playlists group before refetch starts. The group exposes loading state and remains mounted, so people can Tab to Retry if the request fails again, to the first playlist when results return, or to Close when the list is empty.
 - **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies focus and busy state while a retry is held, repeated failure, a populated list, an empty list, and focus returning to the trigger on Escape. Fourteen Chromium music cases, focused Firefox and WebKit checks, five supporting unit tests, TypeScript, ESLint, and diff checks passed. Authenticated Chromium recovered HTTP 200 after two injected failures, kept focus on Existing playlists, and moved to Close on Tab when the live list was empty. No playlist changes were submitted.
 - **Status** Fix `0a9c00043e4168c8f2824352133b4c30a05f7e10` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 56 — BH-A2-056
+
+- **Severity** Medium, keyboard accessibility. Retrying a failed Music Search returned keyboard focus to the page body as soon as the Retry control disappeared.
+- **Discovered** 2026-12-05 13:20 CET. Search `Love` in an authenticated browser while injecting HTTP 503 for just the album category. Restore the request and activate Retry with Enter. Songs and albums recovered, but the active element was `BODY`.
+- **Root cause** The Retry button was removed as the error resolved. The page had no stable focus target before the results.
+- **Fix** `packages/obsidian-web/src/app/music/search/page.tsx` focuses the persistent and named results region before refetch starts. It exposes the busy state and keeps the existing result order for Tab navigation.
+- **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` now covers the pending request, repeated partial failure, successful recovery with focus on the first song after Tab, and recovery to an empty result. Fourteen Chromium music cases, the focused Firefox and WebKit checks, 11 supporting unit tests, TypeScript, ESLint, and diff checks passed. In authenticated Chromium, a simulated album failure preserved all ten song results. Enter recovered the request, and the next Tab reached the first song.
+- **Status** Fix `8997bb936ab2287406aaa6337438f291859a76ce` pushed to `origin/main` and verified by fetching the remote branch.
