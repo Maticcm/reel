@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 40
-- **Claimed IDs** BH-A2-040 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 41
+- **Claimed IDs** BH-A2-041 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live movie details when optional recommendations fail
+- **Scope** Keyboard focus when returning to a live series episode list
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:25:51 +01:00
-- **Next** Interrupt the optional recommendations read and verify the core detail and actions remain usable.
+- **Last updated** 2026-12-05 12:29:32 +01:00
+- **Next** Open a live episode using its keyboard link, then check whether Back restores selection, scroll, and focus.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -774,3 +774,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx` and `packages/obsidian-web/e2e/reel-media-pages.spec.ts`.
 - **Verification** The fixture and live browser probe reproduced loss of the cached detail. The final live probes recovered both cached and cold movie details in the original route. Chromium media detail tests passed 22/22. Firefox and WebKit passed the focused 503 recovery and 403 denial checks. Twelve supporting unit tests, TypeScript, targeted ESLint, and diff checks passed. The first verification changed the fault while an automatic refetch was active, allowing recovery before the manual click. The final test waits for Retry to become enabled. Fault injection was confined to the browser.
 - **GitHub** Fix `f8b759fda217c4c35d183dcf6b3ac487777790c2` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 40 — BH-A2-040
+
+- **Severity** P2. Reproduced 2026-12-05 CET.
+- **Reproduction and cause** Open a movie with an ORBIT response missing its recommendation array or with unusable entries. The detail view trusted the optional response shape and could enter the route error boundary. Transport errors in ORBIT already fell back to Jellyfin.
+- **Fix** Validate the similar-items response at the ORBIT client boundary and discard entries without a usable item ID. An invalid or empty result follows the existing Jellyfin fallback. If both sources fail, the core detail and actions remain usable.
+- **Modified files** `packages/obsidian-web/src/orbit/client/orbit-client.ts` and `packages/obsidian-web/e2e/reel-media-pages.spec.ts`.
+- **Verification** Both malformed response fixtures failed before the patch. In Chromium connected to live Jellyfin, a malformed optional response reached the route error boundary before the fix. Afterward the browser fault triggered 16 real fallback recommendations, and the details and action menu remained usable when the fallback also failed. All 24 Chromium media detail cases and all four focused Firefox and WebKit checks passed. Ten supporting unit tests, TypeScript, targeted ESLint, and diff checks passed. The malformed response was supplied only by the test browser.
+- **GitHub** Fix `6f67f27e9e325c1803dfdaff0e03b13717a39612` pushed to `origin/main` and verified by fetching the remote branch.
