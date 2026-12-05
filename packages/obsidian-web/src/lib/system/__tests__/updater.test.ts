@@ -105,6 +105,7 @@ describe('Reel system updater', () => {
           { status: 200 }
         );
       }
+      expect(init?.redirect).toBe('error');
       expect((init?.headers as Record<string, string>)?.Authorization).toBe(
         'Bearer super-secret-token'
       );

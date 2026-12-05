@@ -175,22 +175,33 @@ export class OrbitSeerrService {
       }
     }
 
+    const baseUrlChanged = Boolean(current.baseUrl && nextBaseUrl !== current.baseUrl);
+    const suppliedNewApiKey = typeof patch.apiKey === 'string' && patch.apiKey.trim().length > 0;
+
     let nextApiKeyEnc = current.apiKeyEnc;
     if (patch.clearApiKey) {
       nextApiKeyEnc = null;
-    } else if (typeof patch.apiKey === 'string' && patch.apiKey.trim().length > 0) {
-      nextApiKeyEnc = encryptSecret(patch.apiKey.trim(), this.dbPathHint);
+    } else if (suppliedNewApiKey) {
+      nextApiKeyEnc = encryptSecret(patch.apiKey!.trim(), this.dbPathHint);
+    } else if (baseUrlChanged && current.apiKeyEnc) {
+      // Never carry a stored Seerr API key across to a different server URL.
+      nextApiKeyEnc = null;
     }
 
     const nextEnabled = typeof patch.enabled === 'boolean' ? patch.enabled : current.enabled;
     if (nextEnabled && (!nextBaseUrl || !nextApiKeyEnc)) {
-      throw new OrbitSeerrError('Seerr URL and API key are required before enabling integration.', 400);
+      throw new OrbitSeerrError(
+        baseUrlChanged && !suppliedNewApiKey
+          ? 'Changing the Seerr server URL requires entering an API key for the new server.'
+          : 'Seerr URL and API key are required before enabling integration.',
+        400
+      );
     }
 
     const credentialsOrUrlChanged =
       nextBaseUrl !== current.baseUrl
       || Boolean(patch.clearApiKey)
-      || (typeof patch.apiKey === 'string' && patch.apiKey.trim().length > 0)
+      || suppliedNewApiKey
       || !nextEnabled;
 
     const updated: SeerrConfigRecord = {
@@ -267,9 +278,22 @@ export class OrbitSeerrService {
     if (!url) {
       throw new OrbitSeerrError('Seerr server URL is required before testing the connection.', 400);
     }
-    const rawKey = override?.apiKey?.trim() || decryptSecret(cfg.apiKeyEnc, this.dbPathHint) || '';
-
-    const matchesSavedTarget = !cfg.baseUrl || !overrideNormalized || overrideNormalized === cfg.baseUrl;
+    const hasSavedUrl = Boolean(cfg.baseUrl);
+    const matchesSavedTarget =
+      hasSavedUrl && (!overrideNormalized || overrideNormalized === cfg.baseUrl);
+    const explicitKey = override?.apiKey?.trim() || '';
+    if (!explicitKey && !matchesSavedTarget) {
+      throw new OrbitSeerrError(
+        hasSavedUrl
+          ? 'Enter an API key to test a different Seerr server URL.'
+          : 'Seerr API key is required before testing the connection.',
+        400
+      );
+    }
+    const rawKey = explicitKey || decryptSecret(cfg.apiKeyEnc, this.dbPathHint) || '';
+    if (!rawKey) {
+      throw new OrbitSeerrError('Seerr API key is required before testing the connection.', 400);
+    }
 
     const startedAt = performance.now();
     const checkedAt = Date.now();

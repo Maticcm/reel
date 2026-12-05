@@ -444,6 +444,7 @@ export async function triggerSystemUpdate(options?: {
 
       const res = await fetchFn(webhookUrl.toString(), {
         method,
+        redirect: 'error',
         headers,
         body:
           method === 'GET' || method === 'HEAD'

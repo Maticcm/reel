@@ -94,12 +94,20 @@ function SeerrAdminForm({
 
   const trimmedUrl = baseUrl.trim();
   const urlFormatError = trimmedUrl ? validateHttpUrl(trimmedUrl) : null;
+  const normalizedTrimmedUrl = trimmedUrl.replace(/\/+$/, '');
+  const normalizedSavedUrl = initial.baseUrl.trim().replace(/\/+$/, '');
+  const urlChangedFromSaved = Boolean(
+    normalizedSavedUrl && normalizedTrimmedUrl && normalizedTrimmedUrl !== normalizedSavedUrl
+  );
   const effectiveHasApiKey =
-    (initial.hasApiKey && !clearStoredApiKey) || apiKeyInput.trim().length > 0;
+    (initial.hasApiKey && !clearStoredApiKey && !urlChangedFromSaved) ||
+    apiKeyInput.trim().length > 0;
   const credentialsError =
     enabled && (!trimmedUrl || urlFormatError || !effectiveHasApiKey)
       ? urlFormatError ||
-        'Provide a valid Seerr server URL and API key before enabling integration.'
+        (urlChangedFromSaved && !apiKeyInput.trim()
+          ? 'Changing the Seerr server URL requires entering an API key for the new server.'
+          : 'Provide a valid Seerr server URL and API key before enabling integration.')
       : null;
 
   const isDirty =
@@ -192,6 +200,13 @@ function SeerrAdminForm({
     }
     if (urlFormatError) {
       setTestResult({ ok: false, message: urlFormatError });
+      return;
+    }
+    if (urlChangedFromSaved && !apiKeyInput.trim()) {
+      setTestResult({
+        ok: false,
+        message: 'Enter an API key to test a different Seerr server URL.'
+      });
       return;
     }
 

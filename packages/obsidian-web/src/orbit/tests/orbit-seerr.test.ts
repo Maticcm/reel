@@ -701,4 +701,63 @@ describe('ORBIT x Seerr Integration (Opt-In, Encrypted Secrets, Deduplication, R
       bobExtItems.some((item) => item.explanation.summary.includes('Private Restricted Thriller'))
     ).toBe(false);
   });
+
+  it('prevents stored Seerr API key exfiltration across server URL overrides and clears secret on URL change (BH-75)', async () => {
+    const { service, adminUser, mockFetch } = makeTestEnv();
+    service.seerr.updateAdminConfig(adminUser, {
+      enabled: true,
+      baseUrl: 'http://seerr.local:5055',
+      apiKey: 'valid-seerr-secret-key'
+    });
+
+    const spyCalls: Array<{ url: string; apiKey: string | undefined }> = [];
+    const spyFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      const headers = init?.headers as Record<string, string> | undefined;
+      spyCalls.push({ url, apiKey: headers?.['X-Api-Key'] ?? headers?.['x-api-key'] });
+      return mockFetch(input, init);
+    }) as typeof fetch;
+
+    // 1. Testing a different URL without supplying an explicit API key must fail cleanly with zero calls
+    await expect(
+      service.seerr.testConnection(
+        adminUser,
+        { baseUrl: 'http://attacker.example:5055' },
+        spyFetch
+      )
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message: expect.stringMatching(/Enter an API key to test a different Seerr server URL/i)
+    });
+    expect(spyCalls).toHaveLength(0);
+
+    // 2. Testing the same normalized saved URL still uses the stored encrypted key cleanly
+    const sameUrlRes = await service.seerr.testConnection(
+      adminUser,
+      { baseUrl: 'http://seerr.local:5055/' },
+      spyFetch
+    );
+    expect(sameUrlRes.ok).toBe(true);
+    expect(spyCalls).toHaveLength(1);
+    expect(spyCalls[0]?.apiKey).toBe('valid-seerr-secret-key');
+
+    // 3. Updating baseUrl while enabled without entering a new key must reject and keep saved URL/key intact
+    expect(() =>
+      service.seerr.updateAdminConfig(adminUser, {
+        baseUrl: 'http://attacker.example:5055'
+      })
+    ).toThrow(/requires entering an API key/i);
+    const preserved = service.seerr.getAdminConfig(adminUser);
+    expect(preserved.baseUrl).toBe('http://seerr.local:5055');
+    expect(preserved.hasApiKey).toBe(true);
+
+    // 4. Switching baseUrl while disabled wipes the prior server's encrypted API key
+    const wiped = service.seerr.updateAdminConfig(adminUser, {
+      enabled: false,
+      baseUrl: 'http://new-seerr.local:5055'
+    });
+    expect(wiped.enabled).toBe(false);
+    expect(wiped.baseUrl).toBe('http://new-seerr.local:5055');
+    expect(wiped.hasApiKey).toBe(false);
+  });
 });
