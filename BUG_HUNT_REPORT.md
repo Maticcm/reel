@@ -1004,3 +1004,14 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **BH-A3-011 status** The original stream problem remains open. A FLAC control had runtime and an enumerated audio stream, yet its regular source returned 404 and the fallback returned 500. Direct authenticated range requests returned 404 for sampled tracks from three separate albums. No live audio decode or queue continuity is claimed.
 - **Evidence** Local Agent #3 captures `live-cycle12-retry-failure-0.png` and `live-cycle12-retry-after-failure-0.png` in `C:/Users/Matic/AppData/Local/Temp/Reel-Agent3-Evidence/`.
 - **Status** Verified and pushed as commit dacfc6ccfa0ddcc3bd8e781668d64b8602dbe12b on branch codex/reel-agent3-bh-a3-012. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 13 — BH-A3-013
+
+- **Severity and surface** P2, long Now Playing track titles at narrow widths. Confirmed December 4, 2026 at 23:11 CET.
+- **Live reproduction** At 320 × 568, open an album, start the queue, and open Now Playing from the mini-player. The main heading replaced most of the title with an ellipsis and provided no way to disclose it within the heading.
+- **Cause and fix** A single-line truncation utility clipped the heading at every width. Let long track titles wrap within their existing column, including words longer than the available width.
+- **Files** `packages/obsidian-web/src/components/music/now-playing-overlay.tsx` and `packages/obsidian-web/e2e/music.spec.ts`.
+- **Live verified** The same track rendered its full heading across two lines at 320 × 568 and 390 × 844. No measured heading overflow occurred at those sizes, 568 × 320, or 1440 × 900. With a live catalog queue, Escape returned focus from the queue to Now Playing and from Now Playing to its launcher at all four sizes. Audio decoding remained unavailable for the sampled track and playback reporting was intercepted.
+- **Fixture verified** The new browser case reproduced 717 CSS px of heading overflow at 320 px before the change. All four Music Playwright tests, targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Evidence** Compare `live-cycle13-now-playing-320.png` and `live-cycle13-after-now-playing-320.png` in the local Agent #3 evidence folder.
+- **Status** Verified and pushed as commit 584b4308284790ac7fd21b2241af8a2fbe1c792a on branch codex/reel-agent3-bh-a3-013. GitHub returned the same commit for the branch tip immediately after the push.
