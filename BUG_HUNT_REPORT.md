@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 46
-- **Claimed IDs** BH-A2-046 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 47
+- **Claimed IDs** BH-A2-047 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live Music Search recovery when one result category fails
+- **Scope** Live Music Genres navigation and route recovery
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:48:00 +01:00
-- **Next** Interrupt one search category request and check whether results from the remaining live categories stay usable.
+- **Last updated** 2026-12-05 12:51:40 +01:00
+- **Next** Open a live genre, verify results and Back navigation, then check what happens if one genre request fails.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -828,3 +828,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/app/music/search/page.tsx` and `packages/obsidian-web/e2e/music.spec.ts`.
 - **Verification** The fixture and live browser probe reproduced lost focus and stale URL behavior before the patch. Live Chromium verified focus, a clean URL, empty input after reload, and Back returning to Music. The fixture also preserved unrelated URL parameters and the fragment, handled same-route query changes, and cleared the URL when the field was emptied directly. All five Chromium music cases, both focused Firefox and WebKit checks, and six supporting unit tests passed. TypeScript, targeted ESLint, and diff checks passed.
 - **GitHub** Fix `037fda3aa880de27debc7a96578d0e949f875f79` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 46 — BH-A2-046
+
+- **Severity** Medium. Music Search hid successful categories when another category request failed, and artist request failures were silent.
+- **Discovered** 2026-12-05 12:49 CET. Search `Love` in the live test session. Reload while the test browser injects HTTP 503 for the matching album request only. The healthy search displayed 10 songs. The interrupted search displayed zero and showed the full-search error.
+- **Root cause** Music Search grouped category requests under `Promise.all` and suppressed artist request errors independently.
+- **Fix** `music-queries.ts` collects category outcomes and preserves the full-search error for complete failure or session rejection. `music/search/page.tsx` keeps successful results, names missing categories, and offers Retry. The no-results message appears after a completed search with no failures or matches.
+- **Verification** Live authenticated Chromium preserved all 10 songs under the injected album 503 and cleared the warning on Retry. `e2e/music.spec.ts` covers artist and album outages, all-category failure, successful retries, and the empty state. Six Chromium music cases, the focused Firefox and WebKit cases, 11 unit tests, TypeScript, ESLint, and diff checks passed.
+- **Status** Fix `b89f81e78c3fbd591c5c057f0fdc4863b63487c4` pushed to `origin/main` and verified by fetching the remote branch.
