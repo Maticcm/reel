@@ -34,6 +34,7 @@ import {
 import { AnimatePresence, motion } from 'motion/react';
 import { cn } from '@/lib/utils';
 import { getItemImageUrl } from '@/lib/jellyfin/images';
+import { reportUnauthorizedSession } from '@/lib/jellyfin/client';
 import { mediaDetailKeys } from '@/lib/jellyfin/media-detail';
 import { formatClock, formatEndsAt, secondsToTicks, ticksToSeconds } from '@/lib/jellyfin/time';
 import { STREAMING_BITRATE_OPTIONS } from '@/lib/settings/registry';
@@ -109,6 +110,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
   const prevSubtitleItemIdRef = useRef<string>(itemId);
   const fallbackStageRef = useRef<0 | 1 | 2>(0);
   const hlsMediaRecoverAttemptedRef = useRef(false);
+  const hlsNetworkRecoverAttemptsRef = useRef(0);
   const lastTimeCommitRef = useRef(0);
   const lastMediaTimeRef = useRef(0);
   const currentTimeRef = useRef(0);
@@ -552,12 +554,15 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
 
         if (HlsMod.isSupported()) {
           hlsMediaRecoverAttemptedRef.current = false;
+          hlsNetworkRecoverAttemptsRef.current = 0;
           const targetBitrate = maxBitrateRef.current;
+          const initialStartSec = usePlaybackStore.getState().currentTimeSec;
           const hls = new HlsMod({
             enableWorker: true,
             lowLatencyMode: false,
             capLevelToPlayerSize: false,
             startLevel: -1,
+            startPosition: initialStartSec > 1 ? initialStartSec : -1,
             abrEwmaDefaultEstimate: Math.min(Math.max(targetBitrate, 8_000_000), 40_000_000),
             abrEwmaDefaultEstimateMax: Math.max(targetBitrate, 100_000_000),
             maxBufferLength: 30,
@@ -579,11 +584,36 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
           };
           hls.on(HlsMod.Events.SUBTITLE_TRACKS_UPDATED, suppressHlsNativeSubtitles);
           hls.on(HlsMod.Events.SUBTITLE_TRACK_SWITCH, suppressHlsNativeSubtitles);
+          hls.on(HlsMod.Events.FRAG_LOADED, () => {
+            hlsNetworkRecoverAttemptsRef.current = 0;
+          });
           hls.attachMedia(video);
           hls.loadSource(streamUrl);
 
           hls.on(HlsMod.Events.ERROR, (_evt, data) => {
             if (!data.fatal) return;
+            if (data.response?.code === 401) {
+              const auth = useAuthStore.getState();
+              reportUnauthorizedSession(
+                auth.getActiveServer()?.url ?? '',
+                auth.getActiveSession()?.accessToken
+              );
+              usePlaybackStore.setState({
+                error: 'Your Jellyfin session expired. Sign in again to continue.',
+                paused: true,
+                buffering: false
+              });
+              return;
+            }
+            if (
+              data.type === HlsMod.ErrorTypes.NETWORK_ERROR &&
+              hlsNetworkRecoverAttemptsRef.current < 2
+            ) {
+              hlsNetworkRecoverAttemptsRef.current += 1;
+              usePlaybackStore.setState({ buffering: true });
+              hls.startLoad();
+              return;
+            }
             if (data.type === HlsMod.ErrorTypes.MEDIA_ERROR && !hlsMediaRecoverAttemptedRef.current) {
               hlsMediaRecoverAttemptedRef.current = true;
               hls.recoverMediaError();
@@ -1296,7 +1326,12 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
               muted: store.muted
             });
             const initialSec = store.currentTimeSec;
-            if (initialSec > 1 && Number.isFinite(v.duration) && initialSec < v.duration - 2) {
+            if (
+              initialSec > 1 &&
+              Number.isFinite(v.duration) &&
+              initialSec < v.duration - 2 &&
+              Math.abs(v.currentTime - initialSec) > 1.5
+            ) {
               v.currentTime = initialSec;
             }
             setTimeState(v.currentTime, v.duration || durationSec);
@@ -1377,10 +1412,24 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
             if (v.paused || v.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) setPlaybackFlags({ buffering: false });
           }}
           onPlaying={() => setPlaybackFlags({ buffering: false })}
-          onEnded={() => {
+          onEnded={(e) => {
+            const v = e.currentTarget;
+            const store = usePlaybackStore.getState();
+            const endSec =
+              Number.isFinite(v.duration) && v.duration > 0
+                ? v.duration
+                : Math.max(v.currentTime || 0, store.durationSec || 0);
+            if (endSec > 0) {
+              lastMediaTimeRef.current = endSec;
+              currentTimeRef.current = endSec;
+              lastTimeCommitRef.current = Date.now();
+              setTimeState(endSec, endSec);
+            }
             setPlaybackFlags({ paused: true, buffering: false });
             if (autoPlayNext && nextEpisode) {
               void playNextInQueue();
+            } else {
+              void reportPlaybackProgress(true);
             }
           }}
           onError={(e) => {
@@ -1560,9 +1609,9 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
               <Button
                 onClick={() => {
                   const store = usePlaybackStore.getState();
-                  fallbackStageRef.current = 2;
+                  fallbackStageRef.current = store.forceTranscode ? 2 : 0;
                   void startPlayback(store.item?.Id ?? itemId, {
-                    forceTranscode: true,
+                    forceTranscode: store.forceTranscode,
                     mediaSourceId: store.mediaSource?.Id ?? mediaSourceId,
                     startTicks: secondsToTicks(videoRef.current?.currentTime || store.currentTimeSec),
                     audioStreamIndex: store.activeAudioIndex ?? undefined,
@@ -1571,8 +1620,27 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
                   });
                 }}
               >
-                Switch to compatibility mode
+                Retry playback
               </Button>
+              {!forceTranscode ? (
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    const store = usePlaybackStore.getState();
+                    fallbackStageRef.current = 2;
+                    void startPlayback(store.item?.Id ?? itemId, {
+                      forceTranscode: true,
+                      mediaSourceId: store.mediaSource?.Id ?? mediaSourceId,
+                      startTicks: secondsToTicks(videoRef.current?.currentTime || store.currentTimeSec),
+                      audioStreamIndex: store.activeAudioIndex ?? undefined,
+                      subtitleStreamIndex: store.activeSubtitleIndex,
+                      queue: store.queue
+                    });
+                  }}
+                >
+                  Switch to compatibility mode
+                </Button>
+              ) : null}
               <Button variant="secondary" onClick={() => void exitPlayer()}>
                 Back
               </Button>

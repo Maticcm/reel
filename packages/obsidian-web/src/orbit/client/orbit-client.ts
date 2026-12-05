@@ -26,6 +26,7 @@ import type {
   OrbitMusicFeedbackType,
   OrbitMusicHomeResponse
 } from '@/orbit/music/types';
+import { reportUnauthorizedSession } from '@/lib/jellyfin/client';
 import { useAuthStore } from '@/store/auth-store';
 
 export const orbitQueryKeys = {
@@ -169,6 +170,8 @@ async function orbitFetch<T>(
   if (!authHeaders) {
     throw new OrbitApiError('Not signed in to a Jellyfin server.', 401);
   }
+  const serverUrl = authHeaders['X-Obsidian-Server'] ?? '';
+  const accessToken = (authHeaders.Authorization ?? '').replace(/^Bearer\s+/i, '');
 
   const res = await fetch(path, {
     method: options?.method ?? 'GET',
@@ -183,6 +186,9 @@ async function orbitFetch<T>(
   });
 
   if (!res.ok) {
+    if (res.status === 401 && res.headers.get('X-Obsidian-Auth-Expired') === '1') {
+      reportUnauthorizedSession(serverUrl, accessToken);
+    }
     const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
     throw new OrbitApiError(errJson?.error || `ORBIT API error (${res.status})`, res.status);
   }

@@ -22,16 +22,27 @@ export function enforceRateLimit(
   );
 }
 
-export function jsonNoStore<T>(data: T, status = 200): NextResponse<T> {
+export function jsonNoStore<T>(
+  data: T,
+  status = 200,
+  extraHeaders?: Record<string, string>
+): NextResponse<T> {
   return NextResponse.json(data, {
     status,
-    headers: { 'Cache-Control': 'no-store, max-age=0' }
+    headers: {
+      'Cache-Control': 'no-store, max-age=0',
+      ...(extraHeaders ?? {})
+    }
   });
 }
 
 export function handleOrbitApiError(err: unknown): NextResponse {
   if (err instanceof OrbitAuthError) {
-    return jsonNoStore({ error: err.message }, err.statusCode);
+    return jsonNoStore(
+      { error: err.message },
+      err.statusCode,
+      err.statusCode === 401 ? { 'X-Obsidian-Auth-Expired': '1' } : undefined
+    );
   }
   if (err instanceof OrbitAccessError) {
     return jsonNoStore({ error: err.message }, err.statusCode);

@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '@/store/auth-store';
 import {
+  fetchOrbitHome,
+  fetchSeerrStatus,
   flushOrbitEvents,
   getOrbitSessionId,
   getRecentAttribution,
@@ -112,5 +114,35 @@ describe('orbit-client telemetry isolation & flush bounds (BH-24)', () => {
       return sum + parsed.events.length;
     }, 0);
     expect(totalSent).toBe(45);
+  });
+
+  it('revokes the active Jellyfin session only when ORBIT returns 401 with X-Obsidian-Auth-Expired (BH-76)', async () => {
+    activateUser('https://media.test', 'user-a', 'token-a');
+
+    // Upstream Seerr 401 without X-Obsidian-Auth-Expired must keep Jellyfin session intact
+    const seerrErrFetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'Upstream Seerr key rejected' }), {
+        status: 401,
+        headers: { 'Content-Type': 'application/json' }
+      })
+    );
+    vi.stubGlobal('fetch', seerrErrFetch);
+    await expect(fetchSeerrStatus()).rejects.toThrow(/Seerr key rejected/i);
+    expect(useAuthStore.getState().sessions['https://media.test']?.accessToken).toBe('token-a');
+
+    // ORBIT Jellyfin auth expiry (X-Obsidian-Auth-Expired: 1) must revoke matching session cleanly
+    const jfExpiredFetch = vi.fn().mockResolvedValue(
+      new Response(JSON.stringify({ error: 'Token expired' }), {
+        status: 401,
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Obsidian-Auth-Expired': '1'
+        }
+      })
+    );
+    vi.stubGlobal('fetch', jfExpiredFetch);
+    await expect(fetchOrbitHome()).rejects.toThrow(/Token expired/i);
+    expect(useAuthStore.getState().sessions['https://media.test']).toBeUndefined();
+    expect(useAuthStore.getState().error).toMatch(/session expired/i);
   });
 });

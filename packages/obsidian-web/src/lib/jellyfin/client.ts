@@ -23,6 +23,10 @@ export function setUnauthorizedHandler(
   unauthorizedCallback = handler;
 }
 
+export function reportUnauthorizedSession(serverUrl: string, accessToken?: string): void {
+  unauthorizedCallback?.(serverUrl, accessToken);
+}
+
 export function clearJellyfinApiCache(): void {
   apiInstanceCache.clear();
 }

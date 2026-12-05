@@ -7,6 +7,88 @@ import { usePreferencesStore } from '@/store/preferences-store';
 import { PlayerTimeline } from '../player/player-timeline';
 import { VideoPlayer } from '../player/video-player';
 
+const mockHlsInstances = vi.hoisted(
+  () =>
+    [] as Array<{
+      config: Record<string, unknown>;
+      loadedSource: string | null;
+      startLoadCalls: number;
+      recoverMediaErrorCalls: number;
+      destroyed: boolean;
+      handlers: Map<string, Array<(...args: unknown[]) => void>>;
+      emit: (event: string, ...args: unknown[]) => void;
+    }>
+);
+
+vi.mock('hls.js', () => {
+  class MockHls {
+    static Events = {
+      SUBTITLE_TRACKS_UPDATED: 'hlsSubtitleTracksUpdated',
+      SUBTITLE_TRACK_SWITCH: 'hlsSubtitleTrackSwitch',
+      FRAG_LOADED: 'hlsFragLoaded',
+      ERROR: 'hlsError'
+    };
+
+    static ErrorTypes = {
+      NETWORK_ERROR: 'networkError',
+      MEDIA_ERROR: 'mediaError',
+      OTHER_ERROR: 'otherError'
+    };
+
+    static isSupported() {
+      return true;
+    }
+
+    subtitleDisplay = false;
+    subtitleTrack = -1;
+    #record: (typeof mockHlsInstances)[number];
+
+    constructor(config: Record<string, unknown>) {
+      const handlers = new Map<string, Array<(...args: unknown[]) => void>>();
+      this.#record = {
+        config,
+        loadedSource: null,
+        startLoadCalls: 0,
+        recoverMediaErrorCalls: 0,
+        destroyed: false,
+        handlers,
+        emit: (event, ...args) => {
+          for (const cb of handlers.get(event) ?? []) {
+            cb(event, ...args);
+          }
+        }
+      };
+      mockHlsInstances.push(this.#record);
+    }
+
+    on(event: string, cb: (...args: unknown[]) => void) {
+      const list = this.#record.handlers.get(event) ?? [];
+      list.push(cb);
+      this.#record.handlers.set(event, list);
+    }
+
+    attachMedia() {}
+
+    loadSource(url: string) {
+      this.#record.loadedSource = url;
+    }
+
+    startLoad() {
+      this.#record.startLoadCalls += 1;
+    }
+
+    recoverMediaError() {
+      this.#record.recoverMediaErrorCalls += 1;
+    }
+
+    destroy() {
+      this.#record.destroyed = true;
+    }
+  }
+
+  return { default: MockHls };
+});
+
 const mockAssInstances = vi.hoisted(
   () =>
     [] as Array<{
@@ -728,5 +810,81 @@ describe('Obsidian Cinema Player', () => {
     Object.defineProperty(video, 'currentTime', { value: 240, writable: true, configurable: true });
     fireEvent.seeked(video);
     expect(usePlaybackStore.getState().currentTimeSec).toBe(240);
+  });
+
+  it('BH-76: reports completion onEnded, retries playback without forcing transcode, and handles HLS recovery & 401 expiry', async () => {
+    mockHlsInstances.length = 0;
+    const startSpy = vi.fn().mockResolvedValue(undefined);
+    const reportSpy = vi.fn().mockResolvedValue(undefined);
+
+    usePlaybackStore.setState({
+      currentTimeSec: 120,
+      durationSec: 600,
+      streamUrl: 'https://mock.local/videos/movie-1/master.m3u8?api_key=token-123',
+      playMethod: PlayMethod.Transcode,
+      forceTranscode: false,
+      queue: [],
+      mediaSource: { Id: 'src-1', TranscodingSubProtocol: 'hls', SupportsTranscoding: false },
+      startPlayback: startSpy,
+      reportPlaybackProgress: reportSpy
+    });
+
+    const { unmount } = render(<VideoPlayer itemId="movie-1" />);
+    const video = document.querySelector('video')!;
+    Object.defineProperty(video, 'duration', { value: 600, configurable: true });
+
+    await waitFor(() => {
+      expect(mockHlsInstances).toHaveLength(1);
+    });
+    const hlsInst = mockHlsInstances[0]!;
+    expect(hlsInst.config.startPosition).toBe(120);
+
+    // 1. Two transient fatal NETWORK_ERROR events recover via hls.startLoad() before surfacing error
+    act(() => {
+      hlsInst.emit('hlsError', { fatal: true, type: 'networkError' });
+      hlsInst.emit('hlsError', { fatal: true, type: 'networkError' });
+    });
+    expect(hlsInst.startLoadCalls).toBe(2);
+    expect(usePlaybackStore.getState().error).toBeNull();
+
+    // Healthy fragment resets retry counter; next 3rd consecutive failure surfaces error overlay with Retry playback
+    act(() => {
+      hlsInst.emit('hlsError', { fatal: true, type: 'networkError' });
+    });
+    expect(hlsInst.startLoadCalls).toBe(2);
+    expect(screen.getByRole('heading', { name: 'Playback interrupted' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Retry playback' }));
+    expect(startSpy).toHaveBeenCalledWith(
+      'movie-1',
+      expect.objectContaining({ forceTranscode: false, mediaSourceId: 'src-1' })
+    );
+
+    // 2. When already in compatibility mode (forceTranscode: true), hide duplicate compatibility button
+    act(() => {
+      usePlaybackStore.setState({ forceTranscode: true, error: 'Stream interrupted' });
+    });
+    expect(screen.getByRole('button', { name: 'Retry playback' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Switch to compatibility mode' })).not.toBeInTheDocument();
+
+    // 3. onEnded commits full duration (600/600) and sends final progress report
+    act(() => {
+      usePlaybackStore.setState({ error: null, currentTimeSec: 592, durationSec: 600 });
+    });
+    fireEvent.ended(video);
+    expect(usePlaybackStore.getState().currentTimeSec).toBe(600);
+    expect(usePlaybackStore.getState().durationSec).toBe(600);
+    expect(reportSpy).toHaveBeenCalledWith(true);
+
+    // 4. Fatal HTTP 401 from HLS revokes active Jellyfin session cleanly
+    act(() => {
+      hlsInst.emit('hlsError', { fatal: true, type: 'networkError', response: { code: 401 } });
+    });
+    expect(useAuthStore.getState().sessions['https://mock.local']).toBeUndefined();
+    expect(usePlaybackStore.getState().error).toMatch(/session expired/i);
+
+    unmount();
+    expect(hlsInst.destroyed).toBe(true);
+    mockHlsInstances.length = 0;
   });
 });
