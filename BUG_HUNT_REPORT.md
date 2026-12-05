@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 32
+- **Claimed IDs** BH-A3-024
+- **Stage** Verified and preparing the GitHub push
+- **Scope** Shared music artist cards truncate distinguishing names
+- **Reserved files** packages/obsidian-web/src/components/music/music-cards.tsx, packages/obsidian-web/e2e/music.spec.ts
+- **Last updated** 2026-12-05 12:16:38 +01:00
+- **Next** Push the independently verified fix and update its report entry.
 
 ## Executive summary
 
@@ -735,3 +735,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/navigation/navigation-runtime.tsx`, `packages/obsidian-web/src/components/search/search-experience.tsx`, and `packages/obsidian-web/e2e/reel-search.spec.ts`.
 - **Verification** Live Chromium and fixture reproduced lost focus before the fix. The final live run restored the same focused movie link and the 2,648 px scroll offset. Chromium Search and navigation suites passed 18/18. The focused case passed in Firefox and WebKit. Chromium and Firefox also verified subsequent Tab order. The WebKit runner skips links in its default Tab order, so its check covered restored focus and scroll. TypeScript, targeted ESLint, and diff checks passed.
 - **GitHub** Fix `b32b072b779d0ae004b8b0f4311b264d16c8a679` pushed to `origin/main` and verified by fetching the remote branch.
+
+### BH-A3-024 | Keep Related Artists names distinguishable
+
+- **Severity** Medium. In live Related Artists at 768×1024, 9 of 12 labels showed ellipses, and distinct cards with the same leading name were indistinguishable before navigation.
+- **Cause and fix** A single-line truncation rule hid the distinguishing parts of long names. The shared artist card now lets names wrap, including long unbroken words.
+- **Live verified** The 12 cards fit at each checked viewport from 320×568 to 3440×1440, with zero measured name or horizontal page overflow. The artwork grid kept its aligned columns. Live recommendations can vary across requests.
+- **Fixture verified** Two fixed artist names with the same prefix failed the text-fit check before the patch and passed in Chromium, Firefox, and WebKit afterward. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/music/music-cards.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle32-artist-names-768.png` and `cycle32-after-artist-names-768.png` in the Agent #3 evidence directory.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-024`.
