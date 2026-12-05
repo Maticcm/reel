@@ -411,4 +411,39 @@ describe('Cycle 12 UI, playback, and search regressions (BH-46..BH-49)', () => {
     });
     expect(JSON.parse(window.localStorage.getItem(key) ?? '[]')).toEqual(['Second']);
   });
+
+  it('BH-64: Combobox renders clean ellipsis placeholder, focuses active selected value on open, and advances via ArrowDown past disabled items', () => {
+    const onValueChange = vi.fn();
+    render(
+      <Combobox
+        label="Genre"
+        value="Action"
+        onValueChange={onValueChange}
+        options={[
+          { value: '__all', label: 'All genres' },
+          { value: 'Action', label: 'Action' },
+          { value: 'Disabled', label: 'Disabled Genre', disabled: true },
+          { value: 'Comedy', label: 'Comedy' }
+        ]}
+      />
+    );
+
+    const trigger = screen.getByRole('button', { name: 'Genre' });
+    fireEvent.click(trigger);
+
+    const searchInput = screen.getByRole('combobox', { name: 'Search genre' });
+    expect(searchInput).toHaveAttribute('placeholder', 'Search options…');
+    expect(screen.getByRole('option', { name: 'Action' })).toHaveAttribute('aria-selected', 'true');
+
+    // Pressing Enter immediately upon reopening should keep 'Action', not reset to '__all'
+    fireEvent.keyDown(searchInput, { key: 'Enter' });
+    expect(onValueChange).toHaveBeenCalledWith('Action');
+
+    // Reopen and press ArrowDown + Enter -> skips disabled option and picks 'Comedy'
+    fireEvent.click(trigger);
+    const reopenedInput = screen.getByRole('combobox', { name: 'Search genre' });
+    fireEvent.keyDown(reopenedInput, { key: 'ArrowDown' });
+    fireEvent.keyDown(reopenedInput, { key: 'Enter' });
+    expect(onValueChange).toHaveBeenLastCalledWith('Comedy');
+  });
 });

@@ -67,7 +67,7 @@ export function Combobox({
       if (enabled[next])
         document
           .getElementById(`${listId}-${options.indexOf(enabled[next]!)}`)
-          ?.scrollIntoView({ block: 'nearest' });
+          ?.scrollIntoView?.({ block: 'nearest' });
     } else if (event.key === 'Enter' && activeOption) {
       event.preventDefault();
       choose(activeOption);
@@ -79,8 +79,10 @@ export function Combobox({
       onOpenChange={(next) => {
         setOpen(next);
         if (next) {
+          const initialEnabled = options.filter((option) => !option.disabled);
+          const selectedIndex = initialEnabled.findIndex((option) => option.value === value);
           setQuery('');
-          setActive(0);
+          setActive(selectedIndex >= 0 ? selectedIndex : 0);
         }
       }}
     >
@@ -111,7 +113,7 @@ export function Combobox({
             activeOption ? `${listId}-${options.indexOf(activeOption)}` : undefined
           }
           value={query}
-          placeholder="Search options?"
+          placeholder="Search options…"
           onChange={(event) => {
             setQuery(event.target.value);
             setActive(0);
@@ -131,6 +133,13 @@ export function Combobox({
               role="option"
               aria-selected={value === option.value}
               aria-disabled={option.disabled || undefined}
+              onPointerMove={() => {
+                if (option.disabled) return;
+                const enabledIndex = enabled.indexOf(option);
+                if (enabledIndex >= 0 && enabledIndex !== active) {
+                  setActive(enabledIndex);
+                }
+              }}
               onClick={() => {
                 if (!option.disabled) choose(option);
               }}
