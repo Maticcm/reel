@@ -56,6 +56,7 @@ interface WatchlistStoreState {
   myListIds: string[];
   loading: boolean;
   userDataOverrides: Record<string, Partial<UserItemDataDto>>;
+  userDataMutationVersion: number;
 
   isInMyList: (itemId?: string | null) => boolean;
   isFavorite: (item?: BaseItemDto | null) => boolean;
@@ -67,6 +68,10 @@ interface WatchlistStoreState {
   toggleFavorite: (item: BaseItemDto) => Promise<void>;
   togglePlayed: (item: BaseItemDto) => Promise<void>;
   patchUserData: (itemId: string, patch: Partial<UserItemDataDto>) => void;
+  markUserDataSynced: () => void;
+  reconcileServerUserData: (
+    entries: Array<{ ItemId?: string | null } & Partial<UserItemDataDto>>
+  ) => void;
 }
 
 let watchlistSessionVersion = 0;
@@ -75,6 +80,21 @@ let cachedDto: DisplayPreferencesDto | null = null;
 let cachedDtoScope: string | null = null;
 const favoriteOpSeq = new Map<string, number>();
 const playedOpSeq = new Map<string, number>();
+const inFlightFavoriteOps = new Map<string, number>();
+const inFlightPlayedOps = new Map<string, number>();
+
+function beginInFlight(map: Map<string, number>, itemId: string): void {
+  map.set(itemId, (map.get(itemId) ?? 0) + 1);
+}
+
+function endInFlight(map: Map<string, number>, itemId: string): void {
+  const next = (map.get(itemId) ?? 0) - 1;
+  if (next <= 0) {
+    map.delete(itemId);
+  } else {
+    map.set(itemId, next);
+  }
+}
 
 function nextOpSeq(map: Map<string, number>, itemId: string): number {
   const next = (map.get(itemId) ?? 0) + 1;
@@ -165,6 +185,7 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
   myListIds: [],
   loading: false,
   userDataOverrides: {},
+  userDataMutationVersion: 0,
 
   isInMyList: (itemId) => {
     if (!itemId) {
@@ -204,11 +225,95 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
     }));
   },
 
+  markUserDataSynced: () => {
+    set((state) => ({
+      userDataMutationVersion: state.userDataMutationVersion + 1
+    }));
+  },
+
+  reconcileServerUserData: (entries) => {
+    if (entries.length === 0) {
+      return;
+    }
+
+    set((state) => {
+      let changed = false;
+      const nextOverrides = { ...state.userDataOverrides };
+
+      for (const entry of entries) {
+        const itemId = entry.ItemId;
+        if (!itemId || !Object.prototype.hasOwnProperty.call(nextOverrides, itemId)) {
+          continue;
+        }
+
+        const existing = nextOverrides[itemId];
+        if (!existing) {
+          continue;
+        }
+
+        const patched: Partial<UserItemDataDto> = { ...existing };
+        let entryChanged = false;
+
+        if ((inFlightFavoriteOps.get(itemId) ?? 0) === 0 && typeof entry.IsFavorite === 'boolean') {
+          if (patched.IsFavorite !== entry.IsFavorite) {
+            patched.IsFavorite = entry.IsFavorite;
+            entryChanged = true;
+          }
+        }
+
+        if ((inFlightPlayedOps.get(itemId) ?? 0) === 0) {
+          if (typeof entry.Played === 'boolean' && patched.Played !== entry.Played) {
+            patched.Played = entry.Played;
+            entryChanged = true;
+          }
+
+          if (
+            typeof entry.PlaybackPositionTicks === 'number' &&
+            patched.PlaybackPositionTicks !== entry.PlaybackPositionTicks
+          ) {
+            patched.PlaybackPositionTicks = entry.PlaybackPositionTicks;
+            entryChanged = true;
+          }
+
+          let hasPctUpdate = false;
+          let nextPct: number | undefined;
+          if (typeof entry.PlayedPercentage === 'number') {
+            hasPctUpdate = true;
+            nextPct = entry.PlayedPercentage;
+          } else if (entry.Played === true) {
+            hasPctUpdate = true;
+            nextPct = 100;
+          } else if (entry.Played === false && entry.PlaybackPositionTicks === 0) {
+            hasPctUpdate = true;
+            nextPct = 0;
+          } else if (typeof entry.PlaybackPositionTicks === 'number') {
+            hasPctUpdate = true;
+            nextPct = undefined;
+          }
+
+          if (hasPctUpdate && patched.PlayedPercentage !== nextPct) {
+            patched.PlayedPercentage = nextPct;
+            entryChanged = true;
+          }
+        }
+
+        if (entryChanged) {
+          nextOverrides[itemId] = patched;
+          changed = true;
+        }
+      }
+
+      return changed ? { userDataOverrides: nextOverrides } : state;
+    });
+  },
+
   resetForSessionChange: () => {
     watchlistSessionVersion += 1;
     myListSyncSeq += 1;
     favoriteOpSeq.clear();
     playedOpSeq.clear();
+    inFlightFavoriteOps.clear();
+    inFlightPlayedOps.clear();
     cachedDto = null;
     cachedDtoScope = null;
     set({ myListIds: [], loading: false, userDataOverrides: {} });
@@ -329,6 +434,7 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
     const seq = nextOpSeq(favoriteOpSeq, id);
     const wasFavorite = get().isFavorite(item);
     get().patchUserData(id, { IsFavorite: !wasFavorite });
+    beginInFlight(inFlightFavoriteOps, id);
 
     try {
       const userDataApi = getUserDataApi(activeApi);
@@ -337,6 +443,7 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
         if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey) || !isLatestOp(favoriteOpSeq, id, seq)) {
           return;
         }
+        get().markUserDataSynced();
         trackOrbitEvent({ eventType: 'unfavorite', itemId: id, immediate: true });
         notify(`Removed "${item.Name ?? 'item'}" from Favorites`, {
           tone: 'info',
@@ -347,8 +454,18 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
             }
             const undoSeq = nextOpSeq(favoriteOpSeq, id);
             get().patchUserData(id, { IsFavorite: true });
+            beginInFlight(inFlightFavoriteOps, id);
             void userDataApi
               .markFavoriteItem({ itemId: id, userId: activeUserId })
+              .then(() => {
+                if (
+                  !isCurrentWatchlistScope(sessionVersion, scope.scopeKey) ||
+                  !isLatestOp(favoriteOpSeq, id, undoSeq)
+                ) {
+                  return;
+                }
+                get().markUserDataSynced();
+              })
               .catch(() => {
                 if (
                   !isCurrentWatchlistScope(sessionVersion, scope.scopeKey) ||
@@ -360,6 +477,9 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
                 notify('Unable to restore Favorite on server. Check connection and try again.', {
                   tone: 'error'
                 });
+              })
+              .finally(() => {
+                endInFlight(inFlightFavoriteOps, id);
               });
           }
         });
@@ -368,6 +488,7 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
         if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey) || !isLatestOp(favoriteOpSeq, id, seq)) {
           return;
         }
+        get().markUserDataSynced();
         trackOrbitEvent({ eventType: 'favorite', itemId: id, immediate: true });
         notify(`Saved "${item.Name ?? 'item'}" to Favorites`, {
           tone: 'success',
@@ -382,6 +503,8 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
       notify('Unable to update Favorites on server. Check connection and try again.', {
         tone: 'error'
       });
+    } finally {
+      endInFlight(inFlightFavoriteOps, id);
     }
   },
 
@@ -404,6 +527,7 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
       PlaybackPositionTicks: 0,
       PlayedPercentage: wasPlayed ? 0 : 100
     });
+    beginInFlight(inFlightPlayedOps, id);
 
     try {
       const userDataApi = getUserDataApi(activeApi);
@@ -412,6 +536,7 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
         if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey) || !isLatestOp(playedOpSeq, id, seq)) {
           return;
         }
+        get().markUserDataSynced();
         notify(`Marked "${item.Name ?? 'item'}" unwatched`, {
           tone: 'info',
           actionLabel: 'Undo',
@@ -421,8 +546,18 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
             }
             const undoSeq = nextOpSeq(playedOpSeq, id);
             get().patchUserData(id, { ...previousData, Played: true });
+            beginInFlight(inFlightPlayedOps, id);
             void userDataApi
               .markPlayedItem({ itemId: id, userId: activeUserId })
+              .then(() => {
+                if (
+                  !isCurrentWatchlistScope(sessionVersion, scope.scopeKey) ||
+                  !isLatestOp(playedOpSeq, id, undoSeq)
+                ) {
+                  return;
+                }
+                get().markUserDataSynced();
+              })
               .catch(() => {
                 if (
                   !isCurrentWatchlistScope(sessionVersion, scope.scopeKey) ||
@@ -438,6 +573,9 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
                 notify('Unable to restore watched status. Check connection and try again.', {
                   tone: 'error'
                 });
+              })
+              .finally(() => {
+                endInFlight(inFlightPlayedOps, id);
               });
           }
         });
@@ -446,6 +584,7 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
         if (!isCurrentWatchlistScope(sessionVersion, scope.scopeKey) || !isLatestOp(playedOpSeq, id, seq)) {
           return;
         }
+        get().markUserDataSynced();
         notify(`Marked "${item.Name ?? 'item'}" watched`, {
           tone: 'success',
           persistent: false
@@ -459,6 +598,8 @@ export const useWatchlistStore = create<WatchlistStoreState>((set, get) => ({
       notify('Unable to update watched status. Check connection and try again.', {
         tone: 'error'
       });
+    } finally {
+      endInFlight(inFlightPlayedOps, id);
     }
   }
 }));

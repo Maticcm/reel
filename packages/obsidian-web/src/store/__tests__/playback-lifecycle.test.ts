@@ -3,6 +3,7 @@ import { PlayMethod } from '@jellyfin/sdk/lib/generated-client';
 import { createJellyfinApi } from '@/lib/jellyfin/client';
 import { useAuthStore } from '../auth-store';
 import { usePlaybackStore } from '../playback-store';
+import { useWatchlistStore } from '../watchlist-store';
 
 const mocks = vi.hoisted(() => ({
   item: vi.fn(),
@@ -42,6 +43,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 beforeEach(async () => {
+  useWatchlistStore.getState().resetForSessionChange();
   await usePlaybackStore.getState().stopPlayback();
   vi.clearAllMocks();
   const api = createJellyfinApi('https://playback.test', 'fake');
@@ -164,5 +166,74 @@ describe('playback lifecycle', () => {
     expect(dto.MaxStreamingBitrate).toBe(40_000_000);
     expect(dto.DeviceProfile.MaxStreamingBitrate).toBe(40_000_000);
     expect(dto.DeviceProfile.MaxStaticBitrate).toBe(40_000_000);
+  });
+
+  it('BH-71: stopPlayback patches PlaybackPositionTicks and PlayedPercentage and marks UserData synced', async () => {
+    const longRuntimeTicks = 60_000_000_000; // 6000s
+    mocks.item.mockResolvedValueOnce({
+      data: {
+        ...movie('progress-1'),
+        RunTimeTicks: longRuntimeTicks,
+        UserData: { Key: 'progress-1', Played: false, PlaybackPositionTicks: 30_000_000_000, PlayedPercentage: 50 }
+      }
+    });
+    mocks.info.mockResolvedValueOnce({
+      data: {
+        PlaySessionId: 'progress-1',
+        MediaSources: [
+          {
+            Id: 'progress-1',
+            Container: 'mp4',
+            SupportsDirectPlay: true,
+            RunTimeTicks: longRuntimeTicks
+          }
+        ]
+      }
+    });
+
+    await usePlaybackStore.getState().startPlayback('progress-1');
+    const versionBeforeStop = useWatchlistStore.getState().userDataMutationVersion;
+
+    usePlaybackStore.getState().setTimeState(1500, 6000);
+    await usePlaybackStore.getState().stopPlayback();
+
+    expect(useWatchlistStore.getState().userDataOverrides['progress-1']).toMatchObject({
+      PlaybackPositionTicks: 15_000_000_000,
+      PlayedPercentage: 25
+    });
+    expect(useWatchlistStore.getState().userDataMutationVersion).toBe(versionBeforeStop + 1);
+
+    // Near-end (>= 90%) marks item Played: true cleanly with 100% completion
+    mocks.item.mockResolvedValueOnce({
+      data: {
+        ...movie('progress-2'),
+        RunTimeTicks: longRuntimeTicks,
+        UserData: { Key: 'progress-2', Played: false, PlaybackPositionTicks: 1000, PlayedPercentage: 10 }
+      }
+    });
+    mocks.info.mockResolvedValueOnce({
+      data: {
+        PlaySessionId: 'progress-2',
+        MediaSources: [
+          {
+            Id: 'progress-2',
+            Container: 'mp4',
+            SupportsDirectPlay: true,
+            RunTimeTicks: longRuntimeTicks
+          }
+        ]
+      }
+    });
+
+    await usePlaybackStore.getState().startPlayback('progress-2');
+    usePlaybackStore.getState().setTimeState(5500, 6000);
+    await usePlaybackStore.getState().stopPlayback();
+
+    expect(useWatchlistStore.getState().userDataOverrides['progress-2']).toMatchObject({
+      Played: true,
+      PlaybackPositionTicks: 0,
+      PlayedPercentage: 100
+    });
+    expect(useWatchlistStore.getState().userDataMutationVersion).toBe(versionBeforeStop + 2);
   });
 });

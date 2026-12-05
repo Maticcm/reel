@@ -16,6 +16,7 @@ import {
 import { ContextualIconSwap } from '@/components/obsidian/motion-primitives';
 import { ToastViewport, notify, useToastStore } from '@/components/obsidian/toast-provider';
 import { usePreferencesStore } from '@/store/preferences-store';
+import { useWatchlistStore } from '@/store/watchlist-store';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -354,6 +355,91 @@ describe('Obsidian UI components', () => {
         delete (window as unknown as { scrollY?: number }).scrollY;
       }
       vi.useRealTimers();
+    }
+  });
+
+  it('BH-71: MediaCard and HeroBillboard reflect userDataOverrides for progress and resume state', () => {
+    try {
+      const cardItem: BaseItemDto = {
+        Id: 'card-progress-1',
+        Type: 'Movie',
+        Name: 'Signal Lost',
+        ProductionYear: 2025,
+        RunTimeTicks: 60_000_000_000,
+        UserData: {
+          Key: 'card-progress-1',
+          Played: false,
+          PlaybackPositionTicks: 15_000_000_000,
+          PlayedPercentage: 25
+        }
+      };
+
+      const { rerender } = render(<MediaCard item={cardItem} />);
+      expect(screen.getByRole('progressbar', { name: 'Watched progress' })).toHaveAttribute(
+        'aria-valuenow',
+        '25'
+      );
+
+      act(() => {
+        useWatchlistStore.getState().patchUserData('card-progress-1', {
+          PlaybackPositionTicks: 30_000_000_000,
+          PlayedPercentage: 50
+        });
+      });
+      expect(screen.getByRole('progressbar', { name: 'Watched progress' })).toHaveAttribute(
+        'aria-valuenow',
+        '50'
+      );
+
+      act(() => {
+        useWatchlistStore.getState().patchUserData('card-progress-1', {
+          Played: true,
+          PlaybackPositionTicks: 0,
+          PlayedPercentage: 100
+        });
+      });
+      expect(screen.queryByRole('progressbar', { name: 'Watched progress' })).toBeNull();
+      expect(screen.getByTitle('Watched')).toBeInTheDocument();
+
+      const heroItems: BaseItemDto[] = [
+        {
+          Id: 'hero-progress-1',
+          Type: 'Movie',
+          Name: 'Aurora Frame',
+          ProductionYear: 2025,
+          RunTimeTicks: 60_000_000_000,
+          UserData: {
+            Key: 'hero-progress-1',
+            Played: false,
+            PlaybackPositionTicks: 0
+          }
+        }
+      ];
+
+      rerender(<HeroBillboard items={heroItems} />);
+      expect(screen.getByRole('link', { name: 'Play' })).toBeInTheDocument();
+
+      act(() => {
+        useWatchlistStore.getState().patchUserData('hero-progress-1', {
+          Played: false,
+          PlaybackPositionTicks: 12_000_000_000,
+          PlayedPercentage: 20
+        });
+      });
+      expect(screen.getByRole('link', { name: 'Resume' })).toBeInTheDocument();
+
+      act(() => {
+        useWatchlistStore.getState().patchUserData('hero-progress-1', {
+          Played: true,
+          PlaybackPositionTicks: 12_000_000_000,
+          PlayedPercentage: 100
+        });
+      });
+      expect(screen.getByRole('link', { name: 'Play' })).toBeInTheDocument();
+    } finally {
+      act(() => {
+        useWatchlistStore.getState().resetForSessionChange();
+      });
     }
   });
 });

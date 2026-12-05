@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import dynamic from 'next/dynamic';
 import { usePathname } from 'next/navigation';
+import type { UserItemDataDto } from '@jellyfin/sdk/lib/generated-client';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { setGlassQuality } from '@zakisheriff/liquid-glass';
 import { MotionConfig } from 'motion/react';
@@ -50,6 +51,10 @@ const MusicQueueDrawer = dynamic(
   { ssr: false }
 );
 
+function normalizeUserId(userId?: string | null): string {
+  return (userId ?? '').replaceAll('-', '').toLowerCase();
+}
+
 export function Providers({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const renderedPath = useNavStateStore((state) => state.renderedPath) ?? pathname;
@@ -70,12 +75,14 @@ export function Providers({ children }: { children: ReactNode }) {
 
   const activeSession = activeServerUrl ? sessions[activeServerUrl] : undefined;
   const activeUserId = activeSession?.accessToken ? (activeSession.user.Id ?? null) : null;
+  const userDataMutationVersion = useWatchlistStore((s) => s.userDataMutationVersion);
   const hasActiveMusic = useMusicPlayerStore((s) => s.currentIndex >= 0 && s.queue.length > 0);
   const nowPlayingOpen = useMusicPlayerStore((s) => s.nowPlayingOpen);
   const queueOpen = useMusicPlayerStore((s) => s.queueOpen);
   const commandSearchOpen = useUiStore((s) => s.commandSearchOpen);
   const hasQuickInfo = useUiStore((s) => Boolean(s.quickInfoItem));
   const prevSessionScopeRef = useRef<string | null>(null);
+  const prevUserDataMutationRef = useRef(userDataMutationVersion);
 
   useEffect(() => {
     void initializeAuth();
@@ -132,11 +139,30 @@ export function Providers({ children }: { children: ReactNode }) {
   ]);
 
   useEffect(() => {
+    if (prevUserDataMutationRef.current === userDataMutationVersion) {
+      return;
+    }
+    prevUserDataMutationRef.current = userDataMutationVersion;
+    void queryClient.invalidateQueries({ queryKey: obsidianQueryKeys.all });
+  }, [queryClient, userDataMutationVersion]);
+
+  useEffect(() => {
     const unsubscribe = obsidianSocket.subscribe((msg) => {
-      if (
-        msg.MessageType === 'UserDataChanged'
-        || msg.MessageType === 'LibraryChanged'
-      ) {
+      if (msg.MessageType === 'UserDataChanged') {
+        const data = msg.Data as {
+          UserId?: string;
+          UserDataList?: Array<{ ItemId?: string | null } & Partial<UserItemDataDto>>;
+        } | null;
+        const incomingUserId = normalizeUserId(data?.UserId);
+        const currentUserId = normalizeUserId(useAuthStore.getState().getActiveSession()?.user.Id);
+        if (
+          (!incomingUserId || incomingUserId === currentUserId) &&
+          Array.isArray(data?.UserDataList)
+        ) {
+          useWatchlistStore.getState().reconcileServerUserData(data.UserDataList);
+        }
+        void queryClient.invalidateQueries({ queryKey: obsidianQueryKeys.all });
+      } else if (msg.MessageType === 'LibraryChanged') {
         void queryClient.invalidateQueries({ queryKey: obsidianQueryKeys.all });
       }
     });

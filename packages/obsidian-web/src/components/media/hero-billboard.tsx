@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { getItemImageUrl } from '@/lib/jellyfin/images';
 import { canResumeItem } from '@/lib/jellyfin/items';
 import { extractMediaBadges } from '@/lib/jellyfin/media-badges';
+import { withUserData } from '@/lib/jellyfin/media-detail';
 import { formatRuntime } from '@/lib/jellyfin/time';
 import { selectActiveServer, selectActiveSession, useAuthStore } from '@/store/auth-store';
 import { useWatchlistStore } from '@/store/watchlist-store';
@@ -46,6 +47,9 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
   const safeIndex = slides.length > 0 ? activeIndex % slides.length : 0;
   const activeItem = slides[safeIndex] ?? null;
   const activeItemId = activeItem?.Id;
+  const activeUserDataOverride = useWatchlistStore((s) =>
+    activeItemId ? s.userDataOverrides[activeItemId] : undefined
+  );
 
   useEffect(() => {
     if (slides.length <= 1 || isPaused || reducedMotion) {
@@ -147,9 +151,10 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
   const showLogo = Boolean(logo.url && failedLogoUrl !== logo.url);
   const encodedItemId = activeItem.Id ? encodeURIComponent(activeItem.Id) : null;
 
+  const effectiveActiveItem = withUserData(activeItem, activeUserDataOverride);
   const badges = extractMediaBadges(activeItem);
   const runtime = formatRuntime(activeItem.RunTimeTicks);
-  const resumable = canResumeItem(activeItem);
+  const resumable = Boolean(!effectiveActiveItem.UserData?.Played && canResumeItem(effectiveActiveItem));
   const saved = isInMyList(activeItem.Id);
 
   return (

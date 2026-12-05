@@ -10,7 +10,8 @@ import {
   type ChapterInfo,
   type MediaSegmentDto,
   type MediaSourceInfo,
-  type MediaStream
+  type MediaStream,
+  type UserItemDataDto
 } from '@jellyfin/sdk/lib/generated-client';
 import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import { getMediaInfoApi } from '@jellyfin/sdk/lib/utils/api/media-info-api';
@@ -308,6 +309,38 @@ export function resolvePreferredSubtitleIndex(
   }
 
   return typeof serverDefaultIndex === 'number' ? serverDefaultIndex : null;
+}
+
+export function buildPlaybackProgressUserDataPatch(
+  currentTimeSec: number,
+  durationSec: number,
+  runTimeTicks?: number | null
+): Partial<UserItemDataDto> {
+  const clampedSec = Number.isFinite(currentTimeSec) && currentTimeSec > 0 ? currentTimeSec : 0;
+  const effectiveDurationSec =
+    Number.isFinite(durationSec) && durationSec > 0 ? durationSec : ticksToSeconds(runTimeTicks);
+  const positionTicks = secondsToTicks(clampedSec);
+
+  if (effectiveDurationSec > 0) {
+    const pct = Math.min(100, Math.max(0, (clampedSec / effectiveDurationSec) * 100));
+    if (pct >= 90) {
+      return {
+        Played: true,
+        PlaybackPositionTicks: 0,
+        PlayedPercentage: 100
+      };
+    }
+
+    return {
+      PlaybackPositionTicks: positionTicks,
+      PlayedPercentage: pct
+    };
+  }
+
+  return {
+    PlaybackPositionTicks: positionTicks,
+    PlayedPercentage: undefined
+  };
 }
 
 let lastOrbitProgressKey = '';
@@ -797,9 +830,14 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
     }
 
     const positionTicks = secondsToTicks(state.currentTimeSec);
-    useWatchlistStore.getState().patchUserData(state.item.Id, {
-      PlaybackPositionTicks: positionTicks
-    });
+    useWatchlistStore.getState().patchUserData(
+      state.item.Id,
+      buildPlaybackProgressUserDataPatch(
+        state.currentTimeSec,
+        state.durationSec,
+        state.item.RunTimeTicks
+      )
+    );
 
     try {
       await getSessionApi(api).reportPlaybackProgress({
@@ -875,10 +913,16 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
         },
         immediate: true
       });
-      useWatchlistStore.getState().patchUserData(state.item.Id, {
-        PlaybackPositionTicks: positionTicks
-      });
+      useWatchlistStore.getState().patchUserData(
+        state.item.Id,
+        buildPlaybackProgressUserDataPatch(
+          state.currentTimeSec,
+          state.durationSec,
+          state.item.RunTimeTicks
+        )
+      );
 
+      let reported = false;
       if (
         flushBeacon &&
         server &&
@@ -898,7 +942,7 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
           ],
           { type: 'application/json' }
         );
-        navigator.sendBeacon(url, blob);
+        reported = navigator.sendBeacon(url, blob);
       } else if (api) {
         try {
           await getSessionApi(api).reportPlaybackStopped({
@@ -909,9 +953,14 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
               PositionTicks: positionTicks
             }
           });
+          reported = true;
         } catch {
           // Non-fatal.
         }
+      }
+
+      if (reported && useAuthStore.getState().getActiveSession()?.user.Id === session?.user.Id) {
+        useWatchlistStore.getState().markUserDataSynced();
       }
 
       if (api && state.liveStreamId) {

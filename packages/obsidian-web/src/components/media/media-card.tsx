@@ -1,6 +1,6 @@
 'use client';
 
-import { isPlayableVideo } from '@/lib/jellyfin/media-detail';
+import { isPlayableVideo, withUserData } from '@/lib/jellyfin/media-detail';
 import { Button } from '@/components/ui/button';
 import { memo, type PointerEvent } from 'react';
 import Link from 'next/link';
@@ -54,9 +54,14 @@ function MediaCardInner({ item, variant = 'poster', priority = false, orbit }: M
   const showTechBadges = usePreferencesStore((s) => s.showTechBadges);
   const cardDensity = usePreferencesStore((s) => s.cardDensity);
   const isInMyList = useWatchlistStore((s) => s.isInMyList(item.Id));
-  const isPlayed = useWatchlistStore((s) => s.isPlayed(item));
+  const userDataOverride = useWatchlistStore((s) =>
+    item.Id ? s.userDataOverrides[item.Id] : undefined
+  );
   const toggleMyList = useWatchlistStore((s) => s.toggleMyList);
   const openQuickInfo = useUiStore((s) => s.openQuickInfo);
+
+  const effectiveItem = withUserData(item, userDataOverride);
+  const isPlayed = Boolean(effectiveItem.UserData?.Played);
 
   const impressionRef = useOrbitImpression({
     itemId: item.Id,
@@ -104,7 +109,7 @@ function MediaCardInner({ item, variant = 'poster', priority = false, orbit }: M
 
   const finalImage = fallbackPrimary.url ? fallbackPrimary : imgData;
   const badges = extractMediaBadges(item);
-  const progress = getWatchedProgressPercent(item);
+  const progress = isPlayed ? 0 : getWatchedProgressPercent(effectiveItem);
   const title = isWide ? getDisplayTitle(item) : (item.Name ?? 'Untitled');
   const subtitle = isWide
     ? getEpisodeSubtitle(item) || String(item.ProductionYear ?? '')

@@ -256,4 +256,120 @@ describe('useWatchlistStore', () => {
         )
     ).toBe(true);
   });
+
+  it('BH-71: increments userDataMutationVersion on synced Favorite/Played writes and Undo, and skips failed writes', async () => {
+    activateTestSession('https://media.test', 'user-a');
+    const initialVersion = useWatchlistStore.getState().userDataMutationVersion;
+
+    await useWatchlistStore.getState().toggleFavorite({
+      Id: 'm-sync-1',
+      Name: 'Sync Film',
+      UserData: { Key: 'm-sync-1', IsFavorite: false }
+    });
+    expect(useWatchlistStore.getState().userDataMutationVersion).toBe(initialVersion + 1);
+
+    await useWatchlistStore.getState().toggleFavorite({
+      Id: 'm-sync-1',
+      Name: 'Sync Film',
+      UserData: { Key: 'm-sync-1', IsFavorite: true }
+    });
+    expect(useWatchlistStore.getState().userDataMutationVersion).toBe(initialVersion + 2);
+
+    const favUndo = useToastStore.getState().toasts.find((t) => t.actionLabel === 'Undo');
+    markFavoriteItemMock.mockResolvedValueOnce({});
+    favUndo?.onAction?.();
+    await vi.waitFor(() => {
+      expect(useWatchlistStore.getState().userDataMutationVersion).toBe(initialVersion + 3);
+    });
+
+    await useWatchlistStore.getState().togglePlayed({
+      Id: 'm-sync-1',
+      Name: 'Sync Film',
+      UserData: { Key: 'm-sync-1', Played: false }
+    });
+    expect(useWatchlistStore.getState().userDataMutationVersion).toBe(initialVersion + 4);
+
+    await useWatchlistStore.getState().togglePlayed({
+      Id: 'm-sync-1',
+      Name: 'Sync Film',
+      UserData: { Key: 'm-sync-1', Played: true }
+    });
+    expect(useWatchlistStore.getState().userDataMutationVersion).toBe(initialVersion + 5);
+
+    const playedUndo = useToastStore
+      .getState()
+      .toasts.find((t) => t.actionLabel === 'Undo' && t.message.includes('unwatched'));
+    markPlayedItemMock.mockResolvedValueOnce({});
+    playedUndo?.onAction?.();
+    await vi.waitFor(() => {
+      expect(useWatchlistStore.getState().userDataMutationVersion).toBe(initialVersion + 6);
+    });
+
+    markPlayedItemMock.mockRejectedValueOnce(new Error('offline'));
+    await useWatchlistStore.getState().togglePlayed({
+      Id: 'm-sync-fail',
+      Name: 'Fail Film',
+      UserData: { Key: 'm-sync-fail', Played: false }
+    });
+    expect(useWatchlistStore.getState().userDataMutationVersion).toBe(initialVersion + 6);
+  });
+
+  it('BH-71: reconcileServerUserData updates cached overrides, protects in-flight ops, and ignores uncached IDs', async () => {
+    activateTestSession('https://media.test', 'user-a');
+
+    useWatchlistStore.getState().patchUserData('cached-item', {
+      IsFavorite: true,
+      Played: false,
+      PlaybackPositionTicks: 500,
+      PlayedPercentage: 25
+    });
+
+    let resolveInFlight!: () => void;
+    markFavoriteItemMock.mockReturnValueOnce(
+      new Promise<void>((resolve) => {
+        resolveInFlight = resolve;
+      })
+    );
+    const pendingFav = useWatchlistStore.getState().toggleFavorite({
+      Id: 'inflight-item',
+      Name: 'In Flight',
+      UserData: { Key: 'inflight-item', IsFavorite: false }
+    });
+
+    useWatchlistStore.getState().reconcileServerUserData([
+      {
+        ItemId: 'cached-item',
+        IsFavorite: false,
+        Played: true,
+        PlaybackPositionTicks: 0,
+        PlayedPercentage: 100
+      },
+      {
+        ItemId: 'inflight-item',
+        IsFavorite: false,
+        Played: true,
+        PlaybackPositionTicks: 0
+      },
+      {
+        ItemId: 'uncached-item',
+        IsFavorite: true,
+        Played: true
+      }
+    ]);
+
+    expect(useWatchlistStore.getState().userDataOverrides['cached-item']).toEqual({
+      IsFavorite: false,
+      Played: true,
+      PlaybackPositionTicks: 0,
+      PlayedPercentage: 100
+    });
+    expect(useWatchlistStore.getState().userDataOverrides['inflight-item']).toMatchObject({
+      IsFavorite: true,
+      Played: true
+    });
+    expect(useWatchlistStore.getState().userDataOverrides['uncached-item']).toBeUndefined();
+
+    resolveInFlight();
+    await pendingFav;
+  });
 });
