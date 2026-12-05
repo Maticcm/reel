@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 44
-- **Claimed IDs** BH-A3-034
-- **Stage** Publishing
-- **Scope** Live empty My List browse actions clip with enlarged text
-- **Reserved files** `packages/obsidian-web/src/app/my-list/page.tsx`, `packages/obsidian-web/e2e/my-list.spec.ts`
-- **Last updated** 2026-12-05 13:06:41 +01:00
-- **Next** Verify the GitHub push and release the My List files.
+- **Cycle** Agent #3 Cycle 45
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live mobile dock overlaps focused page content at short heights
+- **Reserved files** None
+- **Last updated** 2026-12-05 13:06:59 +01:00
+- **Next** Check compact landscape navigation clearance at 200% root text and compare neighboring heights.
 
 ## Executive summary
 
@@ -882,4 +882,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** All three Chromium My List cases passed, including the new regression at two enlarged-text viewport sizes. Focused Firefox and WebKit fixtures passed. WebKit exercised programmatic focus because its Playwright port skips links in its default Tab order. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Focus follow-up** At 568×320 with 200% root text, the floating dock still covers the center of the focused Browse Series link. Its full horizontal bounds fit. The same link center is unobscured with 100% and 150% root text, and at 568×360 and 568×400 with 200% root text.
 - **Evidence** Compare `cycle44-mylist-actions-320-200.png` and `cycle44-mylist-actions-after-320-200.png`. Dock overlap is visible in `cycle45-mylist-focus-568-320-200.png`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-034`.
+- **Status** Verified and pushed as commit 16be26302d89bfd75609cf14c74c5d31651257ee on branch codex/reel-agent3-bh-a3-034. GitHub returned the same commit for the branch tip immediately after the push.
