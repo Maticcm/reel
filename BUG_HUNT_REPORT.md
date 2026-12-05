@@ -1603,3 +1603,21 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
   - *Unit/Integration*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**49/49 files, 250/250 tests**), and `pnpm run build:worker` (37 JS modules) all passed.
   - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + Chromium Playwright)*: Verified live sign-in to `/`, Jellyfin WebSocket `SessionsStart` frame delivery, H.264 video playback (`Episode 1`) + navigation to `/settings` -> `Account` -> `Sign out` -> `/login` with `0` console, page, or HTTP `>=500` errors (live `UserData` restored afterward).
 - **GitHub** Fix commit `108abeb769545646a372dd4f6c27b22be9fe5c45` (`108abeb`) pushed to `origin/main` and verified by `git ls-remote origin refs/heads/main`.
+
+
+### Agent #1 Cycle 44 — BH-83
+
+- **Severity** P2 (Axios `401` token attribution across header/query variants, initial-load preference save-queue rollback race, and cross-account admin diagnostics state isolation).
+- **Root causes**
+  1. `getSharedAxios` (`packages/obsidian-web/src/lib/jellyfin/client.ts`) only read plain-object `Authorization` / `authorization` headers on HTTP `401`, missing `AxiosHeaders`, `X-Emby-Authorization`, `X-Emby-Token`, and `api_key` / `ApiKey` query parameters (`url`/`params`). Passing `failedToken = undefined` caused stale `401` responses from previous sessions to revoke newly logged-in sessions on the same server.
+  2. `usePreferencesStore.updatePreferences` (`packages/obsidian-web/src/store/preferences-store.ts`) captured `previousLoadedFromServer` once before awaiting `saveQueue` and awaited the shared mutable `saveQueue` variable. When initial `loadPreferences()` finished while a queued edit was pending, a subsequent server failure treated persistence as unsupported (`local_only`) instead of rolling back to `lastSavedPrefs`.
+  3. `AdministrationSection` (`packages/obsidian-web/src/components/settings/administration-section.tsx`) kept `baselines`, `evalRunAt`, `diagError`, `rebuildingCache`, and `evaluating` unscoped and unchecked in async handlers, allowing in-flight `fetchOrbitStatus(true)` / `fetchOrbitHome({ refresh: true })` responses or errors to apply after account/server changes or unmount.
+- **Fix**
+  - Added `readHeaderCaseInsensitive` and `extractUnauthorizedToken` in `client.ts` to extract `Authorization`/`X-Emby-Authorization` (`Token`/`Bearer`), `X-Emby-Token`, and `api_key`/`ApiKey` query params cleanly.
+  - Updated `updatePreferences` in `preferences-store.ts` to check `previousLoadedFromServer || get().loadedFromServer` in its failure path and await the captured `queued` promise reference.
+  - Scoped `AdministrationSection` diagnostics/loading state by `${serverUrl}::${userId}` (`activeScope`) with `mountedRef`/`scopeRef`/`actionSeqRef` guards before committing async results, errors, or toasts.
+- **Modified files** `packages/obsidian-web/src/lib/jellyfin/client.ts`, `packages/obsidian-web/src/store/preferences-store.ts`, `packages/obsidian-web/src/components/settings/administration-section.tsx`, `packages/obsidian-web/src/lib/jellyfin/__tests__/client.test.ts` (+1 regression test), `packages/obsidian-web/src/store/__tests__/preferences-store.test.ts` (+1 regression test), `packages/obsidian-web/src/components/__tests__/settings-page.test.tsx` (+1 regression test).
+- **Verification**
+  - *Unit/Integration*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**49/49 files, 253/253 tests**), and `pnpm run build:worker` (37 JS modules) all passed.
+  - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + Chromium Playwright)*: Signed in with live credentials, toggled `Auto-play next episode` on `/settings` -> `Playback`, verified persistence across full `page.reload()`, and restored the original preference cleanly with `0` console, page, or HTTP `>=500` errors.
+- **GitHub** Fix commit `fd24e32e9d77c14f3d5859027870b55b174c803c` (`fd24e32`) pushed to `origin/main` and verified by `git ls-remote origin refs/heads/main`.
