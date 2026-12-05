@@ -1,6 +1,6 @@
 'use client';
 
-import { use, useRef, useState } from 'react';
+import { use, useId, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowLeft, Heart, Play, Radio, Shuffle, User } from 'lucide-react';
@@ -50,6 +50,7 @@ function ArtistDetailContent({ artistId }: { artistId: string }) {
   const playMix = useMusicPlayerStore((s) => s.playMix);
   const setShuffle = useMusicPlayerStore((s) => s.setShuffle);
 
+  const popularTrackListId = useId();
   const [showAllTracks, setShowAllTracks] = useState(false);
   const [favOverride, setFavOverride] = useState<{
     id: string;
@@ -245,12 +246,23 @@ function ArtistDetailContent({ artistId }: { artistId: string }) {
           <div className="flex items-center justify-between">
             <h2 className="text-xl font-bold text-text-primary">Popular Songs</h2>
             {topTracks.length > 8 ? (
-              <Button variant="ghost" size="sm" onClick={() => setShowAllTracks((v) => !v)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                aria-expanded={showAllTracks}
+                aria-controls={popularTrackListId}
+                onClick={() => setShowAllTracks((visible) => !visible)}
+              >
                 {showAllTracks ? 'Show Less' : `See All (${topTracks.length})`}
               </Button>
             ) : null}
           </div>
-          <LiquidGlassSurface tier="subtle" glassQuality={glassQuality} className="rounded-[var(--radius-panel)] p-2 sm:p-3 space-y-1">
+          <LiquidGlassSurface
+            id={popularTrackListId}
+            tier="subtle"
+            glassQuality={glassQuality}
+            className="rounded-[var(--radius-panel)] p-2 sm:p-3 space-y-1"
+          >
             {visibleTracks.map((track, idx) => (
               <TrackRow key={track.Id ?? idx} track={track} index={idx} queueContext={topTracks} />
             ))}

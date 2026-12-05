@@ -812,6 +812,59 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
     }
   });
 
+  test('exposes the Popular Songs disclosure state while keeping keyboard focus', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      const tracks = Array.from({ length: 10 }, (_, index) => ({
+        Id: `popular-${index + 1}`,
+        Name: `Popular Track ${index + 1}`,
+        Type: 'Audio',
+        MediaType: 'Audio'
+      }));
+      await page.route((url) =>
+        url.origin === mock.url && url.pathname === '/Items' &&
+        url.searchParams.get('artistIds') === 'artist-a' &&
+        url.searchParams.get('includeItemTypes') === 'Audio',
+      (route) => route.fulfill({ json: { Items: tracks, TotalRecordCount: tracks.length } }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music/artist/artist-a');
+
+      const popular = page.getByRole('region', { name: 'Popular Tracks' });
+      const expand = popular.getByRole('button', { name: 'See All (10)', expanded: false });
+      await expect(expand).toHaveAttribute('aria-expanded', 'false');
+      const listId = await expand.getAttribute('aria-controls');
+      expect(listId).toBeTruthy();
+      const list = popular.locator(`[id="${listId}"]`);
+      const rows = list.getByRole('button', { name: /^More actions for Popular Track / });
+      await expect(rows).toHaveCount(8);
+
+      await page.getByRole('button', { name: 'Artist Radio' }).focus();
+      await page.keyboard.press('Tab');
+      await expect(expand).toBeFocused();
+      expect(await expand.evaluate((button) => button.matches(':focus-visible'))).toBe(true);
+      await page.keyboard.press('Enter');
+
+      const collapse = popular.getByRole('button', { name: 'Show Less', expanded: true });
+      await expect(collapse).toBeFocused();
+      expect(await collapse.ariaSnapshot()).toContain('[expanded]');
+      await expect(collapse).toHaveAttribute('aria-controls', listId!);
+      await expect(rows).toHaveCount(10);
+      await page.keyboard.press('Space');
+      await expect(expand).toBeFocused();
+      await expect(rows).toHaveCount(8);
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('reveals the full artist biography with the keyboard', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const mock = await startMockJellyfinMusicServer();
