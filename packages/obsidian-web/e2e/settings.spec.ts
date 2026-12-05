@@ -29,6 +29,40 @@ test('moves and restores keyboard focus when opening mobile Settings details', a
   }
 });
 
+test('moves keyboard focus from Integrations to Personalization', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await installMediaFixture(page);
+  await page.route('**/api/recommendations/status', (route) =>
+    route.fulfill({
+      json: {
+        modelVersion: 'fixture',
+        semanticProvider: 'fixture',
+        accessibleItems: 2,
+        embeddedItems: 0,
+        eventCount: 0,
+        feedbackCount: 0,
+        latency: { p50Ms: 0, p95Ms: 0, sampleCount: 0 },
+        preferences: {
+          personalizationEnabled: true,
+          detailedTrackingEnabled: false,
+          explorationRatio: 0.12,
+          retentionDays: 180,
+          favoriteGenres: [],
+          seedItemIds: []
+        }
+      }
+    })
+  );
+  await page.goto('/settings');
+
+  const integrations = page.getByRole('navigation', { name: 'Settings categories mobile' })
+    .getByRole('button', { name: /^Integrations/ });
+  await integrations.press('Enter');
+  await page.getByRole('button', { name: 'Manage personalization' }).press('Enter');
+  await expect(page.getByRole('heading', { name: 'Personalization', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'All Settings', exact: true }).press('Enter');
+  await expect(integrations).toBeFocused();
+});
 test('scrolls focused Playback controls above the mobile navigation dock', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await installMediaFixture(page);

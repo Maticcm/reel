@@ -1026,3 +1026,16 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The browser regression measured 7.875 CSS px of card overflow before the change. All three My List Playwright tests, targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Evidence** Compare `live-cycle14-320-my-list.png` and `live-cycle14-after-320-my-list.png` in the local Agent #3 evidence folder.
 - **Status** Verified and pushed as commit b3b1cb28e0b0b29af8c94048596ee9f3a40686a0 on branch codex/reel-agent3-bh-a3-014. GitHub returned the same commit for the branch tip immediately after the push.
+
+### BH-A3-015 | Keyboard focus drops when Integrations opens Personalization
+
+- **Severity** Medium. The keyboard and screen-reader starting point resets to the page body when the Manage personalization button leaves the page.
+- **Reproduction** With a live non-admin Jellyfin session, open Settings → Integrations and press Enter on Manage personalization. The Personalization heading appeared with focus on BODY at 320×568, 568×320, 768×1024, and 1440×900. The fixture reproduced the failed heading focus assertion before the fix.
+- **Fix** Request heading focus when opening mobile details or following the in-panel action. Preserve the mobile Integrations trigger for the return to All Settings and keep focus on tablet and desktop sidebar buttons when using them directly.
+- **Verification** The same live workflow focused the Personalization heading at all four sizes. All Settings returned focus to Integrations at both mobile sizes. The Account sign-out dialog still restored focus on Escape, and the read-only Jellyfin health probe succeeded at all four sizes. Five Chromium Settings tests passed. The opt-in live account mutation audit was skipped. Targeted ESLint, TypeScript, and git diff checks passed.
+- **Status** Verified and pushed as commit 79075debe093b63b5ecad8b449f34140ef95fd6a on branch codex/reel-agent3-bh-a3-015. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 16 | Live Personalization privacy confirmations
+
+- **Live verified** Reset learned preferences and Delete local ORBIT history each focused Cancel on open, fit within the viewport, and restored focus to their trigger after Escape and keyboard Cancel respectively. Both flows passed at 320×568, 568×320, 768×1024, and 1440×900.
+- **Scope** The probe dismissed both dialogs. It observed zero attempted recommendation preference writes. Reset and deletion remain covered by the isolated Settings audit.

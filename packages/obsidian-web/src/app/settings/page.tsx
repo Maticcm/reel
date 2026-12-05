@@ -171,10 +171,12 @@ export default function SettingsPage() {
   const [selectedCategory, setSelectedCategory] = useState<SettingsCategoryId | null>(null);
   const [mobileDetailOpen, setMobileDetailOpen] = useState<boolean | null>(null);
   const mobileTriggerId = useRef<string | null>(null);
+  const focusDetailOnNavigation = useRef(false);
   const detailHeadingRef = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     const restoreFromHistory = () => {
+      focusDetailOnNavigation.current = false;
       mobileTriggerId.current = null;
       setSelectedCategory(null);
       setMobileDetailOpen(null);
@@ -194,26 +196,25 @@ export default function SettingsPage() {
       : Boolean(urlCategory && (urlCategory !== 'administration' || isAdmin));
 
   useEffect(() => {
-    if (!mobileTriggerId.current) return;
-
-    if (isMobileDetailActive) {
+    if (focusDetailOnNavigation.current) {
+      focusDetailOnNavigation.current = false;
       detailHeadingRef.current?.focus();
-    } else {
+    } else if (!isMobileDetailActive && mobileTriggerId.current) {
       document.getElementById(mobileTriggerId.current)?.focus();
       mobileTriggerId.current = null;
     }
-  }, [isMobileDetailActive]);
+  }, [activeCategory, isMobileDetailActive]);
 
   const activeMeta =
     visibleCategories.find((c) => c.id === activeCategory) ?? visibleCategories[0]!;
 
-  const handleSelectCategory = (id: SettingsCategoryId, enterMobileDetail = true) => {
+  const handleSelectCategory = (id: SettingsCategoryId, focusHeading = false) => {
     const resolved: SettingsCategoryId =
       id === 'administration' && !isAdmin ? 'general' : id;
+    focusDetailOnNavigation.current =
+      focusHeading && (resolved !== activeCategory || !isMobileDetailActive);
     setSelectedCategory(resolved);
-    if (enterMobileDetail) {
-      setMobileDetailOpen(true);
-    }
+    setMobileDetailOpen(true);
     if (typeof window !== 'undefined') {
       const url = new URL(window.location.href);
       url.searchParams.set('section', resolved);
@@ -282,7 +283,7 @@ export default function SettingsPage() {
               key={cat.id}
               type="button"
               aria-current={active ? 'page' : undefined}
-              onClick={() => handleSelectCategory(cat.id, true)}
+              onClick={() => handleSelectCategory(cat.id)}
               className={cn(
                 'inline-flex min-h-10 shrink-0 items-center gap-2 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors cursor-pointer whitespace-nowrap',
                 active
@@ -406,7 +407,7 @@ export default function SettingsPage() {
                   key={cat.id}
                   type="button"
                   aria-current={active ? 'page' : undefined}
-                  onClick={() => handleSelectCategory(cat.id, true)}
+                  onClick={() => handleSelectCategory(cat.id)}
                   className={cn(
                     'relative flex min-h-11 w-full items-center gap-3 rounded-[var(--radius-control)] px-3 py-2 text-left text-sm font-medium transition-colors cursor-pointer',
                     active ? 'text-text-primary' : 'text-text-secondary hover:text-text-primary'
