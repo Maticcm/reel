@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Core functionality, security & reliability (Directive v2)`
-- **Current cycle**: `Cycle 34 — Live Integration Hunt (https://video.maticcm.com)`
+- **Current cycle**: `Cycle 35 — Directive v2 Security & Cross-User Isolation`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`
-- **Next free Bug ID for any agent**: `BH-74`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`
+- **Next free Bug ID for any agent**: `BH-75`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-73 fixed, verified (integrated Vitest 48/48 files 229/229 tests + live Shows 16 Series, Movies 139 Movies, Music -> /music & cold reload 0 errors), and pushed (d604280) to origin/main — ready for Cycle 35` (Updated `2026-12-05 13:59 CET`)
-- **Claimed files**: `None active (BH-73 files released)`
+- **Status**: `BH-74 fixed, verified (post-rebase Vitest 48/48 files 231/231 tests + live /api/recommendations & UI on video.maticcm.com 0 errors), and pushed (32198f2) to origin/main — ready for Cycle 36` (Updated `2026-12-05 14:13 CET`)
+- **Claimed files**: `None active (BH-74 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -1453,3 +1453,20 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Probe** Used the live Jellyfin catalog and intercepted only the selected title's detail GET requests in Chromium. Four requests were interrupted across 1440×900 and 390×844, and Retry recovered the title once the interruption was removed. The probe made zero playback progress writes.
 - **Open focus lead** Keyboard focus returned to the body when the Retry button was removed. The next Tab entered the recovered main content on both layouts. The test did not cover screen-reader announcements. Compare the detail heading and playback action focus before choosing a change.
+
+### Agent #1 Cycle 35 — BH-74
+
+- **Severity** P1 (Security, cross-user isolation, and cache integrity).
+- **Root causes**
+  1. `OrbitService.getHomeRecommendations` (`packages/obsidian-web/src/orbit/learning/pipeline.ts`) served stale warm `memoryCache` entries on the SWR fast path even when `user.policyHash` changed (parental rating / blocked tags / enabled folders), stored bare `OrbitHomeResponse` values without binding `policyHash`, omitted `memoryCache` invalidation on `permissionsChanged`, coalesced `foregroundSyncs` without `user.policyHash`, and fell back to stale pre-revocation SQLite snapshots when synchronous catalog sync failed during a policy change (including across `getSimilarRecommendations`, `explainRecommendation`, and `submitFeedback`).
+  2. `hasSessionOverride` in `pipeline.ts` ignored `options?.sessionContext?.preferredMediaTypes?.length`, allowing `?type=Movie` / `?type=Series` requests to read or poison the shared `home_default` cache key.
+  3. `generateExternalSeerrShelf` (`packages/obsidian-web/src/orbit/seerr/discovery.ts`) cached per-user `likedSeeds` results (carrying user-specific `seedTitle`s from watched/restricted titles) under the server-wide `'discover_pool_v1'` SQLite cache key, leaking one user's watch history and restricted titles into another user's Seerr explanations on the same server.
+- **Fix**
+  - Added `hasPolicyMismatch` and `CachedHomeMemoryEntry` policy-bound validation in `OrbitService`, bypassed SWR and invalidated per-user caches on `policyHash` mismatch or `permissionsChanged`, keyed `foregroundSyncs` by `${serverKey}::${userId}::${user.policyHash}`, and failed closed when a policy change collides with a degraded Jellyfin sync (empty recommendations with `fallbackReason: 'policy_sync_unavailable'` on Home, HTTP `503` via `OrbitAccessError` on `similar`, `explain`, and `feedback`).
+  - Included `preferredMediaTypes?.length` in `hasSessionOverride` so type-boosted requests neither hit nor overwrite `home_default`.
+  - Split Seerr's server-shared `'discover_global_v1'` pool from anonymous per-seed `'seed_recs_v1:<mediaType>:<tmdbId>'` caches so `seedTitle` attribution stays strictly scoped to each caller's own accessible `likedSeeds`.
+- **Modified files** `packages/obsidian-web/src/orbit/learning/pipeline.ts`, `packages/obsidian-web/src/orbit/seerr/discovery.ts`, `packages/obsidian-web/src/orbit/tests/orbit-storage-security.test.ts` (+1 unit/integration test), `packages/obsidian-web/src/orbit/tests/orbit-seerr.test.ts` (+1 unit/integration test).
+- **Verification**
+  - *Unit/Integration (mocked Jellyfin/Seerr + temporary SQLite)*: Post-rebase `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), and `pnpm exec vitest run` (**48/48 files, 231/231 tests**) all passed; `pnpm run build:worker` built 37 JS modules before rebase. Note: automated fail-closed outage simulation, policy-revocation SWR bypass, and multi-user Seerr seed isolation used controlled mock `fetch` responses (`test` account on the live server is single-user read-only).
+  - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + fresh SQLite + Playwright)*: Verified `?type=Movie` cold request returned `cacheHit: false` without poisoning subsequent unfiltered `/api/recommendations` (`cacheHit: false`), repeat unfiltered hit `cacheHit: true`, `?type=Series` on warm cache bypassed `home_default` (`cacheHit: false`), live `/api/recommendations/similar/<id>` (16 items) and `/explain/<id>` returned HTTP 200, unknown ID returned HTTP 404, and UI sign-in + Home ORBIT shelf render completed with `0` console, page, or HTTP `>=500` errors.
+- **GitHub** Fix commit `32198f2217d9cc70f0891399498796820c09fa10` (`32198f2`) pushed to `origin/main` and verified by fetching `origin/main`.
