@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 39
-- **Claimed IDs** BH-A3-029
-- **Stage** Publishing
-- **Scope** Live chapter cards keyboard focus and compact layout
-- **Reserved files** `packages/obsidian-web/src/components/media/detail/media-sections.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
-- **Last updated** 2026-12-05 12:42:12 +01:00
-- **Next** Verify the GitHub push and release chapter files.
+- **Cycle** Agent #3 Cycle 40
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live chapter artwork fallbacks and card alignment
+- **Reserved files** None
+- **Last updated** 2026-12-05 12:42:27 +01:00
+- **Next** Check when chapter thumbnails are available and whether missing artwork changes card alignment.
 
 ## Executive summary
 
@@ -809,4 +809,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** In Chromium, all 24 focused cards were fully visible at 320×568, 568×320, 768×1024, and 1440×900. Each card center was hit-testable, and its horizontal and top outline edges showed zero measured clipping. No playback started or account data changed.
 - **Fixture verified** The regression failed before the patch and passed in Chromium, Firefox, and WebKit. All 26 Chromium media detail tests, including the automated accessibility audit and visual snapshots, passed. Targeted ESLint, TypeScript, and the production build passed. WebKit exercised programmatic focus because its Playwright port skips links in its default Tab order. A screen-reader walkthrough was not run.
 - **Evidence** Compare `cycle39-chapter-focus-320-2.png` and `cycle39-chapter-focus-after-320-2.png` in the Agent #3 evidence directory.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-029`.
+- **Status** Verified and pushed as commit 5fe026f818fabfd51212eddce14666b144586085 on branch codex/reel-agent3-bh-a3-029. GitHub returned the same commit for the branch tip immediately after the push.
