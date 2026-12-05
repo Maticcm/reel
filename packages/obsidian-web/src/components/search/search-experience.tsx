@@ -286,7 +286,7 @@ export function SearchExperience({
   const status =
     search.hasCriteria && search.updating
       ? 'Searching your library…'
-      : search.isError
+      : search.isSearchError
         ? 'Library search is unavailable.'
         : search.hasCriteria
           ? `${cards.length}${search.hasNextPage ? '+' : ''} ${cards.length === 1 ? 'match' : 'matches'}${search.settled ? ` for “${search.settled}”` : ''}${search.fuzzy ? ', including close matches' : ''}`
@@ -524,7 +524,7 @@ export function SearchExperience({
       <p role="status" aria-live="polite" aria-atomic="true" className="reel-search-status">
         {status}
       </p>
-      {search.isError && (
+      {search.isSearchError && (
         <div className="reel-search-message">
           <h2>Couldn’t reach your library</h2>
           <p>Check your connection and try again.</p>
@@ -637,7 +637,7 @@ export function SearchExperience({
                 />
               ))}
           </div>
-          {!search.isError && !search.updating && search.hasCriteria && cards.length === 0 && (
+          {!search.isSearchError && !search.updating && search.hasCriteria && cards.length === 0 && (
             <div className="reel-search-message">
               <Search className="size-8 text-text-secondary" aria-hidden="true" />
               <h2>No matches{search.settled ? ` for “${search.settled}”` : ''}</h2>
@@ -656,12 +656,19 @@ export function SearchExperience({
           )}
           {search.hasNextPage && (
             <div className="mt-8 text-center">
+              {search.isFetchNextPageError && (
+                <p role="alert" className="mb-3 text-sm text-text-secondary">
+                  Couldn’t load more results.
+                </p>
+              )}
               <Button
                 variant="secondary"
-              disabled={search.updating}
+                disabled={search.updating || search.isFetchingNextPage}
                 onClick={() => void search.fetchNextPage()}
               >
-                {search.isFetchingNextPage ? 'Loading more…' : 'Show more results'}
+                {search.isFetchingNextPage
+                  ? 'Loading more…'
+                  : search.isFetchNextPageError ? 'Retry loading more results' : 'Show more results'}
               </Button>
             </div>
           )}

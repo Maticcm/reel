@@ -252,6 +252,49 @@ test('pagination, composition input, URL restoration and session expiry', async 
   await input.press('Escape');
   await page.waitForURL('**/login', { timeout: 15000 });
 });
+test('retries only the failed search page and preserves the results already loaded', async ({ page }) => {
+  const { calls } = await fixture(page);
+  let pageUnavailable = true;
+  const artistOffsets: number[] = [];
+  await page.route(`${MEDIA_SERVER}/Artists?**`, (route) => {
+    const start = Number(new URL(route.request().url()).searchParams.get('startIndex') ?? 0);
+    artistOffsets.push(start);
+    return fulfillMedia(route, {
+      json: {
+        Items: Array.from({ length: 60 }, (_, index) => ({
+          Id: `artist-page-${start + index}`, Name: `Pages artist ${start + index}`, Type: 'MusicArtist'
+        })),
+        TotalRecordCount: 180
+      }
+    });
+  });
+  await page.route(`${MEDIA_SERVER}/Items?**`, (route) => {
+    const params = new URL(route.request().url()).searchParams;
+    if (pageUnavailable && params.get('searchTerm') === 'pages' && params.get('startIndex') === '60') {
+      return fulfillMedia(route, { status: 503, json: {} });
+    }
+    return route.fallback();
+  });
+
+  await page.goto('/search?q=pages');
+  const results = page.locator('.reel-search-card, .reel-search-top > a');
+  await expect(results).toHaveCount(120);
+  await page.getByRole('button', { name: 'Show more results' }).click();
+  const retry = page.getByRole('button', { name: 'Retry loading more results' });
+  await expect(retry).toBeVisible();
+  await expect(results).toHaveCount(180);
+  await expect(page.getByText('Library search is unavailable.', { exact: true })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Retry search', exact: true })).toBeHidden();
+
+  pageUnavailable = false;
+  await retry.click();
+  await expect(results).toHaveCount(181);
+  const libraryOffsets = calls.filter((url) => url.searchParams.get('searchTerm') === 'pages')
+    .map((url) => Number(url.searchParams.get('startIndex') ?? 0));
+  expect(libraryOffsets).toEqual([0, 60]);
+  expect(artistOffsets).toEqual([0, 60]);
+});
+
 test('keyboard suggestions, committed history, external independence and accessible mobile layouts', async ({
   page
 }, testInfo) => {

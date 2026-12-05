@@ -156,15 +156,22 @@ export function useReelSearch(
       ),
     [result.data, artists.data, settled, preferredGenres, filters.type]
   );
+  const hasArtistPage = filters.type === 'all' && artists.hasNextPage;
+  const artistPageFailed = filters.type === 'all' && artists.isFetchNextPageError;
+  const nextPageFailed = result.isFetchNextPageError || artistPageFailed;
+
   return {
     ...result,
-    hasNextPage: result.hasNextPage || (filters.type === 'all' && artists.hasNextPage),
+    isSearchError: result.isError && !result.isFetchNextPageError,
+    isFetchNextPageError: nextPageFailed,
+    hasNextPage: result.hasNextPage || hasArtistPage,
     isFetchingNextPage:
       result.isFetchingNextPage || (filters.type === 'all' && artists.isFetchingNextPage),
     fetchNextPage: () =>
       Promise.all([
-        ...(result.hasNextPage ? [result.fetchNextPage()] : []),
-        ...(filters.type === 'all' && artists.hasNextPage ? [artists.fetchNextPage()] : [])
+        ...(result.hasNextPage && (!nextPageFailed || result.isFetchNextPageError)
+          ? [result.fetchNextPage()] : []),
+        ...(hasArtistPage && (!nextPageFailed || artistPageFailed) ? [artists.fetchNextPage()] : [])
       ]),
     items: hasCriteria ? items : EMPTY_ITEMS,
     hasCriteria,
