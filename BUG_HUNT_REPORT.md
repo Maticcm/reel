@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 57
-- **Claimed IDs** BH-A2-057 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 58
+- **Claimed IDs** BH-A2-058 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Music Home Refresh Picks failure feedback
+- **Scope** Music Home manual refresh and catalog freshness
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 13:22:49 +01:00
-- **Next** Interrupt the recommendation refresh in the authenticated browser and check whether Reel reports the error and retains available music content.
+- **Last updated** 2026-12-05 13:26:06 +01:00
+- **Next** Compare the request from Refresh Picks with the server option that refreshes recommendation inputs.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -926,3 +926,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** `packages/obsidian-web/src/app/music/search/page.tsx` focuses the persistent and named results region before refetch starts. It exposes the busy state and keeps the existing result order for Tab navigation.
 - **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` now covers the pending request, repeated partial failure, successful recovery with focus on the first song after Tab, and recovery to an empty result. Fourteen Chromium music cases, the focused Firefox and WebKit checks, 11 supporting unit tests, TypeScript, ESLint, and diff checks passed. In authenticated Chromium, a simulated album failure preserved all ten song results. Enter recovered the request, and the next Tab reached the first song.
 - **Status** Fix `8997bb936ab2287406aaa6337438f291859a76ce` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 57 — BH-A2-057
+
+- **Severity** Medium. Music Home silently kept stale recommendations after a failed Refresh Picks request and did not report an initial recommendation outage.
+- **Discovered** 2026-12-05 13:22 CET. Open Music Home in authenticated Chromium, then activate Refresh Picks with the keyboard while the browser injects HTTP 503 for the recommendations request. Both attempts failed, eight cached shelves stayed visible, and the page showed no error.
+- **Root cause** `packages/obsidian-web/src/app/music/page.tsx` rendered loading and successful recommendation results but had no feedback for a failed ORBIT Music query.
+- **Fix** Music Home uses the existing alert presentation near Refresh Picks. It explains when the visible recommendations came from the previous load and tells users how to retry if there are no cached shelves.
+- **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies the initial failure, successful first load, failed refresh with previous recommendations and genres still visible, and a successful retry that clears the alert. Fifteen Chromium music cases, focused Firefox and WebKit checks, four ORBIT Music unit tests, TypeScript, ESLint, and diff checks passed. The authenticated retest kept all eight shelves through the two injected failures, displayed the error, and cleared it when the real endpoint recovered.
+- **Status** Fix `87148d760d8f82aa14d4955a0603334318605031` pushed to `origin/main` and verified by fetching the remote branch.
