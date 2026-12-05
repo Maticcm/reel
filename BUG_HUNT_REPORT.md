@@ -1054,3 +1054,29 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live verified** Arrow keys selected Favorites and Continue Watching. Browse Movies activated by keyboard from the empty Continue Watching panel. Back restored the selected collection at 320×568, 390×844, 768×1024, and 1440×900. The focused Browse Movies link sat above the mobile dock at both mobile sizes. No collection data changed.
 - **Integration status** The 320 px action row still extends slightly beyond its card on the current main-based build. This matches BH-A3-014, whose verified fix is on `codex/reel-agent3-bh-a3-014`.
+
+### BH-A3-017 | Keep focused genre search visible in landscape
+
+- **Severity** Medium. In Series at 568×320, pressing End in the Genre search moved the parent popup 172 px and hid the focused search field.
+- **Cause and fix** The list and the popup both scrolled, and keyboard navigation moved both ancestors to reveal the active option. The combobox now limits its height to the available space and scrolls only the list. At heights up to 360 px, the heading remains available to screen readers while its visible space goes to the options.
+- **Live verified** End kept the search and active option visible with zero popup scroll at 320×568, 568×320, 768×1024, and 1440×900. Escape restored focus to Genre and Refine at all sizes. No account data changed.
+- **Fixture verified** The new End and Home regression failed on the hidden search input before the patch. The three genre tests passed on Chromium, Firefox, and WebKit. All four tests in the existing UI regression suite, targeted ESLint, production build with TypeScript, and staged whitespace checks passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/ui/combobox.tsx` and `packages/obsidian-web/e2e/catalog-genres.spec.ts`. The Agent #3 evidence directory contains `cycle19-series-genre-end-568.png` and `cycle19-series-after-genre-end-568.png`.
+- **Status** Verified and pushed as commit 65b09f9bd46667252fccf6123d53565143c8d3d7 on branch codex/reel-agent3-bh-a3-017. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 20 | Live movie detail More actions menu
+
+- **Live verified** Keyboard Enter opened More actions and focused the first item. End focused a fully visible last item at 320×568, 568×320, 768×1024, and 1440×900. The menu fit every viewport, scrolling internally by 123 px at 568×320. Escape closed it and returned focus to More actions at all four sizes.
+- **Evidence** Agent #3 evidence directory contains `cycle20-movie-menu-568.png`. The probe activated no menu actions and made no account changes.
+
+### Agent #3 Cycle 21 | Live movie synopsis at narrow widths
+
+- **Live verified** A movie with a title logo and long synopsis showed the complete synopsis in About at 320×568, 568×320, 640×450, and 1440×900. The logo fit horizontally, the title was exposed as a heading, and the document had no horizontal overflow.
+- **Scope** The 640×450 case emulates the CSS layout dimensions of a 1280×900 viewport at 200% zoom. This probe exercised viewport sizing. It made no account changes.
+- **Evidence** Agent #3 evidence directory contains `cycle21-movie-synopsis-320.png` and the other viewport captures.
+
+### Agent #3 Cycle 22 | Live season selection and episode keyboard navigation
+
+- **Live verified** A 21-episode season fit at 320×568, 568×320, 768×1024, and 1440×900. Keyboard season selection returned focus to the picker. Opening an episode marked its current row, and Back returned to the season.
+- **Keyboard coverage** At 320×568, 390×844, and 568×320, 16 consecutive episode link and button focus targets per size fit in the viewport without overlapping the header or dock. No playback or watched-status actions were activated.
+- **Limit** Thirteen sampled seasons across eight live series had between 6 and 23 episodes, so this sample did not exercise the Show more episodes button. The Agent #3 evidence directory contains `cycle22-season-320.png` and the other responsive captures.
