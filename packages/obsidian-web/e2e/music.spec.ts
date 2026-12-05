@@ -701,6 +701,55 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
     }
   });
 
+  test('keeps available genre sections and playback controls usable during a partial outage', async ({ page }) => {
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      let failedType: 'MusicAlbum' | 'Audio' | null = 'MusicAlbum';
+      await page.route((url) =>
+        url.origin === mock.url && /\/Items$/.test(url.pathname) && url.searchParams.get('genres') === 'Electronic',
+      (route) => failedType === new URL(route.request().url()).searchParams.get('includeItemTypes')
+        ? route.fulfill({ status: 503 })
+        : route.continue());
+
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+
+      await page.goto('/music');
+      const genre = page.getByRole('region', { name: 'Browse Music Genres' }).getByRole('link', { name: 'Electronic', exact: true });
+      await genre.click();
+
+      const alert = page.getByRole('alert').filter({ hasText: 'Some genre results are unavailable' });
+      const playGenre = page.getByRole('button', { name: 'Play Genre' });
+      const albums = page.getByRole('region', { name: 'Albums' });
+      const songs = page.getByRole('region', { name: 'Songs' });
+      await expect(alert).toContainText('Albums');
+      await expect(playGenre).toBeEnabled();
+      await expect(songs.getByRole('button', { name: 'Play Telemetry One' })).toBeVisible();
+
+      failedType = 'Audio';
+      await alert.getByRole('button', { name: 'Retry' }).click();
+      await expect(alert).toContainText('Songs');
+      await expect(albums.getByText('Glass Horizons (Deluxe Edition)')).toBeVisible();
+      await expect(playGenre).toBeHidden();
+
+      failedType = null;
+      await alert.getByRole('button', { name: 'Retry' }).click();
+      await expect(alert).toBeHidden();
+      await expect(albums).toBeVisible();
+      await expect(songs).toBeVisible();
+      await page.goBack();
+      await expect(genre).toBeVisible();
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('waits for one playlist move before accepting another', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     const moveStarted = Promise.withResolvers<void>();

@@ -56,6 +56,7 @@ function MusicGenreContent({ genreName }: { genreName: string }) {
   });
 
   const data = genreQuery.data;
+  const failedCategory = !genreQuery.isError ? data?.failedCategory : null;
 
   return (
     <div className="mx-auto w-full max-w-[1500px] px-4 pt-24 pb-16 sm:px-6 lg:px-10 space-y-8">
@@ -107,7 +108,7 @@ function MusicGenreContent({ genreName }: { genreName: string }) {
         <Skeleton className="h-64 w-full rounded-[var(--radius-panel)]" />
       ) : null}
 
-      {!genreQuery.isLoading && genreQuery.isError ? (
+      {genreQuery.isError || failedCategory ? (
         <LiquidGlassSurface
           tier="subtle"
           glassQuality={glassQuality}
@@ -116,17 +117,22 @@ function MusicGenreContent({ genreName }: { genreName: string }) {
         >
           <div className="space-y-1">
             <h2 className="text-base font-semibold text-text-primary">
-              Unable to load {genreName}
+              {failedCategory ? 'Some genre results are unavailable' : <>Unable to load {genreName}</>}
             </h2>
             <p className="text-sm text-text-secondary">
-              {genreQuery.error instanceof Error
-                ? genreQuery.error.message
-                : 'Unable to load this music genre right now.'}
+              {failedCategory ? (
+                <>Could not load {failedCategory}.</>
+              ) : genreQuery.error instanceof Error ? (
+                genreQuery.error.message
+              ) : (
+                'Unable to load this music genre right now.'
+              )}
             </p>
           </div>
           <Button
             size="sm"
             variant="secondary"
+            disabled={genreQuery.isFetching}
             onClick={() => void genreQuery.refetch()}
           >
             Retry
@@ -136,6 +142,7 @@ function MusicGenreContent({ genreName }: { genreName: string }) {
 
       {!genreQuery.isLoading &&
       !genreQuery.isError &&
+      !failedCategory &&
       data &&
       data.albums.length === 0 &&
       data.tracks.length === 0 ? (

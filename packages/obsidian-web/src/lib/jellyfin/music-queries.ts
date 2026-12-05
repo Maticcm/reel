@@ -464,6 +464,7 @@ export async function fetchArtistDetail(
 
 export interface MusicGenreData {
   genreName: string;
+  failedCategory: 'Albums' | 'Songs' | null;
   albums: BaseItemDto[];
   tracks: BaseItemDto[];
 }
@@ -475,7 +476,7 @@ export async function fetchMusicGenreDetail(
   signal?: AbortSignal
 ): Promise<MusicGenreData> {
   const libraryApi = getLibraryApi(api);
-  const [albumsRes, tracksRes] = await Promise.all([
+  const [albumsRes, tracksRes] = await Promise.allSettled([
     libraryApi.getItems(
       {
         userId,
@@ -506,10 +507,19 @@ export async function fetchMusicGenreDetail(
     )
   ]);
 
+  signal?.throwIfAborted();
+  for (const result of [albumsRes, tracksRes]) {
+    if (result.status === 'rejected' && isAxiosError(result.reason) && result.reason.response?.status === 401) {
+      throw result.reason;
+    }
+  }
+  if (albumsRes.status === 'rejected' && tracksRes.status === 'rejected') throw albumsRes.reason;
+
   return {
     genreName,
-    albums: albumsRes.data.Items ?? [],
-    tracks: tracksRes.data.Items ?? []
+    failedCategory: albumsRes.status === 'rejected' ? 'Albums' : tracksRes.status === 'rejected' ? 'Songs' : null,
+    albums: albumsRes.status === 'fulfilled' ? albumsRes.value.data.Items ?? [] : [],
+    tracks: tracksRes.status === 'fulfilled' ? tracksRes.value.data.Items ?? [] : []
   };
 }
 
