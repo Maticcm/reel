@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 47
-- **Claimed IDs** BH-A2-047 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 48
+- **Claimed IDs** BH-A2-048 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live Music Genres navigation and route recovery
+- **Scope** Live Artist discography navigation and keyboard access
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:51:40 +01:00
-- **Next** Open a live genre, verify results and Back navigation, then check what happens if one genre request fails.
+- **Last updated** 2026-12-05 12:54:13 +01:00
+- **Next** Open a live artist from Music and check that all discography and biography controls remain reachable with the keyboard.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -837,3 +837,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** `music-queries.ts` collects category outcomes and preserves the full-search error for complete failure or session rejection. `music/search/page.tsx` keeps successful results, names missing categories, and offers Retry. The no-results message appears after a completed search with no failures or matches.
 - **Verification** Live authenticated Chromium preserved all 10 songs under the injected album 503 and cleared the warning on Retry. `e2e/music.spec.ts` covers artist and album outages, all-category failure, successful retries, and the empty state. Six Chromium music cases, the focused Firefox and WebKit cases, 11 unit tests, TypeScript, ESLint, and diff checks passed.
 - **Status** Fix `b89f81e78c3fbd591c5c057f0fdc4863b63487c4` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 47 — BH-A2-047
+
+- **Severity** Medium. Music Genre hid the successful section and removed the play controls when the album request failed.
+- **Discovered** 2026-12-05 12:52 CET. Open a genre from live Music, verify the Songs section, go Back, then reopen while the test browser injects HTTP 503 for just the album request. The healthy route had two songs. The interrupted route had zero and the full-genre error appeared. Browser Back returned to the genre list.
+- **Root cause** Album and song responses were coupled through `Promise.all`. A single failure rejected the entire genre query.
+- **Fix** `packages/obsidian-web/src/lib/jellyfin/music-queries.ts` returns the successful section and identifies the failed section. `packages/obsidian-web/src/app/music/genre/[name]/page.tsx` provides Retry, keeps available content and its playback controls, and reserves the empty state for successful requests.
+- **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies album-only and song-only failures, control availability, Retry, and Back. The live Chromium test preserved both songs and Play Genre during the injected album outage and restored Albums on Retry. Seven Chromium music tests, the focused Firefox and WebKit checks, nine unit tests, TypeScript, ESLint, and diff checks passed.
+- **Status** Fix `65780a7631a03600c587af1bdbc399f8e901781d` pushed to `origin/main` and verified by fetching the remote branch.
