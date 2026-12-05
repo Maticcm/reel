@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type FocusEvent } from 'react';
 import { LogOut, Server, Shield, Trash2, UserCheck, Users } from 'lucide-react';
 import { getObsidianDeviceId } from '@/lib/jellyfin/client';
 import { notify } from '@/components/obsidian/toast-provider';
@@ -16,7 +16,16 @@ import {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { selectActiveServer, selectActiveSession, useAuthStore } from '@/store/auth-store';
-import { SettingsRow, SettingsSection, SettingsStatusBanner } from './settings-primitives';
+import { revealFocusedSettingAction, SettingsRow, SettingsSection, SettingsStatusBanner } from './settings-primitives';
+
+const accountActionClass = 'max-w-full whitespace-normal px-[min(0.875rem,4vw)] text-left';
+
+const confirmationFooterClass = 'mt-0 shrink-0 gap-[min(0.75rem,3vw)] [@media(max-height:360px)]:grid [@media(max-height:360px)]:grid-cols-2';
+const confirmationButtonClass = 'min-h-[44px] min-w-0 max-w-full whitespace-normal px-[min(1.25rem,4vw)] py-[min(0.625rem,8px)]';
+
+function revealFocusedAccountAction(event: FocusEvent<HTMLButtonElement>) {
+  revealFocusedSettingAction(event, 'center');
+}
 
 export function AccountSection() {
   const server = useAuthStore(selectActiveServer);
@@ -50,20 +59,20 @@ export function AccountSection() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="@container space-y-6 wrap-anywhere">
       {/* Identity Card */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-panel)] border border-white/[0.08] bg-surface/90 p-5 shadow-[0_10px_30px_-18px_rgba(0,0,0,0.65)]">
-        <div className="flex items-center gap-4 min-w-0">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-[var(--radius-panel)] border border-white/[0.08] bg-surface/90 p-[min(1.25rem,5vw)] shadow-[0_10px_30px_-18px_rgba(0,0,0,0.65)]">
+        <div className="flex min-w-0 items-center gap-[min(1rem,4vw)]">
           <div
             aria-hidden="true"
-            className="flex size-14 shrink-0 items-center justify-center rounded-full border border-accent/35 bg-accent/18 text-lg font-semibold text-accent"
+            className="flex size-[min(3.5rem,56px)] shrink-0 items-center justify-center rounded-full border border-accent/35 bg-accent/18 text-[min(1.125rem,18px)] font-semibold text-accent @max-[10.5rem]:hidden"
           >
             {initials}
           </div>
           <div className="min-w-0 space-y-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="truncate text-lg font-semibold text-text-primary">{username}</h2>
-              <Badge variant={isAdmin ? 'glass' : 'neutral'}>
+              <h2 className="text-lg font-semibold text-text-primary">{username}</h2>
+              <Badge className="max-w-full whitespace-normal" variant={isAdmin ? 'glass' : 'neutral'}>
                 {isAdmin ? (
                   <>
                     <Shield className="size-3 text-accent" aria-hidden="true" />
@@ -77,7 +86,7 @@ export function AccountSection() {
                 )}
               </Badge>
             </div>
-            <p className="truncate text-xs text-text-secondary">
+            <p className="text-xs text-text-secondary">
               Connected to <span className="font-medium text-text-primary">{server?.name ?? 'Jellyfin'}</span>
               {server?.version ? ` · Jellyfin v${server.version}` : ''}
             </p>
@@ -114,7 +123,7 @@ export function AccountSection() {
           label="Client device ID"
           description="Persistent Reel device identifier sent to Jellyfin for transcoding and session tracking."
           control={
-            <code className="block max-w-56 truncate rounded-md border border-white/10 bg-elevated/60 px-2.5 py-1 font-mono text-[11px] text-text-secondary">
+            <code className="block max-w-[min(100%,14rem)] truncate rounded-md border border-white/10 bg-elevated/60 px-2.5 py-1 font-mono text-[11px] text-text-secondary">
               {deviceId}
             </code>
           }
@@ -140,6 +149,8 @@ export function AccountSection() {
                     <Button
                       size="sm"
                       variant="ghost"
+                      className={accountActionClass}
+                      onFocus={revealFocusedAccountAction}
                       onClick={() => setServerToRemove({ url: entry.url, name: entry.name })}
                     >
                       <Trash2 className="size-3.5" aria-hidden="true" />
@@ -164,9 +175,11 @@ export function AccountSection() {
             <Button
               variant="secondary"
               size="sm"
+              className={accountActionClass}
+              onFocus={revealFocusedAccountAction}
               onClick={switchUser}
             >
-              <Users className="size-3.5" aria-hidden="true" />
+              <Users className="size-[min(0.875rem,14px)]" aria-hidden="true" />
               <span>Switch profile or server</span>
             </Button>
           }
@@ -179,12 +192,14 @@ export function AccountSection() {
             <Button
               variant="destructive"
               size="sm"
+              className={accountActionClass}
+              onFocus={revealFocusedAccountAction}
               onClick={() => {
                 setSignOutError(null);
                 setConfirmSignOutOpen(true);
               }}
             >
-              <LogOut className="size-3.5" aria-hidden="true" />
+              <LogOut className="size-[min(0.875rem,14px)]" aria-hidden="true" />
               <span>Sign out</span>
             </Button>
           }
@@ -200,9 +215,27 @@ export function AccountSection() {
           }
         }}
       >
-        <AlertDialogContent>
-          <DialogHeader>
-            <AlertDialogTitle>Sign out of {server?.name ?? 'Jellyfin'}?</AlertDialogTitle>
+        <AlertDialogContent
+          footer={
+            <DialogFooter className={confirmationFooterClass}>
+              <AlertDialogCancel asChild>
+                <Button className={confirmationButtonClass} variant="secondary" disabled={signingOut}>
+                  Cancel
+                </Button>
+              </AlertDialogCancel>
+              <Button
+                className={confirmationButtonClass}
+                variant="destructive"
+                loading={signingOut}
+                onClick={() => void handleConfirmSignOut()}
+              >
+                Sign out
+              </Button>
+            </DialogFooter>
+          }
+        >
+          <DialogHeader className="pr-0">
+            <AlertDialogTitle className="leading-tight [@media(max-height:360px)]:text-lg [@media(max-height:360px)]:leading-tight">Sign out of {server?.name ?? 'Jellyfin'}?</AlertDialogTitle>
             <AlertDialogDescription>
               This ends your current session for {username} on this browser. Your synced My List and server media remain intact.
             </AlertDialogDescription>
@@ -211,21 +244,6 @@ export function AccountSection() {
           {signOutError ? (
             <SettingsStatusBanner tone="error" title={signOutError} className="mt-4" />
           ) : null}
-
-          <DialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant="secondary" disabled={signingOut}>
-                Cancel
-              </Button>
-            </AlertDialogCancel>
-            <Button
-              variant="destructive"
-              loading={signingOut}
-              onClick={() => void handleConfirmSignOut()}
-            >
-              Sign out
-            </Button>
-          </DialogFooter>
         </AlertDialogContent>
       </AlertDialog>
 
@@ -235,29 +253,33 @@ export function AccountSection() {
           if (!open) setServerToRemove(null);
         }}
       >
-        <AlertDialogContent>
-          <DialogHeader>
-            <AlertDialogTitle>Remove saved server {serverToRemove?.name}?</AlertDialogTitle>
+        <AlertDialogContent
+          footer={
+            <DialogFooter className={confirmationFooterClass}>
+              <AlertDialogCancel asChild>
+                <Button className={confirmationButtonClass} variant="secondary">Cancel</Button>
+              </AlertDialogCancel>
+              <Button
+                className={confirmationButtonClass}
+                variant="destructive"
+                onClick={() => {
+                  if (!serverToRemove) return;
+                  removeServer(serverToRemove.url);
+                  setServerToRemove(null);
+                  notify('Saved Jellyfin server removed', { tone: 'info', persistent: false });
+                }}
+              >
+                Remove server
+              </Button>
+            </DialogFooter>
+          }
+        >
+          <DialogHeader className="pr-0">
+            <AlertDialogTitle className="leading-tight [@media(max-height:360px)]:text-lg [@media(max-height:360px)]:leading-tight">Remove saved server {serverToRemove?.name}?</AlertDialogTitle>
             <AlertDialogDescription>
               This removes {serverToRemove?.url} and any cached credentials for that server from this browser.
             </AlertDialogDescription>
           </DialogHeader>
-          <DialogFooter>
-            <AlertDialogCancel asChild>
-              <Button variant="secondary">Cancel</Button>
-            </AlertDialogCancel>
-            <Button
-              variant="destructive"
-              onClick={() => {
-                if (!serverToRemove) return;
-                removeServer(serverToRemove.url);
-                setServerToRemove(null);
-                notify('Saved Jellyfin server removed', { tone: 'info', persistent: false });
-              }}
-            >
-              Remove server
-            </Button>
-          </DialogFooter>
         </AlertDialogContent>
       </AlertDialog>
     </div>

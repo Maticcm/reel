@@ -21,7 +21,7 @@ import { GeneralSection } from '@/components/settings/general-section';
 import { IntegrationsSection } from '@/components/settings/integrations-section';
 import { PersonalizationSection } from '@/components/settings/personalization-section';
 import { PlaybackSection } from '@/components/settings/playback-section';
-import { SettingsCategoryIcon, SyncStatusBadge } from '@/components/settings/settings-primitives';
+import { revealFocusedSettingAction, SettingsCategoryIcon, SyncStatusBadge } from '@/components/settings/settings-primitives';
 import { Button } from '@/components/ui/button';
 import type { SettingsCategoryId } from '@/lib/settings/registry';
 import { fetchSystemUpdateStatus, systemUpdateQueryKey } from '@/lib/system/update-client';
@@ -303,31 +303,32 @@ export default function SettingsPage() {
 
       {/* Mobile Native Category List (< md when not inside detail view) */}
       {!isMobileDetailActive ? (
-        <div className="space-y-4 md:hidden">
+        <div className="@container space-y-4 md:hidden">
           <button
             id="settings-mobile-profile"
             type="button"
+            onFocus={revealFocusedSettingAction}
             onClick={(event) => {
               mobileTriggerId.current = event.currentTarget.id;
               handleSelectCategory('account', true);
             }}
-            className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-panel)] border border-white/[0.08] bg-surface/90 p-4 text-left transition-colors hover:bg-white/[0.04] cursor-pointer"
+            className="flex w-full items-center justify-between gap-[min(0.75rem,3vw)] rounded-[var(--radius-panel)] border border-white/[0.08] bg-surface/90 p-[min(1rem,4vw)] text-left transition-colors hover:bg-white/[0.04] cursor-pointer"
           >
-            <div className="flex min-w-0 items-center gap-3.5">
+            <div className="flex min-w-0 items-center gap-[min(0.875rem,3vw)]">
               <div
                 aria-hidden="true"
-                className="flex size-12 shrink-0 items-center justify-center rounded-full border border-accent/35 bg-accent/18 text-base font-semibold text-accent"
+                className="flex size-[min(3rem,48px)] shrink-0 items-center justify-center rounded-full border border-accent/35 bg-accent/18 text-[min(1rem,16px)] font-semibold text-accent @max-[10.5rem]:hidden"
               >
                 {initials}
               </div>
-              <div className="min-w-0">
-                <p className="truncate text-base font-semibold text-text-primary">{username}</p>
-                <p className="truncate text-xs text-text-secondary">
+              <div className="min-w-0 wrap-anywhere">
+                <p className="text-base font-semibold text-text-primary">{username}</p>
+                <p className="text-xs text-text-secondary">
                   {serverName} · {isAdmin ? 'Administrator' : 'Standard User'}
                 </p>
               </div>
             </div>
-            <ChevronRight className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+            <ChevronRight className="size-[min(1rem,16px)] shrink-0 text-text-muted @max-[10.5rem]:hidden" aria-hidden="true" />
           </button>
 
           <nav
@@ -339,17 +340,18 @@ export default function SettingsPage() {
                 key={cat.id}
                 id={`settings-mobile-${cat.id}`}
                 type="button"
+                onFocus={revealFocusedSettingAction}
                 onClick={(event) => {
                   mobileTriggerId.current = event.currentTarget.id;
                   handleSelectCategory(cat.id, true);
                 }}
-                className="flex min-h-14 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-white/[0.04] active:bg-white/[0.07] cursor-pointer"
+                className="flex min-h-14 w-full items-center justify-between gap-3 px-[min(1rem,4vw)] py-3 text-left transition-colors hover:bg-white/[0.04] active:bg-white/[0.07] focus-visible:-outline-offset-2! cursor-pointer"
               >
-                <div className="flex min-w-0 items-center gap-3">
-                  <SettingsCategoryIcon icon={cat.icon} tone={cat.tone} />
-                  <div className="min-w-0">
+                <div className="flex min-w-0 items-center gap-[min(0.75rem,3vw)]">
+                  <SettingsCategoryIcon icon={cat.icon} tone={cat.tone} className="size-[min(2rem,32px)] [&>svg]:size-[min(1rem,16px)] @max-[10.5rem]:hidden" />
+                  <div className="min-w-0 wrap-anywhere">
                     <p className="text-sm font-medium text-text-primary">{cat.label}</p>
-                    <p className="truncate text-xs text-text-secondary">
+                    <p className="text-xs text-text-secondary">
                       {getMobileSummary(cat.id, {
                         cardDensity,
                         glassQuality,
@@ -361,7 +363,7 @@ export default function SettingsPage() {
                     </p>
                   </div>
                 </div>
-                <ChevronRight className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+                <ChevronRight className="size-[min(1rem,16px)] shrink-0 text-text-muted @max-[10.5rem]:hidden" aria-hidden="true" />
               </button>
             ))}
           </nav>

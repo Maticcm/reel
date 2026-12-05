@@ -1266,3 +1266,119 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live reproduced** On an empty My List, Browse Movies and Browse Series both extended outside the viewport at 200% root text size. At 320×568 their bounds reached 137 px beyond the left edge and 127 px beyond the right edge, respectively. Both also clipped at 568×320. Tab reached Browse Series, but the focused link stayed clipped. Both actions fit at 320×568 with normal text and at 720×450 with enlarged text. No browse action was activated and no list data changed.
 - **Evidence** Agent #3 evidence includes `cycle44-mylist-actions-320-200.png` and `cycle44-mylist-actions-568-200.png`.
+
+### BH-A3-034 | Fit empty My List browse links at enlarged text sizes
+
+- **Severity** Medium. With a 200% root font at 320×568 and 568×320, the fixed, non-wrapping Browse Movies and Browse Series row extended outside the viewport. Chromium's fixture showed 52% of Browse Movies at 320×568.
+- **Fix** Limit empty-state side padding on narrow screens, allow the two actions to wrap onto separate rows, and constrain each link so its label can wrap within the panel.
+- **Live verified** At 320×568, 568×320, and 720×450 with enlarged text, both links and their full labels fit inside the viewport horizontally and keyboard focus reached Browse Series. They also fit at 320×568 with regular text. No browse action was executed and no list data changed.
+- **Fixture verified** All three Chromium My List cases passed, including the new regression at two enlarged-text viewport sizes. Focused Firefox and WebKit fixtures passed. WebKit exercised programmatic focus because its Playwright port skips links in its default Tab order. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Focus follow-up** At 568×320 with 200% root text, the floating dock still covers the center of the focused Browse Series link. Its full horizontal bounds fit. The same link center is unobscured with 100% and 150% root text, and at 568×360 and 568×400 with 200% root text.
+- **Evidence** Compare `cycle44-mylist-actions-320-200.png` and `cycle44-mylist-actions-after-320-200.png`. Dock overlap is visible in `cycle45-mylist-focus-568-320-200.png`.
+- **Status** Verified and pushed as commit 16be26302d89bfd75609cf14c74c5d31651257ee on branch codex/reel-agent3-bh-a3-034. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 45 | Mobile dock clearance with enlarged text
+
+- **Live reproduced** At 568×320 with 200% root text, the My List header ended at y=138 and the floating dock began at y=182. The focused Browse Series link spanned y=148–236, with its center hit-testing to the dock.
+- **Browser-only prototype** At the same size, a compact dock with 44 px controls and matching document scroll padding moved the dock top to y=250. The focused link fit from y=148–236 and its center was hit-testable. The prototype also kept the target clear at 100% and 150% root text and at 568×360 with 200% root text. The prototype was injected into the test browser.
+- **Evidence** Compare `cycle45-mylist-focus-568-320-200.png` and `cycle45-mylist-focus-compact-insets-568-320-200.png`.
+
+### BH-A3-035 | Clear focused content above the mobile dock in short viewports
+
+- **Severity** Medium. At 568×320 with a 200% root font, the empty My List Browse Series link received keyboard focus while the mobile dock covered its center. The Chromium fixture measured 54 px of overlap.
+- **Fix** At mobile widths and up to 360 px high, keep the dock compact with 44 px controls, preserve the bottom safe-area allowance, and use matching document scroll padding. Keep the existing layout at taller heights.
+- **Live verified** At 568×320 and 200% root text, the dock top moved from y=182 to y=250 and the focused link fit from y=148 through y=236. At 568×320 and 667×360 with enlarged text, the Playback Settings quality control cleared the dock by 13 and 24 px, respectively. All five dock controls were hit-testable. Search opened and Escape returned focus to the launcher. My List also passed at regular text and 150% at 568×320.
+- **Fixture verified** My List and Settings passed eight Chromium cases, with the opt-in live write audit skipped. The focused case passed in Firefox and WebKit. WebKit exercised programmatic focus because its Playwright port skips links in its default Tab order. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Shorter viewport follow-up** Live Playback Settings at 200% text still had an obscured quality control at 422×195 and 568×240. The same control cleared the dock at 568×280. The fixed header and dock consume much of the available space at the two shorter sizes.
+- **Evidence** Compare `cycle45-mylist-focus-568-320-200.png` and `cycle45-mylist-focus-after-568-320-200.png` in the Agent #3 evidence directory. This topic branch builds on BH-A3-034 for My List reflow.
+- **Status** Verified and pushed as commit a6db9b2d92362939e01129a6f357ce75b7264d31 on branch codex/reel-agent3-bh-a3-035. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 46 | Fixed header clearance at very short heights
+
+- **Live reproduced** With the compact dock and 200% root text, Tab focused Maximum streaming quality at 422×195 and 568×240. The control overlapped the dock by 21 px and 9 px, respectively, and its center was obscured. At 568×280 the control was clear.
+- **Browser-only prototype** Letting the top header scroll with the page through 260 px high made the control hit-testable with at least 18 px of dock clearance at both affected sizes. All five dock controls remained hit-testable. Search opened and Escape returned focus to its launcher. The 568×280 case kept the fixed header. No account data changed.
+- **Evidence** Compare `cycle46-settings-dock-422-195.png` and `cycle46-settings-scrolling-header-422-195.png`. The prototype was injected into the test browser.
+
+### BH-A3-036 | Keep content reachable in very short mobile views
+
+- **Severity** Medium. With a 200% root font, the fixed header and compact dock obscured the focused Maximum streaming quality selector at 422×195 and 568×240. The Chromium fixture measured 21 px of dock overlap at 422×195.
+- **Fix** At mobile widths and up to 260 px high, keep the header at the top of the document and let it scroll with the page. Remove the fixed header's scroll reservation at those heights. The bottom dock remains available.
+- **Live verified** At 422×195 and 568×240, the focused Playback setting was hit-testable and cleared the dock by 18 and 40 px, respectively. All five dock targets remained hit-testable. Header search could receive focus and open, and Escape returned focus. At 568×280 the header remained fixed and the Settings check passed. The first Movies poster was hit-testable at all three landscape sizes. From the Movies header, Tab moved from Reel Home to search. No live settings changed.
+- **Fixture verified** My List and Settings passed nine Chromium cases, with the opt-in live write audit skipped. The focused case passed in Firefox and WebKit. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Evidence** Compare `cycle46-settings-dock-422-195.png` with `cycle46-settings-after-422-195.png`. The topic branch builds on BH-A3-035 for the compact dock.
+- **Status** Verified and pushed as commit 15d0aa96f8470e7f73f3412ce4a9e5b41db33fcf on branch codex/reel-agent3-bh-a3-036. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 47 | Playback quality option clips after keyboard navigation
+
+- **Live reproduced** With a 200% root font, opening Maximum streaming quality and pressing End focused the final option, but the row was clipped at all five tested viewport sizes. At 720×450 the menu fit the viewport, yet two 56 px scroll buttons left 39 px of vertical room for the 88 px option. At 568×320 the option scrollport had just 8 px of height. Escape returned focus at every size and no setting changed.
+- **Evidence** Agent #3 evidence includes `cycle47-quality-options-measured-720-450.png` and `cycle47-quality-options-measured-568-320.png`.
+
+### BH-A3-037 | Keep enlarged select options readable under keyboard focus
+
+- **Severity** Medium. In live Playback Settings at 200% root text, End focused the final streaming-quality option while the option was clipped at all five tested viewport sizes. At 568×320 the option scrollport was only 8 px high because the two scroll buttons consumed the popup height.
+- **Fix** Give the options a native scrollbar and cap decorative padding as text grows. Center popper-positioned selects with viewport margins at heights up to 360 px so the popup can use space on both sides of the trigger.
+- **Live verified** End kept the last option in view in Chromium at 320×568, 422×195, 568×240, 568×320, and 720×450. WebKit kept the first option in view on Home at the same five sizes. Escape returned focus. Chromium touch emulation verified swipe scrolling and outside-tap dismissal at 422×195 and 568×320. No setting changed.
+- **Fixture verified** Before the fix Chromium exposed about 7% of the focused last row. The focused case passed Home, End, wheel scroll, and Escape in Chromium, Firefox, and WebKit. The combined Chromium Settings, media detail, and search run passed 41 cases with the opt-in live write audit skipped. The targeted checks were rerun after widening the short-height breakpoint for WebKit. ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Evidence** Compare `cycle47-quality-options-measured-568-320.png` and `cycle47-quality-options-after-568-320.png`. This topic branch builds on BH-A3-036 for the short-height shell layout.
+- **Status** Verified and pushed as commit 015040f98eb34c345264beda46706b9b279355a6 on branch codex/reel-agent3-bh-a3-037. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 48 | Mobile Settings category names at enlarged text sizes
+
+- **Live reproduced** At 320×568 with a 200% root font, all five mobile Settings category names exceeded their text columns, including Personalization by 170 px. The summaries also clipped. Four of five category names exceeded the text column at 390×844, while the names fit at 568×320 with enlarged text. At 320×568 with regular text, only two summaries clipped. Tab reached all five category buttons at every size and their centers remained hit-testable. No settings changed.
+- **Evidence** Agent #3 evidence includes `cycle48-settings-categories-320-200-2.png` and `cycle48-settings-categories-390-200-2.png`.
+
+### BH-A3-038 | Keep mobile Settings categories readable at enlarged text sizes
+
+- **Severity** Medium. At 320×568 and 200% root text, all five mobile Settings category names exceeded their text columns and their summaries clipped. The Chromium fixture measured up to 409 px of text overflow.
+- **Fix** Let category names and summaries wrap, cap decorative spacing, and hide decorative icons and chevrons when the category list is too narrow relative to the font size. Scroll keyboard-focused rows into view and keep the focus outline inside the row.
+- **Live verified** All five category names and summaries fit at 200% text at 320×568, 390×844, and 568×320, and at regular text at 320×568. All five focused category centers remained hit-testable. No settings changed.
+- **Fixture verified** The focused case passed in Chromium, Firefox, and WebKit. It covers Tab through each category, Enter to open Integrations, and focus restoration via All Settings. The initial text-only patch left a Firefox focus target obscured and covered focus in short landscape on main without the compact dock. The verified branch uses the compact navigation changes through BH-A3-037. All seven Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Evidence** Compare `cycle48-settings-categories-320-200-2.png` with `cycle48-settings-categories-after-320-200-2.png`.
+- **Status** Verified and pushed as commit d8bf8cbc5a155478a6abe038ef083755c047abd7 on branch codex/reel-agent3-bh-a3-038. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 49 | Mobile Settings profile card at enlarged text sizes
+
+- **Live reproduced** At 320×568 and 200% root text, the mobile profile card allocated zero width to both the username and server-and-role text. At 390×844 and 568×320 the username fit, but the server and role remained truncated. Keyboard opening and returning from Account restored focus to the card at all four checked size and text combinations. No settings changed.
+- **Evidence** Agent #3 evidence includes `cycle49-settings-profile-320-200.png` and `cycle49-settings-profile-390-200.png`.
+
+### BH-A3-039 | Show mobile Settings profile identity at enlarged text sizes
+
+- **Severity** Medium. At 320×568 with a 200% root font, the profile card allocated zero width to both the username and the server-and-role text. At 390×844 and 568×320 the server and role remained truncated.
+- **Fix** Give identity text room to wrap, cap decorative spacing, and hide the decorative avatar and chevron when the row is too narrow relative to its font size. Reuse the category keyboard-focus behavior on the profile card.
+- **Live verified** Both identity lines rendered without clipping at 320×568, 390×844, and 568×320 with enlarged text and at 320×568 with regular text. The 320×568 enlarged card gave its identity lines 218 px. At every size the profile opened Account and regained focus through All Settings. No settings changed.
+- **Fixture verified** The server-and-role element had no visible width before the patch. The focused case and adjacent category regression passed in Chromium, Firefox, and WebKit. All eight Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Evidence** Compare `cycle49-settings-profile-320-200.png` and `cycle49-settings-profile-after-320-200.png`. The branch builds on the category reflow in BH-A3-038.
+- **Status** Verified and pushed as commit fb63c30ed712b7ad34adb3309c437aa9bf978359 on branch codex/reel-agent3-bh-a3-039. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 50 | Account detail text and actions at enlarged sizes
+
+- **Live reproduced** The Account connection summary still clipped inside the detail view. At 320×568 and 200% root text it had 20 px of available width. At that size and at 390×844, the focused Switch profile or server button extended to x=479 and was partly outside the viewport. It fit at 568×320 with enlarged text and at 320×568 with regular text. No account actions were activated.
+- **Evidence** Agent #3 evidence includes `cycle50-settings-account-320-200.png` and `cycle50-settings-account-390-200.png`.
+
+### BH-A3-040 | Fit Account connection details and actions at enlarged text sizes
+
+- **Severity** Medium. At 320×568 and 200% root text, the connection summary had 20 px of available width and Switch profile or server extended to x=479 beyond the viewport. The Chromium fixture measured 525 px of clipped connection text.
+- **Fix** Wrap the connection summary and identity, constrain Account actions to their rows, and give text priority over decorative spacing. Center keyboard-focused Account actions using the shared Settings focus helper so floating navigation does not obscure them.
+- **Live verified** The full connection summary fit and keyboard focus reached both actions at 320×568, 390×844, and 568×320 with enlarged text and at 320×568 with regular text. In WebKit, both action centers were hit-testable after centering focused actions. No account actions were activated.
+- **Fixture verified** The focused regression passed in Chromium, Firefox, and WebKit. All nine Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Evidence** Compare `cycle50-settings-account-320-200.png` and `cycle50-settings-account-after-320-200.png`. The branch builds on the prior Settings reflow fixes through BH-A3-039.
+- **Status** Verified and pushed as commit 21539a006396924429102904034bc77264bee5ad on branch codex/reel-agent3-bh-a3-040. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 51 | Focused Cancel is clipped in the sign-out confirmation
+
+- **Live reproduced** With a 200% root font, opening the Account sign-out confirmation focused Cancel, but it was partially outside the dialog's visible scroll area at 320×568, 390×844, 422×195, and 568×320. At 320×568 the dialog also overflowed horizontally by 48 px. Tab reached the confirmation action and Escape restored focus to the opener at each size. At 320×568 with regular text, both buttons fit. Sign-out was never confirmed.
+- **Evidence** Agent #3 evidence includes `cycle51-account-confirmation-320-200.png` and `cycle51-account-confirmation-422-200.png`.
+
+### BH-A3-041 | Keep Account confirmation actions visible at enlarged text sizes
+
+- **Severity** Medium. In the sign-out confirmation at 200% root text, Cancel received initial focus below the visible scroll area. At 320×568 the dialog also overflowed horizontally by 48 px. The Chromium fixture found zero visible area for the focused Cancel button.
+- **Fix** Give Account confirmations a fixed action footer and an independently scrollable, keyboard-focusable explanation. Allow dialog text to wrap and fit the actions side by side in short viewports. Cancel retains initial focus.
+- **Live verified** Chromium showed both buttons and no horizontal overflow at 320×568, 390×844, 422×195, and 568×320 with enlarged text, and at 320×568 with regular text. Escape restored focus to the opener. The remove-server confirmation passed at 320×568 and 422×195 using a synthetic saved server in the test browser. No sign-out or removal was confirmed.
+- **Fixture verified** Chromium, Firefox, and WebKit passed the focus and visibility assertions, including Shift+Tab and Page Down to scroll the explanation at 422×195. Ten Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Evidence** Compare `cycle51-account-confirmation-422-200.png` and `cycle51-account-confirmation-after-422-200.png`. The branch builds on the Account layout changes in BH-A3-040.
+- **Status** Verified and pushed as commit 118263b669e936993b08f6a823931d1ca97cb05e on branch codex/reel-agent3-bh-a3-041. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 52 | Restore preferences confirmation clipping
+
+- **Live reproduced** With a 200% root font, opening the General Settings restore confirmation focused Cancel outside the visible scroll area at 320×568, 390×844, 422×195, and 568×320. After Tab, Restore defaults was also clipped at both portrait sizes. At 320×568 the dialog had 48 px of horizontal overflow and the description exceeded its text width by 112 px. Both actions fit with regular text. Escape restored focus to Reset defaults in every case. No preferences were reset.
+- **Evidence** Agent #3 evidence includes `cycle52-restore-confirmation-320-200.png` and `cycle52-restore-confirmation-390-200.png`.

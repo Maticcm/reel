@@ -135,7 +135,7 @@ export function FloatingNav() {
   return (
     <>
       {/* Desktop & top mobile header */}
-      <header className="pointer-events-none fixed inset-x-0 top-0 z-40 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 lg:px-10">
+      <header className="reel-shell-header pointer-events-none fixed inset-x-0 top-0 z-40 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.75rem,env(safe-area-inset-top))] sm:px-6 lg:px-10">
         <LiquidGlassSurface
           as="nav"
           aria-label="Primary navigation"
@@ -263,7 +263,7 @@ export function FloatingNav() {
         <LiquidGlassSurface
           tier="prominent"
           glassQuality={glassQuality}
-          className="mx-auto max-w-md rounded-full px-2 py-1.5"
+          className="reel-mobile-dock-surface mx-auto max-w-md rounded-full px-2 py-1.5"
         >
           <div className="grid w-full grid-cols-5 gap-1">
             {[

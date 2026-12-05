@@ -1,6 +1,6 @@
 'use client';
 
-import { useId, type ReactNode } from 'react';
+import { useId, type FocusEvent, type ReactNode } from 'react';
 import {
   AlertCircle,
   AlertTriangle,
@@ -13,6 +13,13 @@ import { ReelButtonLoader } from '@/components/brand/reel-loader';
 import { ContextualIconSwap } from '@/components/obsidian/motion-primitives';
 import type { PreferenceSyncStatus } from '@/store/preferences-store';
 import { cn } from '@/lib/utils';
+
+export function revealFocusedSettingAction(event: FocusEvent<HTMLButtonElement>, block: ScrollLogicalPosition = 'nearest') {
+  const button = event.currentTarget;
+  if (button.matches(':focus-visible')) {
+    button.scrollIntoView({ block, behavior: 'instant' });
+  }
+}
 
 export function SettingsCategoryIcon({
   icon: Icon,

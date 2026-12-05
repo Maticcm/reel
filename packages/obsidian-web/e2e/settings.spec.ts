@@ -63,6 +63,123 @@ test('moves keyboard focus from Integrations to Personalization', async ({ page 
   await page.getByRole('button', { name: 'All Settings', exact: true }).press('Enter');
   await expect(integrations).toBeFocused();
 });
+test('mobile Settings profile shows the full identity at enlarged text', async ({ page }) => {
+  await installMediaFixture(page);
+  for (const viewport of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/settings');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    const profile = page.getByRole('button', { name: /^Test Reel Test Library/ });
+    const identity = profile.getByText('Reel Test Library · Standard User', { exact: true });
+    await expect(identity).toBeVisible();
+    await expect.poll(() => profile.locator('p').evaluateAll((labels) =>
+      Math.max(...labels.map((label) => label.scrollWidth - label.clientWidth))
+    )).toBeLessThanOrEqual(1);
+
+    await profile.focus();
+    await expect(profile).toBeFocused();
+    await expect.poll(() => profile.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })).toBe(true);
+    await profile.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeFocused();
+    await page.getByRole('button', { name: 'All Settings', exact: true }).press('Enter');
+    await expect(profile).toBeFocused();
+  }
+});
+
+test('Account connection details and actions fit with enlarged text', async ({ page }) => {
+  await installMediaFixture(page);
+  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/settings?section=account');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeVisible();
+
+    const connection = page.getByText('Connected to Reel Test Library · Jellyfin v10.11.0', { exact: true });
+    const switchProfile = page.getByRole('button', { name: 'Switch profile or server' });
+    const signOut = page.getByRole('button', { name: 'Sign out', exact: true });
+    await expect(connection).toBeVisible();
+    await expect.poll(() => connection.evaluate((text) => text.scrollWidth - text.clientWidth)).toBeLessThanOrEqual(1);
+    for (const action of [switchProfile, signOut]) {
+      await action.focus();
+      await expect(action).toBeFocused();
+      await expect(action).toBeInViewport({ ratio: 0.99 });
+      await expect.poll(() => action.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+      })).toBe(true);
+    }
+  }
+});
+
+test('Account sign-out confirmation keeps Cancel visible with enlarged text', async ({ page }) => {
+  await installMediaFixture(page);
+  for (const viewport of [{ width: 320, height: 568 }, { width: 422, height: 195 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/settings?section=account');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const opener = page.getByRole('button', { name: 'Sign out', exact: true });
+    await opener.press('Enter');
+
+    const dialog = page.getByRole('alertdialog');
+    const cancel = dialog.getByRole('button', { name: 'Cancel' });
+    const confirm = dialog.getByRole('button', { name: 'Sign out', exact: true });
+    await expect(cancel).toBeFocused();
+    await expect(cancel).toBeInViewport({ ratio: 0.99 });
+    await expect.poll(() => dialog.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(1);
+    if (viewport.height === 195) {
+      const details = dialog.getByRole('group', { name: 'Confirmation details' });
+      await page.keyboard.press('Shift+Tab');
+      await expect(details).toBeFocused();
+      await page.keyboard.press('PageDown');
+      await expect.poll(() => details.evaluate((region) => region.scrollTop)).toBeGreaterThan(0);
+      await page.keyboard.press('Tab');
+      await expect(cancel).toBeFocused();
+      await expect(cancel).toBeInViewport({ ratio: 0.99 });
+    }
+    await page.keyboard.press('Tab');
+    await expect(confirm).toBeFocused();
+    await expect(confirm).toBeInViewport({ ratio: 0.99 });
+    await page.keyboard.press('Escape');
+    await expect(dialog).toBeHidden();
+    await expect(opener).toBeFocused();
+  }
+});
+
+test('mobile Settings names and summaries fit with enlarged text', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await installMediaFixture(page);
+  await page.goto('/settings');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+  const categories = page.getByRole('navigation', { name: 'Settings categories mobile' });
+  const buttons = categories.getByRole('button');
+  await expect(buttons).toHaveCount(5);
+  await expect.poll(() => buttons.locator('p').evaluateAll((labels) =>
+    Math.max(...labels.map((label) => label.scrollWidth - label.clientWidth))
+  )).toBeLessThanOrEqual(1);
+
+  await buttons.first().focus();
+  for (let index = 0; index < 5; index++) {
+    const category = buttons.nth(index);
+    if (index > 0) await page.keyboard.press('Tab');
+    await expect(category).toBeFocused();
+    await expect(category).toHaveCSS('outline-offset', '-2px');
+    await expect.poll(() => category.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })).toBe(true);
+  }
+  const integrations = categories.getByRole('button', { name: /^Integrations/ });
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Integrations', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'All Settings', exact: true }).press('Enter');
+  await expect(integrations).toBeFocused();
+});
+
 test('scrolls focused Playback controls above the mobile navigation dock', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await installMediaFixture(page);
@@ -78,6 +195,73 @@ test('scrolls focused Playback controls above the mobile navigation dock', async
     const [control, navigation] = await Promise.all([quality.boundingBox(), dock.boundingBox()]);
     return control && navigation ? navigation.y - (control.y + control.height) : -Infinity;
   }).toBeGreaterThanOrEqual(0);
+});
+
+test('very short mobile views keep page and header controls reachable at enlarged text', async ({ page }) => {
+  await installMediaFixture(page);
+  for (const viewport of [{ width: 422, height: 195 }, { width: 568, height: 240 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/settings?section=playback');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.getByRole('heading', { name: 'Playback', exact: true }).focus();
+    await page.keyboard.press('Tab');
+
+    const quality = page.getByRole('combobox', { name: 'Maximum streaming quality' });
+    const dock = page.getByRole('navigation', { name: 'Mobile navigation', exact: true });
+    await expect(quality).toBeFocused();
+    await expect.poll(async () => {
+      const [control, navigation] = await Promise.all([quality.boundingBox(), dock.boundingBox()]);
+      return control && navigation ? navigation.y - (control.y + control.height) : -Infinity;
+    }).toBeGreaterThanOrEqual(0);
+    await expect.poll(() => quality.evaluate((control) => {
+      const box = control.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return control.contains(hit);
+    })).toBe(true);
+
+    const header = page.getByRole('navigation', { name: 'Primary navigation', exact: true });
+    const search = header.getByRole('button', { name: 'Search library' });
+    await search.focus();
+    await expect(search).toBeInViewport({ ratio: 0.99 });
+    await search.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(search).toBeFocused();
+  }
+});
+
+test('Playback quality options stay readable while scrolling with enlarged text', async ({ page }) => {
+  await installMediaFixture(page);
+  for (const viewport of [
+    { width: 422, height: 195 },
+    { width: 568, height: 320 },
+    { width: 720, height: 450 }
+  ]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/settings?section=playback');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    const quality = page.getByRole('combobox', { name: 'Maximum streaming quality' });
+    await quality.press('Enter');
+    const list = page.getByRole('listbox');
+    const first = list.getByRole('option').first();
+    const last = list.getByRole('option').last();
+
+    await page.keyboard.press('End');
+    await expect(last).toBeFocused();
+    await expect(last).toBeInViewport({ ratio: 0.97 });
+    await page.keyboard.press('Home');
+    await expect(first).toBeFocused();
+    await expect(first).toBeInViewport({ ratio: 0.97 });
+
+    const options = list.locator('[data-radix-select-viewport]');
+    await options.hover();
+    const initialScroll = await options.evaluate((element) => element.scrollTop);
+    await page.mouse.wheel(0, 100);
+    await expect.poll(() => options.evaluate((element) => element.scrollTop)).toBeGreaterThan(initialScroll);
+    await page.keyboard.press('Escape');
+    await expect(list).toBeHidden();
+    await expect(quality).toBeFocused();
+  }
 });
 
 test('keeps the newest local setting when an older Jellyfin save finishes', async ({ page }) => {

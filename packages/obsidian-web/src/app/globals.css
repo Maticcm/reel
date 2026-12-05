@@ -79,6 +79,43 @@ html {
   }
 }
 
+@media (width < 48rem) and (height <= 360px) {
+  html:has([data-mobile-navigation]) {
+    --reel-compact-dock-inset: max(12px, env(safe-area-inset-bottom));
+    scroll-padding-block-start: min(6rem, 44dvh);
+    scroll-padding-block-end: calc(64px + var(--reel-compact-dock-inset));
+  }
+
+  [data-mobile-navigation] {
+    padding-bottom: var(--reel-compact-dock-inset);
+  }
+
+  .reel-mobile-dock-surface {
+    padding: 6px 8px;
+  }
+
+  [data-mobile-navigation] :is(a, button) {
+    min-height: 44px;
+    padding-block: 4px;
+    gap: 2px;
+  }
+
+  [data-mobile-navigation] svg {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+@media (width < 48rem) and (height <= 260px) {
+  html:has([data-mobile-navigation]) {
+    scroll-padding-block-start: 8px;
+  }
+
+  .reel-shell-header {
+    position: absolute;
+  }
+}
+
 body {
   min-height: 100dvh;
   background-color: var(--color-canvas);
@@ -938,6 +975,26 @@ video.obsidian-video[data-reel-captions-custom="true"]::cue {
   isolation: isolate;
 }
 [data-slot="select-content"] { max-height: min(22rem, var(--radix-select-content-available-height)); max-width: calc(100vw - 2rem); }
+[data-slot="select-viewport"][data-radix-select-viewport] { scrollbar-width: thin; }
+[data-slot="select-viewport"][data-radix-select-viewport]::-webkit-scrollbar { display: block; }
+
+@media (height <= 360px) {
+  /* Center the popup when neither side of the trigger has room for a full option. */
+  [data-radix-popper-content-wrapper]:has(> [data-slot="select-content"]) {
+    inset: 0 !important;
+    transform: none !important;
+    display: grid;
+    place-items: center;
+    pointer-events: none;
+  }
+
+  [data-radix-popper-content-wrapper] > [data-slot="select-content"] {
+    min-width: min(var(--radix-select-trigger-width), calc(100vw - 32px));
+    max-width: calc(100vw - 32px);
+    max-height: calc(100dvh - 32px);
+    pointer-events: auto;
+  }
+}
 [data-slot="popover-content"] { max-height: min(70dvh, var(--radix-popover-content-available-height)); max-width: calc(100vw - 2rem); }
 [data-slot="dropdown-menu-content"] {
   --reel-dropdown-max-width: var(--radix-dropdown-menu-content-available-width, calc(100vw - 2rem));

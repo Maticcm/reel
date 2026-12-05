@@ -17,6 +17,8 @@ import {
 } from '@/store/nav-state-store';
 import { useWatchlistStore } from '@/store/watchlist-store';
 
+const browseLinkClass = 'max-w-full whitespace-normal px-[min(1.25rem,5vw)]';
+
 export default function MyListPage() {
   const { initialized, authenticated, api, server, session } = useRequireAuth();
   const userId = session?.user.Id;
@@ -119,7 +121,7 @@ export default function MyListPage() {
           </Button>
         </div>
       ) : activeItems.length === 0 ? (
-        <div className="mt-14 rounded-[var(--radius-panel)] border border-white/10 bg-surface/65 p-12 text-center">
+        <div className="mt-14 rounded-[var(--radius-panel)] border border-white/10 bg-surface/65 p-[min(3rem,8vw)] text-center">
           <p className="text-lg font-semibold text-text-primary">
             {tab === 'my-list'
               ? 'Your My List is empty'
@@ -131,10 +133,10 @@ export default function MyListPage() {
             Add movies or series from anywhere in Reel to keep a personal queue ready to watch.
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
-            <Button asChild>
+            <Button asChild className={browseLinkClass}>
               <Link href="/movies">Browse Movies</Link>
             </Button>
-            <Button variant="secondary" asChild>
+            <Button variant="secondary" asChild className={browseLinkClass}>
               <Link href="/series">Browse Series</Link>
             </Button>
           </div>
