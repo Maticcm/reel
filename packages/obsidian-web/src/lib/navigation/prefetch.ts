@@ -5,13 +5,17 @@ import { useRouter } from 'next/navigation';
 import { QueryClientContext, type QueryClient } from '@tanstack/react-query';
 import type { Api } from '@jellyfin/sdk';
 import { BaseItemKind } from '@jellyfin/sdk/lib/generated-client';
-import { getLibraryApi } from '@jellyfin/sdk/lib/utils/api/library-api';
 import {
   fetchBrowseGenres,
   fetchBrowsePage,
   fetchHomeShelves,
+  fetchLibraryMeta,
   fetchMyListCollections,
-  obsidianQueryKeys
+  normalizeCollectionType,
+  obsidianQueryKeys,
+  resolveLibraryItemTypes,
+  type HomeShelvesPayload,
+  type LibraryMeta
 } from '@/lib/jellyfin/queries';
 import { detailItemOptions } from '@/lib/jellyfin/media-detail';
 import {
@@ -150,26 +154,18 @@ function scheduleRouteData({ href, queryClient, api, serverUrl, userId, myListId
     return;
   }
 
-  if (pathname === '/movies' || pathname === '/series' || pathname.startsWith('/library/')) {
-    const libraryPath = pathname.startsWith('/library/');
-    const parentId = libraryPath ? decodeRouteSegment(pathname.slice('/library/'.length)) ?? undefined : undefined;
-    if (libraryPath && !parentId) return;
-    const isSeries = pathname === '/series';
-    const itemTypes = parentId ? [] : [isSeries ? BaseItemKind.Series : BaseItemKind.Movie];
+  const scheduleBrowseCatalog = (parentId: string | undefined, itemTypes: BaseItemKind[]) => {
     const typesKey = itemTypes.join(',');
     const navBrowse = useNavStateStore.getState().getBrowseState(parentId ? `library:${parentId}` : typesKey);
 
-    if (parentId) schedule(() => prefetchQuery({
-      queryKey: obsidianQueryKeys.libraryMeta(serverUrl, userId, parentId),
-      queryFn: async ({ signal }) => (await getLibraryApi(api).getItem({ itemId: parentId, userId }, { signal })).data.Name ?? 'Library'
-    }));
-
-    schedule(() =>
-      prefetchQuery({
-        queryKey: obsidianQueryKeys.browseFilters(serverUrl, userId, parentId, typesKey),
-        queryFn: ({ signal }) => fetchBrowseGenres(api, userId, { parentId, includeItemTypes: itemTypes, signal }),
-        staleTime: 10 * 60_000
-      }),
+    schedule(
+      () =>
+        prefetchQuery({
+          queryKey: obsidianQueryKeys.browseFilters(serverUrl, userId, parentId, typesKey),
+          queryFn: ({ signal }) =>
+            fetchBrowseGenres(api, userId, { parentId, includeItemTypes: itemTypes, signal }),
+          staleTime: 10 * 60_000
+        }),
       true
     );
     schedule(() =>
@@ -201,6 +197,93 @@ function scheduleRouteData({ href, queryClient, api, serverUrl, userId, myListId
           })
       })
     );
+  };
+
+  if (pathname.startsWith('/library/')) {
+    const parentId = decodeRouteSegment(pathname.slice('/library/'.length)) ?? undefined;
+    if (!parentId) return;
+
+    const cachedHomeLib = queryClient
+      .getQueryData<HomeShelvesPayload>(obsidianQueryKeys.home(serverUrl, userId))
+      ?.libraries.find((entry) => entry.Id === parentId);
+    const cachedMeta: LibraryMeta | undefined =
+      queryClient.getQueryData<LibraryMeta>(obsidianQueryKeys.libraryMeta(serverUrl, userId, parentId))
+      ?? (cachedHomeLib
+        ? {
+            name: cachedHomeLib.Name ?? 'Library',
+            collectionType: normalizeCollectionType(cachedHomeLib.CollectionType)
+          }
+        : undefined);
+
+    if (cachedMeta) {
+      queryClient.setQueryData(obsidianQueryKeys.libraryMeta(serverUrl, userId, parentId), cachedMeta);
+      if (cachedMeta.collectionType === 'music') {
+        schedule(() =>
+          prefetchQuery({
+            queryKey: musicQueryKeys.home(serverUrl, userId),
+            queryFn: ({ signal }) => fetchMusicHome(api, userId, signal)
+          })
+        );
+        return;
+      }
+
+      scheduleBrowseCatalog(parentId, resolveLibraryItemTypes(cachedMeta.collectionType));
+      return;
+    }
+
+    schedule(async () => {
+      const metaKey = obsidianQueryKeys.libraryMeta(serverUrl, userId, parentId);
+      if (queryClient.getQueryState(metaKey)?.status === 'error') {
+        return;
+      }
+      const meta = await queryClient.fetchQuery({
+        queryKey: metaKey,
+        queryFn: ({ signal }) => fetchLibraryMeta(api, userId, parentId, signal)
+      });
+      if (meta.collectionType === 'music') {
+        await prefetchQuery({
+          queryKey: musicQueryKeys.home(serverUrl, userId),
+          queryFn: ({ signal }) => fetchMusicHome(api, userId, signal)
+        });
+        return;
+      }
+      const itemTypes = resolveLibraryItemTypes(meta.collectionType);
+      const typesKey = itemTypes.join(',');
+      const navBrowse = useNavStateStore.getState().getBrowseState(`library:${parentId}`);
+      await prefetchInfiniteQuery({
+        queryKey: obsidianQueryKeys.browseCatalog(serverUrl, userId, {
+          parentId,
+          typesKey,
+          sortId: navBrowse.sortId,
+          selectedGenre: navBrowse.selectedGenre,
+          onlyUnwatched: navBrowse.onlyUnwatched,
+          onlyFavorites: navBrowse.onlyFavorites,
+          only4K: navBrowse.only4K,
+          decade: navBrowse.decade
+        }),
+        initialPageParam: 0 as number,
+        getNextPageParam: () => undefined as number | undefined,
+        queryFn: ({ pageParam, signal }) =>
+          fetchBrowsePage(api, userId, {
+            parentId,
+            includeItemTypes: itemTypes,
+            sortId: navBrowse.sortId,
+            selectedGenre: navBrowse.selectedGenre,
+            onlyUnwatched: navBrowse.onlyUnwatched,
+            onlyFavorites: navBrowse.onlyFavorites,
+            only4K: navBrowse.only4K,
+            decade: navBrowse.decade,
+            startIndex: typeof pageParam === 'number' ? pageParam : 0,
+            signal
+          })
+      });
+    });
+    return;
+  }
+
+  if (pathname === '/movies' || pathname === '/series') {
+    const isSeries = pathname === '/series';
+    scheduleBrowseCatalog(undefined, [isSeries ? BaseItemKind.Series : BaseItemKind.Movie]);
     return;
   }
 
