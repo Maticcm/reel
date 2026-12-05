@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 37
-- **Claimed IDs** BH-A2-037 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 38
+- **Claimed IDs** BH-A2-038 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live Jellyfin socket reconnect after a temporary interruption
+- **Scope** Live movie detail action layout at narrow and short viewports
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:19:35 +01:00
-- **Next** Observe whether an isolated browser reopens its Jellyfin event connection after a brief interruption.
+- **Last updated** 2026-12-05 12:20:49 +01:00
+- **Next** Open a long-titled movie from the live catalog and verify that the details and available action controls fit at narrow and short sizes.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -751,3 +751,10 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/store/auth-store.ts`, `packages/obsidian-web/src/components/providers.tsx`, and `packages/obsidian-web/e2e/auth-session.spec.ts`.
 - **Verification** Both the live probe and browser fixture reproduced the issue. The final live Chromium probe verified that both tabs returned to login after one Jellyfin logout. A fixture held the sibling tab's successful validation response until after logout, then verified the session stayed removed. The Chromium auth, login, and settings suite passed 14 cases with the optional live preference-write case skipped. Firefox and WebKit passed the focused regression. Auth and session unit tests passed 5/5, and TypeScript, targeted ESLint, and diff checks passed. The first implementation regressed selected-server persistence during background validation. The final implementation restores that behavior and passed the existing test.
 - **GitHub** Fix `30bfe1711b93c854fd1847a0cfa047baa9179c94` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 37 — BH-A2-037
+
+- **Scope** Live Jellyfin event socket recovery in an isolated Chromium profile.
+- **Result** A native socket reopened after a browser-initiated close. A second run kept the browser offline through one unsuccessful reconnect, restored connectivity, and observed a second successful socket open in the same signed-in page.
+- **Verification** Both live browser probes passed. The transport interruption was confined to the browser. No server changes or regressions were found.
+- **GitHub** Report-only cycle.
