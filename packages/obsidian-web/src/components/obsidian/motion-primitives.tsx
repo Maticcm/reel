@@ -217,7 +217,9 @@ export interface ContextualIconSwapProps {
  * scale 0.25 -> 1, opacity 0 -> 1, blur 4px -> 0px, spring bounce 0.
  */
 export function ContextualIconSwap({ stateKey, children, className }: ContextualIconSwapProps) {
-  const reduced = useReducedMotion();
+  const systemReducedMotion = useReducedMotion();
+  const reduceMotionOverride = usePreferencesStore((state) => state.reduceMotionOverride);
+  const reduced = Boolean(systemReducedMotion || reduceMotionOverride);
 
   return (
     <AnimatePresence mode="popLayout" initial={false}>

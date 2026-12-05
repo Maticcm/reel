@@ -9,7 +9,10 @@ import { MusicAlbumCard } from '@/components/music/music-cards';
 import { ReelLogo } from '@/components/brand/reel-logo';
 import { ReelAmbientBackdrop } from '@/components/brand/reel-ambient-backdrop';
 import { JellyfinImage } from '@/components/obsidian/jellyfin-image';
-import { LiquidGlassSurface } from '@/components/obsidian/liquid-glass';
+import {
+  LiquidGlassSurface,
+  supportsOpticalSvgRefraction
+} from '@/components/obsidian/liquid-glass';
 import { ContextualIconSwap } from '@/components/obsidian/motion-primitives';
 import { ToastViewport, notify, useToastStore } from '@/components/obsidian/toast-provider';
 import { usePreferencesStore } from '@/store/preferences-store';
@@ -258,5 +261,99 @@ describe('Obsidian UI components', () => {
     fireEvent.pointerMove(viewport, { clientX: 120, clientY: 102 });
     const notCancelled = fireEvent.click(link!);
     expect(notCancelled).toBe(true);
+  });
+
+  it('BH-66: honors in-app reduceMotionOverride across HeroBillboard and LiquidGlassSurface', async () => {
+    vi.useFakeTimers();
+    const originalMatchMedia = window.matchMedia;
+    const originalCssDescriptor = Object.getOwnPropertyDescriptor(globalThis, 'CSS');
+    const originalScrollYDescriptor = Object.getOwnPropertyDescriptor(window, 'scrollY');
+
+    try {
+      window.matchMedia = vi.fn().mockImplementation((query: string) => ({
+        matches: query.includes('min-width: 1024px') && query.includes('no-preference'),
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn()
+      })) as unknown as typeof window.matchMedia;
+
+      Object.defineProperty(globalThis, 'CSS', {
+        value: { supports: () => true },
+        configurable: true,
+        writable: true
+      });
+      Object.defineProperty(window, 'scrollY', {
+        value: 300,
+        configurable: true,
+        writable: true
+      });
+
+      act(() => {
+        usePreferencesStore.setState({ reduceMotionOverride: true });
+      });
+
+      const heroItems: BaseItemDto[] = [
+        { Id: 'hero-1', Name: 'Obsidian Horizon', ProductionYear: 2025 },
+        { Id: 'hero-2', Name: 'Nightfall Dispatch', ProductionYear: 2024 }
+      ];
+      const { container } = render(<HeroBillboard items={heroItems} />);
+
+      expect(screen.queryByRole('button', { name: 'Pause featured rotation' })).toBeNull();
+
+      act(() => {
+        vi.advanceTimersByTime(10000);
+      });
+      expect(screen.getByRole('heading', { name: 'Obsidian Horizon', level: 1 })).toBeInTheDocument();
+
+      fireEvent(window, new Event('scroll'));
+      act(() => {
+        vi.advanceTimersByTime(50);
+      });
+      const parallax = container.querySelector('[data-slot="hero-backdrop-parallax"]') as HTMLElement | null;
+      expect(parallax).not.toBeNull();
+      expect(parallax?.style.transform).toBe('');
+
+      vi.useRealTimers();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Show Nightfall Dispatch' }));
+      expect(screen.getByRole('link', { name: 'Play' })).toHaveAttribute('href', '/watch/hero-2');
+      expect(
+        await screen.findByRole('heading', { name: 'Nightfall Dispatch', level: 1 })
+      ).toBeInTheDocument();
+
+      expect(supportsOpticalSvgRefraction()).toBe(false);
+      const { container: glassContainer } = render(
+        <LiquidGlassSurface refraction glassQuality="high">
+          <span>Glass Body</span>
+        </LiquidGlassSurface>
+      );
+      expect(glassContainer.querySelector('.obsidian-glass-refract')).toBeNull();
+
+      act(() => {
+        usePreferencesStore.setState({ reduceMotionOverride: false });
+      });
+      expect(supportsOpticalSvgRefraction()).toBe(true);
+      expect(glassContainer.querySelector('.obsidian-glass-refract')).not.toBeNull();
+    } finally {
+      act(() => {
+        usePreferencesStore.setState({ reduceMotionOverride: false });
+      });
+      window.matchMedia = originalMatchMedia;
+      if (originalCssDescriptor) {
+        Object.defineProperty(globalThis, 'CSS', originalCssDescriptor);
+      } else {
+        delete (globalThis as { CSS?: unknown }).CSS;
+      }
+      if (originalScrollYDescriptor) {
+        Object.defineProperty(window, 'scrollY', originalScrollYDescriptor);
+      } else {
+        delete (window as unknown as { scrollY?: number }).scrollY;
+      }
+      vi.useRealTimers();
+    }
   });
 });

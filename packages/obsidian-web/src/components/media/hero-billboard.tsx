@@ -12,6 +12,7 @@ import { extractMediaBadges } from '@/lib/jellyfin/media-badges';
 import { formatRuntime } from '@/lib/jellyfin/time';
 import { selectActiveServer, selectActiveSession, useAuthStore } from '@/store/auth-store';
 import { useWatchlistStore } from '@/store/watchlist-store';
+import { usePreferencesStore } from '@/store/preferences-store';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { InteractiveIcon } from '@/components/obsidian/interactive-icon';
@@ -25,7 +26,9 @@ export interface HeroBillboardProps {
 }
 
 export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
-  const reducedMotion = useReducedMotion();
+  const systemReducedMotion = useReducedMotion();
+  const reduceMotionOverride = usePreferencesStore((s) => s.reduceMotionOverride);
+  const reducedMotion = Boolean(systemReducedMotion || reduceMotionOverride);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isPaused, setIsPaused] = useState(false);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
@@ -60,6 +63,7 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
   useEffect(() => {
     const el = backdropWrapRef.current;
     if (!el || !activeItemId || reducedMotion || typeof window === 'undefined') {
+      if (el) el.style.transform = '';
       return;
     }
 
@@ -157,7 +161,11 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
     >
       {/* Masked Full-Bleed Backdrop + Directional Cinema Scrims fading smoothly into page blooms */}
       <div className="reel-hero-mask pointer-events-none absolute inset-0 overflow-hidden">
-        <div ref={backdropWrapRef} className="absolute inset-0 will-change-transform">
+        <div
+          ref={backdropWrapRef}
+          data-slot="hero-backdrop-parallax"
+          className="absolute inset-0 will-change-transform"
+        >
           <AnimatePresence initial={false} mode="sync">
             <motion.div
               key={activeItem.Id}
@@ -294,22 +302,24 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
         {/* Slide Controls + WCAG 2.2.2 Pause/Play Toggle */}
         {slides.length > 1 ? (
           <div className="flex items-center gap-2 self-start lg:self-end rounded-full obsidian-glass-subtle px-2.5 py-1.5">
-            <Button
-              variant="ghost"
-              size="icon"
-              type="button"
-              onClick={() => setIsPaused((p) => !p)}
-              aria-label={isPaused ? 'Resume featured rotation' : 'Pause featured rotation'}
-              className="text-text-secondary hover:bg-white/10 hover:text-text-primary"
-            >
-              <ContextualIconSwap stateKey={isPaused ? 'paused' : 'playing'}>
-                {isPaused ? (
-                  <Play className="size-3.5 translate-x-[0.5px]" aria-hidden="true" />
-                ) : (
-                  <Pause className="size-3.5" aria-hidden="true" />
-                )}
-              </ContextualIconSwap>
-            </Button>
+            {!reducedMotion ? (
+              <Button
+                variant="ghost"
+                size="icon"
+                type="button"
+                onClick={() => setIsPaused((p) => !p)}
+                aria-label={isPaused ? 'Resume featured rotation' : 'Pause featured rotation'}
+                className="text-text-secondary hover:bg-white/10 hover:text-text-primary"
+              >
+                <ContextualIconSwap stateKey={isPaused ? 'paused' : 'playing'}>
+                  {isPaused ? (
+                    <Play className="size-3.5 translate-x-[0.5px]" aria-hidden="true" />
+                  ) : (
+                    <Pause className="size-3.5" aria-hidden="true" />
+                  )}
+                </ContextualIconSwap>
+              </Button>
+            ) : null}
 
             <div className="flex items-center" role="group" aria-label="Featured slides">
               {slides.map((slide, idx) => {

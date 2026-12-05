@@ -26,6 +26,7 @@ import {
   type GlassShape
 } from '@zakisheriff/liquid-glass';
 import { cn } from '@/lib/utils';
+import { usePreferencesStore } from '@/store/preferences-store';
 
 export {
   canRefractBackdrop,
@@ -50,7 +51,12 @@ export function supportsOpticalSvgRefraction(): boolean {
   }
 
   const isTouchDevice = window.matchMedia('(pointer: coarse)').matches;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const storeReduceMotion =
+    typeof usePreferencesStore?.getState === 'function'
+      ? usePreferencesStore.getState().reduceMotionOverride
+      : false;
+  const reducedMotion =
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches || storeReduceMotion;
 
   return (
     !isTouchDevice &&
@@ -66,17 +72,25 @@ function subscribeReducedMotion(callback: () => void): () => void {
 
   const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
   mq.addEventListener('change', callback);
-  return () => mq.removeEventListener('change', callback);
+  const unsubscribePreferences =
+    typeof usePreferencesStore?.subscribe === 'function'
+      ? usePreferencesStore.subscribe(callback)
+      : () => {};
+  return () => {
+    mq.removeEventListener('change', callback);
+    unsubscribePreferences();
+  };
 }
 
 function useOpticalRefraction(enabled: boolean): boolean {
+  const reduceMotionOverride = usePreferencesStore((s) => s.reduceMotionOverride);
   const clientSupported = useSyncExternalStore(
     subscribeReducedMotion,
     supportsOpticalSvgRefraction,
     () => false
   );
 
-  return enabled && clientSupported;
+  return enabled && !reduceMotionOverride && clientSupported;
 }
 
 /**
