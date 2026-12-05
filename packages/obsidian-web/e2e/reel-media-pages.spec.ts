@@ -161,6 +161,42 @@ test('keeps the focused cast link and its outline inside the strip', async ({ pa
   await expect.poll(() => outlineClipped(8)).toBe(false);
 });
 
+test('movie action menu fits narrow viewports with enlarged text', async ({ page }) => {
+  await installMediaFixture(page);
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 568, height: 320 },
+    { width: 422, height: 195 }
+  ]) {
+    await page.setViewportSize(viewport);
+    await visitDetail(page, '/item/film');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    const trigger = page.getByTestId('media-actions').getByRole('button', { name: 'More actions' });
+    await trigger.press('Enter');
+    const menu = page.getByRole('menu');
+    const items = menu.getByRole('menuitem');
+    await expect(items.first()).toBeFocused();
+    await expect(menu).toBeInViewport({ ratio: 0.99 });
+
+    await page.keyboard.press('End');
+    await expect(items.last()).toBeFocused();
+    await expect.poll(() => items.last().evaluate((item) => {
+      const menu = item.closest('[role="menu"]')!;
+      const menuBounds = menu.getBoundingClientRect();
+      const label = document.createRange();
+      label.selectNodeContents(item);
+      return [...label.getClientRects()].every((rect) =>
+        rect.left >= menuBounds.left && rect.right <= menuBounds.right
+      );
+    })).toBe(true);
+    if (viewport.height >= 320) await expect(items.last()).toBeInViewport({ ratio: 0.97 });
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+    await expect(trigger).toBeFocused();
+  }
+});
+
 test('movie resume, progress, version persistence, and player source handoff', async ({ page }) => {
   const fixture = await installMediaFixture(page);
   await visitDetail(page, '/item/film');

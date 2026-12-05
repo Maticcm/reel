@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 41
+- **Claimed IDs** BH-A3-031
+- **Stage** Publishing
+- **Scope** Live More actions menu clips labels at enlarged text
+- **Reserved files** `packages/obsidian-web/src/app/globals.css`, `packages/obsidian-web/src/components/ui/dropdown-menu.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
+- **Last updated** 2026-12-05 12:50:33 +01:00
+- **Next** Verify the GitHub push and release menu files.
 
 ## Executive summary
 
@@ -819,3 +819,13 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/music/queue-drawer.tsx`, `packages/obsidian-web/src/components/ui/sheet.tsx`, and `packages/obsidian-web/e2e/music.spec.ts`.
 - **Verification** The fixture and live browser probe reproduced lost focus before the fix. Live Chromium verified focus on Close, return to main after clearing, and return to the opener when the queue stays populated. The isolated browser made zero audio requests. Chromium music and My List fixtures passed 6/6, focused Firefox and WebKit fixtures passed 2/2, and supporting unit cases passed 21/21. TypeScript, targeted ESLint, and diff checks passed.
 - **GitHub** Fix `2c8470660108d693c79f9d67fb059cc5e0da474b` pushed to `origin/main` and verified by fetching the remote branch.
+
+### BH-A3-031 | Keep enlarged dropdown labels inside narrow viewports
+
+- **Severity** Medium. In a live movie, double the root font size and open More actions at 320×568 or 422×195. The menu extends beyond the right edge, clipping labels and their focus indicators. The 320×568 fixture exposed only 66% of the menu.
+- **Cause and fix** A fixed 14 rem minimum overrode the viewport maximum when the root font grew. Limit both sizing bounds to Radix's available width and limit item side padding on narrow screens so long labels can wrap without overflowing.
+- **Live verified** At 200% root text size Chromium fit the menu and the last focused item at 320×568, 568×320, 422×195, and 720×450. Escape restored the trigger at each size. Firefox and WebKit also fit the menu horizontally and restored focus. No live menu actions were executed.
+- **Fixture verified** The original Chromium fixture failed on bounds. The final regression passed in Chromium, Firefox, and WebKit. All 30 Chromium media-detail and music tests, TypeScript, targeted ESLint, production build, and staged whitespace checks passed.
+- **Height follow-up** At 422×195 with enlarged text, Firefox and WebKit provided only 45 and 35 px of usable menu height for a 112 px item. The label fit horizontally but required scrolling to read in full. At 100% text size the same viewport passed in live Firefox. Investigate the height limit separately.
+- **Evidence** Compare `cycle41-movie-menu-320.png` and `cycle41-movie-menu-after-320.png` in the Agent #3 evidence directory.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-031`.
