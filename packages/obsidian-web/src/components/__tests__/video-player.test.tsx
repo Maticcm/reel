@@ -1,11 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, waitForElementToBeRemoved } from '@testing-library/react';
 import { PlayMethod } from '@jellyfin/sdk/lib/generated-client';
 import { useAuthStore } from '@/store/auth-store';
 import { usePlaybackStore } from '@/store/playback-store';
 import { usePreferencesStore } from '@/store/preferences-store';
 import { PlayerTimeline } from '../player/player-timeline';
 import { VideoPlayer } from '../player/video-player';
+
+const routerReplaceMock = vi.hoisted(() => vi.fn());
 
 const mockHlsInstances = vi.hoisted(
   () =>
@@ -26,6 +28,7 @@ vi.mock('hls.js', () => {
       SUBTITLE_TRACKS_UPDATED: 'hlsSubtitleTracksUpdated',
       SUBTITLE_TRACK_SWITCH: 'hlsSubtitleTrackSwitch',
       FRAG_LOADED: 'hlsFragLoaded',
+      MANIFEST_PARSED: 'hlsManifestParsed',
       ERROR: 'hlsError'
     };
 
@@ -143,7 +146,7 @@ vi.mock('assjs', () => ({
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
     push: vi.fn(),
-    replace: vi.fn(),
+    replace: routerReplaceMock,
     back: vi.fn()
   })
 }));
@@ -159,6 +162,8 @@ describe('Obsidian Cinema Player', () => {
   });
   beforeEach(() => {
     vi.clearAllMocks();
+    routerReplaceMock.mockReset();
+    vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
     vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {});
     useAuthStore.setState({
@@ -886,5 +891,206 @@ describe('Obsidian Cinema Player', () => {
     unmount();
     expect(hlsInst.destroyed).toBe(true);
     mockHlsInstances.length = 0;
+  });
+
+  it('BH-81: counts down during Outro end credits, pauses countdown while paused, cancels on Watch credits, and auto-advances before credits finish', () => {
+    vi.useFakeTimers();
+    const stopSpy = vi.fn().mockResolvedValue(undefined);
+
+    try {
+      act(() => {
+        usePreferencesStore.setState({ autoPlayNext: true, introSkipMode: 'button' });
+        usePlaybackStore.setState({
+          loading: false,
+          error: null,
+          paused: false,
+          buffering: false,
+          currentTimeSec: 1175,
+          durationSec: 1200,
+          item: {
+            Id: 'ep-1',
+            Type: 'Episode',
+            SeriesId: 'series-1',
+            Name: 'Pilot',
+            RunTimeTicks: 12_000_000_000
+          },
+          segments: [
+            {
+              Id: 'outro-1',
+              ItemId: 'ep-1',
+              Type: 'Outro',
+              StartTicks: 11_700_000_000,
+              EndTicks: 12_000_000_000
+            }
+          ],
+          chapters: [],
+          queue: [
+            { Id: 'ep-1', Type: 'Episode', Name: 'Pilot', IndexNumber: 1 },
+            { Id: 'ep-2', Type: 'Episode', Name: 'Episode Two', IndexNumber: 2 }
+          ],
+          queueIndex: 0,
+          stopPlayback: stopSpy
+        });
+      });
+
+      render(<VideoPlayer itemId="ep-1" />);
+
+      // Suppresses duplicate Skip credits pill when Up Next takes over on Outro.
+      expect(screen.queryByRole('button', { name: 'Skip credits' })).not.toBeInTheDocument();
+
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByText(/Up next · Playing in 10s/i)).toBeInTheDocument();
+
+      // Pauses countdown cleanly while video is paused.
+      act(() => {
+        usePlaybackStore.setState({ paused: true });
+      });
+      expect(screen.getByText(/Up next · Paused \(10s\)/i)).toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(5000);
+      });
+      expect(stopSpy).not.toHaveBeenCalled();
+
+      // Resumes countdown and auto-advances before end credits finish.
+      act(() => {
+        usePlaybackStore.setState({ paused: false });
+      });
+      // Step 10 seconds to finish the countdown cleanly.
+      act(() => {
+        vi.advanceTimersByTime(10_000);
+      });
+
+      expect(stopSpy).toHaveBeenCalledWith(false, { markComplete: true });
+      expect(routerReplaceMock).toHaveBeenCalledWith('/watch/ep-2?t=0', { scroll: false });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('BH-81: supports Watch credits dismissal, credits chapters, auto-skip Outro mode, and skips post-credits interruptions', async () => {
+    vi.useFakeTimers();
+    const stopSpy = vi.fn().mockResolvedValue(undefined);
+
+    try {
+      // 1. Mid-credits Outro with a >15s post-credits scene (Outro ends at 1140s / 1200s = 60s before end)
+      // falls back to final 30s so post-credits scene plays undisturbed.
+      act(() => {
+        usePreferencesStore.setState({ autoPlayNext: true, introSkipMode: 'button' });
+        usePlaybackStore.setState({
+          loading: false,
+          error: null,
+          paused: false,
+          buffering: false,
+          currentTimeSec: 1120,
+          durationSec: 1200,
+          item: { Id: 'ep-1', Type: 'Episode', Name: 'Pilot', RunTimeTicks: 12_000_000_000 },
+          segments: [
+            {
+              Id: 'outro-mid',
+              ItemId: 'ep-1',
+              Type: 'Outro',
+              StartTicks: 11_100_000_000,
+              EndTicks: 11_400_000_000
+            }
+          ],
+          chapters: [{ Name: 'End Credits', StartPositionTicks: 11_550_000_000 }], // 1155s
+          queue: [
+            { Id: 'ep-1', Type: 'Episode', Name: 'Pilot', IndexNumber: 1 },
+            { Id: 'ep-2', Type: 'Episode', Name: 'Episode Two', IndexNumber: 2 }
+          ],
+          queueIndex: 0,
+          stopPlayback: stopSpy
+        });
+      });
+
+      const { rerender, unmount } = render(<VideoPlayer itemId="ep-1" />);
+      expect(screen.queryByText(/Up next/i)).not.toBeInTheDocument();
+
+      // Entering the "End Credits" chapter (1160s) activates Up Next countdown and Watch credits dismissal.
+      act(() => {
+        usePlaybackStore.setState({ currentTimeSec: 1160 });
+      });
+      act(() => {
+        vi.advanceTimersByTime(1);
+      });
+      expect(screen.getByText(/Up next · Playing in 10s/i)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Watch credits' }));
+      act(() => {
+        vi.advanceTimersByTime(15_000);
+      });
+      expect(stopSpy).not.toHaveBeenCalled();
+
+      // 2. When autoPlayNext is false, shows Play next without auto-advancing.
+      act(() => {
+        usePreferencesStore.setState({ autoPlayNext: false, introSkipMode: 'button' });
+        usePlaybackStore.setState({ currentTimeSec: 1185 });
+      });
+      rerender(<VideoPlayer itemId="ep-1b" />);
+      stopSpy.mockClear();
+      act(() => {
+        usePlaybackStore.setState({
+          currentTimeSec: 1185,
+          durationSec: 1200,
+          segments: [
+            {
+              Id: 'outro-end',
+              ItemId: 'ep-1b',
+              Type: 'Outro',
+              StartTicks: 11_600_000_000,
+              EndTicks: 12_000_000_000
+            }
+          ],
+          queue: [
+            { Id: 'ep-1b', Type: 'Episode', Name: 'Pilot B', IndexNumber: 1 },
+            { Id: 'ep-2', Type: 'Episode', Name: 'Episode Two', IndexNumber: 2 }
+          ],
+          queueIndex: 0
+        });
+      });
+      expect(screen.getByRole('button', { name: 'Play next' })).toBeInTheDocument();
+      act(() => {
+        vi.advanceTimersByTime(15_000);
+      });
+      expect(stopSpy).not.toHaveBeenCalled();
+      expect(routerReplaceMock).not.toHaveBeenCalled();
+
+      // 3. introSkipMode: 'auto' + autoPlayNext: true advances immediately on Outro segment.
+      act(() => {
+        usePreferencesStore.setState({ autoPlayNext: true, introSkipMode: 'auto' });
+      });
+      act(() => {
+        vi.advanceTimersByTime(10);
+      });
+      expect(stopSpy).toHaveBeenCalledWith(false, { markComplete: true });
+      expect(routerReplaceMock).toHaveBeenCalledWith('/watch/ep-2?t=0', { scroll: false });
+
+      // 4. With real timers, clicking Watch credits unmounts the Up Next overlay cleanly.
+      unmount();
+      vi.useRealTimers();
+      act(() => {
+        usePreferencesStore.setState({ autoPlayNext: true, introSkipMode: 'button' });
+        usePlaybackStore.setState({
+          item: { Id: 'ep-real', Type: 'Episode', Name: 'Real Ep', RunTimeTicks: 12_000_000_000 },
+          segments: [],
+          chapters: [],
+          currentTimeSec: 1185,
+          durationSec: 1200,
+          queue: [
+            { Id: 'ep-real', Type: 'Episode', Name: 'Real Ep', IndexNumber: 1 },
+            { Id: 'ep-2', Type: 'Episode', Name: 'Episode Two', IndexNumber: 2 }
+          ],
+          queueIndex: 0
+        });
+      });
+      render(<VideoPlayer itemId="ep-real" />);
+      const watchBtn = screen.getByRole('button', { name: 'Watch credits' });
+      fireEvent.click(watchBtn);
+      await waitForElementToBeRemoved(() => screen.queryByRole('button', { name: 'Watch credits' }));
+    } finally {
+      vi.useRealTimers();
+      usePreferencesStore.setState({ autoPlayNext: true, introSkipMode: 'button' });
+    }
   });
 });

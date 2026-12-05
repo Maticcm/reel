@@ -1,6 +1,7 @@
 'use client';
 
 import { create } from 'zustand';
+import type { Api } from '@jellyfin/sdk';
 import {
   ItemFields,
   MediaStreamType,
@@ -36,6 +37,60 @@ import {
 } from '@/lib/jellyfin/media-detail';
 
 let startupController: AbortController | null = null;
+
+interface CapturedPlaybackAuth {
+  api: Api;
+  serverUrl: string;
+  accessToken: string;
+  userId: string;
+}
+
+let activePlaybackAuth: CapturedPlaybackAuth | null = null;
+
+async function closeLiveStreamQuietly(api: Api | null | undefined, liveStreamId?: string | null) {
+  if (!api || !liveStreamId) return;
+  try {
+    const mediaInfoApi = getMediaInfoApi(api);
+    if (typeof mediaInfoApi.closeLiveStream === 'function') {
+      await mediaInfoApi.closeLiveStream({ liveStreamId });
+    }
+  } catch {
+    // Non-fatal: server cleans up stale live streams independently.
+  }
+}
+
+async function cleanupSupersededSession(params: {
+  auth: CapturedPlaybackAuth | null;
+  itemId?: string | null;
+  mediaSourceId?: string | null;
+  playSessionId?: string | null;
+  liveStreamId?: string | null;
+  positionTicks: number;
+  reportStopped: boolean;
+  closeLiveStream: boolean;
+}) {
+  const { auth, itemId, mediaSourceId, playSessionId, liveStreamId, positionTicks } = params;
+  if (!auth?.api) return;
+
+  if (params.reportStopped && itemId) {
+    try {
+      await getSessionApi(auth.api).reportPlaybackStopped({
+        playbackStopInfo: {
+          ItemId: itemId,
+          MediaSourceId: mediaSourceId,
+          PlaySessionId: playSessionId,
+          PositionTicks: positionTicks
+        }
+      });
+    } catch {
+      // Non-fatal cleanup.
+    }
+  }
+
+  if (params.closeLiveStream && liveStreamId) {
+    await closeLiveStreamQuietly(auth.api, liveStreamId);
+  }
+}
 
 export interface ExternalSubtitleTrack {
   index: number;
@@ -101,7 +156,7 @@ interface PlaybackState {
     >
   ) => void;
   reportPlaybackProgress: (isPaused?: boolean) => Promise<void>;
-  stopPlayback: (flushBeacon?: boolean) => Promise<void>;
+  stopPlayback: (flushBeacon?: boolean, options?: { markComplete?: boolean }) => Promise<void>;
   clearError: () => void;
 }
 
@@ -392,6 +447,8 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
     pauseActiveMusicIfPlaying();
     set({ loading: true, error: null });
 
+    let openedLiveStreamId: string | null = null;
+
     try {
       const userId = session.user.Id;
       const libraryApi = getLibraryApi(api);
@@ -543,6 +600,8 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
         );
       }
 
+      openedLiveStreamId = mediaSource.LiveStreamId ?? null;
+
       let allStreams = mediaSource.MediaStreams ?? [];
       let audioStreams = allStreams.filter((s) => s.Type === MediaStreamType.Audio);
       let resolvedDefaultAudioIndex = resolveDefaultAudioIndex(mediaSource, audioStreams);
@@ -565,6 +624,11 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
         const remuxRes = await requestPlaybackInfo(true, activeAudioIndex);
         const remuxSource = findMediaSource(remuxRes);
         if (remuxSource) {
+          const nextLiveStreamId = remuxSource.LiveStreamId ?? null;
+          if (openedLiveStreamId && openedLiveStreamId !== nextLiveStreamId) {
+            void closeLiveStreamQuietly(api, openedLiveStreamId);
+          }
+          openedLiveStreamId = nextLiveStreamId;
           playbackInfoRes = remuxRes;
           mediaSource = remuxSource;
           allStreams = mediaSource.MediaStreams ?? [];
@@ -653,7 +717,27 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
 
       const durationSec = ticksToSeconds(mediaSource.RunTimeTicks ?? playableItem.RunTimeTicks);
       const startSec = ticksToSeconds(startTicks);
-      signal.throwIfAborted();
+      if (signal.aborted) {
+        void closeLiveStreamQuietly(api, openedLiveStreamId);
+        return;
+      }
+
+      const prevState = get();
+      const prevAuth = activePlaybackAuth;
+      const nextPlaySessionId = playbackInfoRes.data.PlaySessionId ?? null;
+      const nextLiveStreamId = mediaSource.LiveStreamId ?? null;
+      const replacedActiveSession =
+        Boolean(prevState.item?.Id) &&
+        (prevState.playSessionId !== nextPlaySessionId ||
+          prevState.liveStreamId !== nextLiveStreamId ||
+          prevState.item?.Id !== itemId);
+
+      activePlaybackAuth = {
+        api,
+        serverUrl: server.url,
+        accessToken: session.accessToken,
+        userId
+      };
 
       set({
         loading: false,
@@ -662,8 +746,8 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
         mediaSource,
         streamUrl: url,
         playMethod: method,
-        playSessionId: playbackInfoRes.data.PlaySessionId ?? null,
-        liveStreamId: mediaSource.LiveStreamId ?? null,
+        playSessionId: nextPlaySessionId,
+        liveStreamId: nextLiveStreamId,
         audioStreams,
         subtitleStreams,
         externalSubtitles,
@@ -680,13 +764,38 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
         forceTranscode: Boolean(options.forceTranscode)
       });
 
-      if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
-        const thumb = getItemImageUrl(server.url, session.accessToken, playableItem);
-        navigator.mediaSession.metadata = new MediaMetadata({
-          title: playableItem.Name ?? 'Playing',
-          artist: playableItem.SeriesName ?? playableItem.Studios?.[0]?.Name ?? 'Reel',
-          artwork: thumb.url ? [{ src: thumb.url, sizes: '512x512', type: 'image/webp' }] : []
+      if (replacedActiveSession) {
+        const shouldReportPrevStopped =
+          Boolean(prevState.playSessionId) && prevState.playSessionId !== nextPlaySessionId;
+        const shouldClosePrevLiveStream =
+          Boolean(prevState.liveStreamId) && prevState.liveStreamId !== nextLiveStreamId;
+        void cleanupSupersededSession({
+          auth: prevAuth ?? {
+            api,
+            serverUrl: server.url,
+            accessToken: session.accessToken,
+            userId
+          },
+          itemId: prevState.item?.Id,
+          mediaSourceId: prevState.mediaSource?.Id,
+          playSessionId: prevState.playSessionId,
+          liveStreamId: prevState.liveStreamId,
+          positionTicks: secondsToTicks(prevState.currentTimeSec),
+          reportStopped: shouldReportPrevStopped || prevState.item?.Id !== itemId,
+          closeLiveStream: shouldClosePrevLiveStream
         });
+      }
+
+      if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+        if (typeof MediaMetadata !== 'undefined') {
+          const thumb = getItemImageUrl(server.url, session.accessToken, playableItem);
+          navigator.mediaSession.metadata = new MediaMetadata({
+            title: playableItem.Name ?? 'Playing',
+            artist: playableItem.SeriesName ?? playableItem.Studios?.[0]?.Name ?? 'Reel',
+            artwork: thumb.url ? [{ src: thumb.url, sizes: '512x512', type: 'image/webp' }] : []
+          });
+        }
+        navigator.mediaSession.playbackState = 'playing';
       }
 
       try {
@@ -723,7 +832,15 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
         // Telemetry failure should never block playback.
       }
     } catch (err) {
-      if (signal.aborted) return;
+      if (signal.aborted) {
+        if (openedLiveStreamId) {
+          void closeLiveStreamQuietly(api, openedLiveStreamId);
+        }
+        return;
+      }
+      if (openedLiveStreamId) {
+        void closeLiveStreamQuietly(api, openedLiveStreamId);
+      }
       const msg =
         err instanceof Error
           ? err.message
@@ -734,6 +851,51 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
         metadata: { technicalError: true, reason: msg.slice(0, 120) },
         immediate: true
       });
+      const currentState = get();
+      if (currentState.item?.Id && currentState.item.Id !== requestedItemId) {
+        const staleAuth = activePlaybackAuth;
+        activePlaybackAuth = null;
+        void cleanupSupersededSession({
+          auth: staleAuth ?? {
+            api,
+            serverUrl: server.url,
+            accessToken: session.accessToken,
+            userId: session.user.Id
+          },
+          itemId: currentState.item.Id,
+          mediaSourceId: currentState.mediaSource?.Id,
+          playSessionId: currentState.playSessionId,
+          liveStreamId: currentState.liveStreamId,
+          positionTicks: secondsToTicks(currentState.currentTimeSec),
+          reportStopped: true,
+          closeLiveStream: Boolean(currentState.liveStreamId)
+        });
+        if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
+          navigator.mediaSession.metadata = null;
+          navigator.mediaSession.playbackState = 'none';
+        }
+        set({
+          loading: false,
+          error: msg,
+          item: null,
+          mediaSource: null,
+          streamUrl: null,
+          playSessionId: null,
+          liveStreamId: null,
+          audioStreams: [],
+          subtitleStreams: [],
+          externalSubtitles: [],
+          activeAudioIndex: null,
+          activeSubtitleIndex: null,
+          chapters: [],
+          segments: [],
+          currentTimeSec: 0,
+          durationSec: 0,
+          paused: true,
+          buffering: false
+        });
+        return;
+      }
       set({
         loading: false,
         error: msg
@@ -819,11 +981,31 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
     });
   },
 
-  setPlaybackFlags: (flags) => set((state) => ({ ...state, ...flags })),
+  setPlaybackFlags: (flags) => {
+    set((state) => ({ ...state, ...flags }));
+    if (
+      typeof flags.paused === 'boolean' &&
+      get().item &&
+      typeof navigator !== 'undefined' &&
+      'mediaSession' in navigator
+    ) {
+      navigator.mediaSession.playbackState = flags.paused ? 'paused' : 'playing';
+    }
+  },
 
   reportPlaybackProgress: async (isPaused) => {
     const state = get();
-    const api = useAuthStore.getState().getApi();
+    const auth = useAuthStore.getState();
+    const currentServerUrl = auth.getActiveServer()?.url;
+    const currentUserId = auth.getActiveSession()?.user.Id;
+    if (
+      activePlaybackAuth &&
+      (activePlaybackAuth.serverUrl !== currentServerUrl ||
+        activePlaybackAuth.userId !== currentUserId)
+    ) {
+      return;
+    }
+    const api = activePlaybackAuth?.api ?? auth.getApi();
 
     if (!api || !state.item?.Id || !state.mediaSource) {
       return;
@@ -860,8 +1042,12 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
     }
   },
 
-  stopPlayback: async (flushBeacon = false) => {
+  stopPlayback: async (flushBeacon = false, options) => {
     const state = get();
+    const sessionAuth = activePlaybackAuth;
+    activePlaybackAuth = null;
+    lastOrbitProgressKey = '';
+    lastOrbitProgressAt = 0;
     startupController?.abort();
     startupController = null;
     // Release the captured session before awaiting network reports. A late stop
@@ -889,48 +1075,67 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
     });
     if (typeof navigator !== 'undefined' && 'mediaSession' in navigator) {
       navigator.mediaSession.metadata = null;
+      navigator.mediaSession.playbackState = 'none';
     }
     const auth = useAuthStore.getState();
-    const api = auth.getApi();
-    const server = auth.getActiveServer();
-    const session = auth.getActiveSession();
+    const liveApi = auth.getApi();
+    const liveServer = auth.getActiveServer();
+    const liveSession = auth.getActiveSession();
 
-    const positionTicks = secondsToTicks(state.currentTimeSec);
+    const resolvedApi = sessionAuth?.api ?? liveApi;
+    const resolvedServerUrl = sessionAuth?.serverUrl ?? liveServer?.url ?? '';
+    const resolvedAccessToken = sessionAuth?.accessToken ?? liveSession?.accessToken ?? '';
+    const resolvedUserId = sessionAuth?.userId ?? liveSession?.user.Id ?? '';
+
+    const effectiveDurationSec =
+      state.durationSec > 0 ? state.durationSec : ticksToSeconds(state.item?.RunTimeTicks);
+    const reportTimeSec =
+      options?.markComplete && effectiveDurationSec > 0
+        ? effectiveDurationSec
+        : state.currentTimeSec;
+    const positionTicks = secondsToTicks(reportTimeSec);
 
     if (state.item?.Id) {
       const orbitTargetId =
         state.item.Type === 'Episode' && state.item.SeriesId ? state.item.SeriesId : state.item.Id;
       trackOrbitEvent({
         eventType:
-          state.durationSec > 0 && state.currentTimeSec / state.durationSec >= 0.9
+          options?.markComplete ||
+          (effectiveDurationSec > 0 && reportTimeSec / effectiveDurationSec >= 0.9)
             ? 'playback_complete'
             : 'playback_progress',
         itemId: orbitTargetId,
         metadata: {
-          positionSec: Math.round(state.currentTimeSec),
-          durationSec: Math.round(state.durationSec),
+          positionSec: Math.round(reportTimeSec),
+          durationSec: Math.round(effectiveDurationSec),
           technicalError: false
         },
         immediate: true
       });
-      useWatchlistStore.getState().patchUserData(
-        state.item.Id,
-        buildPlaybackProgressUserDataPatch(
-          state.currentTimeSec,
-          state.durationSec,
-          state.item.RunTimeTicks
-        )
-      );
+      const stillSameUser =
+        Boolean(resolvedUserId) &&
+        liveSession?.user.Id === resolvedUserId &&
+        liveServer?.url === resolvedServerUrl;
+      if (stillSameUser) {
+        useWatchlistStore.getState().patchUserData(
+          state.item.Id,
+          buildPlaybackProgressUserDataPatch(
+            reportTimeSec,
+            effectiveDurationSec,
+            state.item.RunTimeTicks
+          )
+        );
+      }
 
       let reported = false;
       if (
         flushBeacon &&
-        server &&
-        session &&
+        resolvedServerUrl &&
+        resolvedAccessToken &&
         typeof navigator !== 'undefined' &&
         navigator.sendBeacon
       ) {
-        const url = `${server.url.replace(/\/+$/, '')}/Sessions/Playing/Stopped?api_key=${encodeURIComponent(session.accessToken)}`;
+        const url = `${resolvedServerUrl.replace(/\/+$/, '')}/Sessions/Playing/Stopped?api_key=${encodeURIComponent(resolvedAccessToken)}`;
         const blob = new Blob(
           [
             JSON.stringify({
@@ -943,9 +1148,9 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
           { type: 'application/json' }
         );
         reported = navigator.sendBeacon(url, blob);
-      } else if (api) {
+      } else if (resolvedApi) {
         try {
-          await getSessionApi(api).reportPlaybackStopped({
+          await getSessionApi(resolvedApi).reportPlaybackStopped({
             playbackStopInfo: {
               ItemId: state.item.Id,
               MediaSourceId: state.mediaSource?.Id,
@@ -959,16 +1164,17 @@ export const usePlaybackStore = create<PlaybackState>((set, get) => ({
         }
       }
 
-      if (reported && useAuthStore.getState().getActiveSession()?.user.Id === session?.user.Id) {
+      if (
+        reported &&
+        resolvedUserId &&
+        useAuthStore.getState().getActiveSession()?.user.Id === resolvedUserId &&
+        useAuthStore.getState().getActiveServer()?.url === resolvedServerUrl
+      ) {
         useWatchlistStore.getState().markUserDataSynced();
       }
 
-      if (api && state.liveStreamId) {
-        try {
-          await getMediaInfoApi(api).closeLiveStream({ liveStreamId: state.liveStreamId });
-        } catch {
-          // Non-fatal.
-        }
+      if (resolvedApi && state.liveStreamId) {
+        await closeLiveStreamQuietly(resolvedApi, state.liveStreamId);
       }
     }
   },

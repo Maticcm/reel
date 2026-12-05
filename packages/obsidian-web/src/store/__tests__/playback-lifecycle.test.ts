@@ -8,6 +8,7 @@ import { useWatchlistStore } from '../watchlist-store';
 const mocks = vi.hoisted(() => ({
   item: vi.fn(),
   info: vi.fn(),
+  closeLiveStream: vi.fn(),
   segments: vi.fn(),
   started: vi.fn(),
   stopped: vi.fn()
@@ -16,7 +17,10 @@ vi.mock('@jellyfin/sdk/lib/utils/api/library-api', () => ({
   getLibraryApi: () => ({ getItem: mocks.item })
 }));
 vi.mock('@jellyfin/sdk/lib/utils/api/media-info-api', () => ({
-  getMediaInfoApi: () => ({ getPostedPlaybackInfo: mocks.info })
+  getMediaInfoApi: () => ({
+    getPostedPlaybackInfo: mocks.info,
+    closeLiveStream: mocks.closeLiveStream
+  })
 }));
 vi.mock('@jellyfin/sdk/lib/utils/api/media-segment-api', () => ({
   getMediaSegmentApi: () => ({ getItemSegments: mocks.segments })
@@ -71,6 +75,7 @@ beforeEach(async () => {
   mocks.segments.mockResolvedValue({ data: { Items: [] } });
   mocks.started.mockResolvedValue({});
   mocks.stopped.mockResolvedValue({});
+  mocks.closeLiveStream.mockResolvedValue({});
 });
 afterEach(async () => {
   mocks.stopped.mockResolvedValue({});
@@ -235,5 +240,169 @@ describe('playback lifecycle', () => {
       PlayedPercentage: 100
     });
     expect(useWatchlistStore.getState().userDataMutationVersion).toBe(versionBeforeStop + 2);
+  });
+
+  it('BH-81: marks item 100% watched when stopPlayback is called with markComplete during end credits', async () => {
+    const runtimeTicks = 60_000_000_000; // 6000s
+    mocks.item.mockResolvedValueOnce({
+      data: {
+        ...movie('credits-ep'),
+        RunTimeTicks: runtimeTicks,
+        UserData: { Key: 'credits-ep', Played: false, PlaybackPositionTicks: 0 }
+      }
+    });
+    mocks.info.mockResolvedValueOnce({
+      data: {
+        PlaySessionId: 'sess-credits',
+        MediaSources: [
+          {
+            Id: 'src-credits',
+            Container: 'mp4',
+            SupportsDirectPlay: true,
+            RunTimeTicks: runtimeTicks
+          }
+        ]
+      }
+    });
+
+    await usePlaybackStore.getState().startPlayback('credits-ep');
+    // User is at 85% (below 90% natural threshold) in end credits when auto-play advances.
+    usePlaybackStore.getState().setTimeState(5100, 6000);
+    await usePlaybackStore.getState().stopPlayback(false, { markComplete: true });
+
+    expect(mocks.stopped).toHaveBeenCalledWith({
+      playbackStopInfo: {
+        ItemId: 'credits-ep',
+        MediaSourceId: 'src-credits',
+        PlaySessionId: 'sess-credits',
+        PositionTicks: runtimeTicks
+      }
+    });
+    expect(useWatchlistStore.getState().userDataOverrides['credits-ep']).toMatchObject({
+      Played: true,
+      PlaybackPositionTicks: 0,
+      PlayedPercentage: 100
+    });
+  });
+
+  it('BH-81: still reports stop + closes live stream after auth logout/switch without mutating the new user watchlist', async () => {
+    mocks.info.mockResolvedValueOnce({
+      data: {
+        PlaySessionId: 'sess-user1',
+        MediaSources: [
+          {
+            Id: 'src-user1',
+            Container: 'mkv',
+            SupportsDirectPlay: true,
+            LiveStreamId: 'live-1',
+            RunTimeTicks: 1000
+          }
+        ]
+      }
+    });
+
+    await usePlaybackStore.getState().startPlayback('ep-user1');
+    usePlaybackStore.getState().setTimeState(40, 100);
+
+    // Simulate auth logout/user-switch clearing active session BEFORE stopPlayback runs.
+    useAuthStore.setState({
+      getApi: () => null,
+      getActiveSession: () => null,
+      getActiveServer: () => null
+    });
+
+    await usePlaybackStore.getState().stopPlayback();
+
+    expect(mocks.stopped).toHaveBeenCalledWith({
+      playbackStopInfo: expect.objectContaining({
+        ItemId: 'ep-user1',
+        PlaySessionId: 'sess-user1'
+      })
+    });
+    expect(mocks.closeLiveStream).toHaveBeenCalledWith({ liveStreamId: 'live-1' });
+    expect(useWatchlistStore.getState().userDataOverrides['ep-user1']).toBeUndefined();
+  });
+
+  it('BH-81: closes superseded live streams, resets on cross-item failure, and tracks MediaSession playbackState', async () => {
+    const mediaSessionMock: {
+      metadata: unknown;
+      playbackState: MediaSessionPlaybackState;
+    } = {
+      metadata: null,
+      playbackState: 'none'
+    };
+    const originalMediaSession = Object.getOwnPropertyDescriptor(navigator, 'mediaSession');
+    Object.defineProperty(navigator, 'mediaSession', {
+      configurable: true,
+      value: mediaSessionMock
+    });
+
+    try {
+      mocks.info.mockResolvedValueOnce({
+        data: {
+          PlaySessionId: 'sess-1',
+          MediaSources: [
+            {
+              Id: 'src-1',
+              Container: 'mkv',
+              SupportsDirectPlay: true,
+              LiveStreamId: 'live-old',
+              RunTimeTicks: 1000
+            }
+          ]
+        }
+      });
+
+      await usePlaybackStore.getState().startPlayback('item-1');
+      expect(mediaSessionMock.playbackState).toBe('playing');
+
+      usePlaybackStore.getState().setPlaybackFlags({ paused: true });
+      expect(mediaSessionMock.playbackState).toBe('paused');
+
+      // Replacing an active session (e.g. switchAudioTrack) closes previous liveStream + stops previous playSessionId.
+      mocks.info.mockResolvedValueOnce({
+        data: {
+          PlaySessionId: 'sess-2',
+          MediaSources: [
+            {
+              Id: 'src-1',
+              Container: 'mkv',
+              SupportsDirectPlay: false,
+              SupportsDirectStream: true,
+              TranscodingUrl: '/videos/item-1/master.m3u8',
+              LiveStreamId: 'live-new',
+              RunTimeTicks: 1000
+            }
+          ]
+        }
+      });
+
+      await usePlaybackStore.getState().switchAudioTrack(1);
+      await Promise.resolve();
+      expect(mocks.stopped).toHaveBeenCalledWith({
+        playbackStopInfo: expect.objectContaining({
+          ItemId: 'item-1',
+          PlaySessionId: 'sess-1'
+        })
+      });
+      expect(mocks.closeLiveStream).toHaveBeenCalledWith({ liveStreamId: 'live-old' });
+
+      // Failed cross-item startup clears stale item/streamUrl from the previous item.
+      mocks.item.mockRejectedValueOnce(new Error('Not found'));
+      await usePlaybackStore.getState().startPlayback('item-missing');
+      expect(usePlaybackStore.getState()).toMatchObject({
+        item: null,
+        streamUrl: null,
+        error: 'Not found'
+      });
+      expect(mediaSessionMock.playbackState).toBe('none');
+      expect(mediaSessionMock.metadata).toBeNull();
+    } finally {
+      if (originalMediaSession) {
+        Object.defineProperty(navigator, 'mediaSession', originalMediaSession);
+      } else {
+        delete (navigator as unknown as { mediaSession?: unknown }).mediaSession;
+      }
+    }
   });
 });

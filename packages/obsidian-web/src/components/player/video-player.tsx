@@ -60,6 +60,7 @@ import {
 import { PlayerTimeline } from './player-timeline';
 import { PlayerChaptersQueueMenu, PlayerSettingsMenu, PlayerTracksMenu } from './player-menus';
 import { ReelCaptionStage } from './reel-caption-stage';
+import { resolveEndCreditsWindow, UP_NEXT_COUNTDOWN_SECONDS } from './up-next-logic';
 
 function getSegmentButtonLabel(type?: string): string {
   switch (type) {
@@ -106,6 +107,8 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
   const feedbackTimerRef = useRef<number | null>(null);
   const clickTimerRef = useRef<number | null>(null);
   const lastAutoSkippedIdRef = useRef<string | null>(null);
+  const autoPlayAdvanceFiredRef = useRef(false);
+  const prevBootItemIdRef = useRef<string | null>(null);
   const lastSubtitleIndexRef = useRef<number | null>(null);
   const prevSubtitleItemIdRef = useRef<string>(itemId);
   const fallbackStageRef = useRef<0 | 1 | 2>(0);
@@ -215,21 +218,31 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
   const startPlayback = usePlaybackStore((s) => s.startPlayback);
   const switchAudioTrack = usePlaybackStore((s) => s.switchAudioTrack);
   const switchSubtitleTrack = usePlaybackStore((s) => s.switchSubtitleTrack);
-  const playNextInQueue = useCallback(() => {
-    const state = usePlaybackStore.getState();
-    const next = state.queue[state.queueIndex + 1];
-    if (next?.Id) router.replace(`/watch/${encodeURIComponent(next.Id)}?t=0`, { scroll: false });
-  }, [router]);
-  const playPreviousInQueue = useCallback(() => {
-    const state = usePlaybackStore.getState();
-    const previous = state.queue[state.queueIndex - 1];
-    if (previous?.Id)
-      router.replace(`/watch/${encodeURIComponent(previous.Id)}?t=0`, { scroll: false });
-  }, [router]);
   const setTimeState = usePlaybackStore((s) => s.setTimeState);
   const setPlaybackFlags = usePlaybackStore((s) => s.setPlaybackFlags);
   const reportPlaybackProgress = usePlaybackStore((s) => s.reportPlaybackProgress);
   const stopPlayback = usePlaybackStore((s) => s.stopPlayback);
+  const playNextInQueue = useCallback(
+    (options?: { markCurrentComplete?: boolean }) => {
+      if (autoPlayAdvanceFiredRef.current) return;
+      const state = usePlaybackStore.getState();
+      const next = state.queue[state.queueIndex + 1];
+      if (!next?.Id) return;
+      autoPlayAdvanceFiredRef.current = true;
+      void stopPlayback(false, options?.markCurrentComplete ? { markComplete: true } : undefined);
+      router.replace(`/watch/${encodeURIComponent(next.Id)}?t=0`, { scroll: false });
+    },
+    [router, stopPlayback]
+  );
+  const playPreviousInQueue = useCallback(() => {
+    if (autoPlayAdvanceFiredRef.current) return;
+    const state = usePlaybackStore.getState();
+    const previous = state.queue[state.queueIndex - 1];
+    if (!previous?.Id) return;
+    autoPlayAdvanceFiredRef.current = true;
+    void stopPlayback(false);
+    router.replace(`/watch/${encodeURIComponent(previous.Id)}?t=0`, { scroll: false });
+  }, [router, stopPlayback]);
 
   const [portalHost, setPortalHost] = useState<HTMLElement | null>(null);
   const [hudVisible, setHudVisible] = useState(true);
@@ -251,6 +264,8 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
   const [hudFocused, setHudFocused] = useState(false);
   const [hudHovered, setHudHovered] = useState(false);
   const [dismissedUpNextItemId, setDismissedUpNextItemId] = useState<string | null>(null);
+  const [upNextCountdownSec, setUpNextCountdownSec] = useState<number | null>(null);
+  const upNextCountdownRef = useRef<number | null>(null);
 
   const upNextDismissed = dismissedUpNextItemId === itemId;
   const nextEpisode = queue[queueIndex + 1] ?? null;
@@ -499,9 +514,31 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
       return;
     }
 
+    autoPlayAdvanceFiredRef.current = false;
     lastAutoSkippedIdRef.current = null;
     fallbackStageRef.current = 0;
-    void startPlayback(itemId, { startTicks, mediaSourceId });
+    const switchedItem =
+      prevBootItemIdRef.current !== null && prevBootItemIdRef.current !== itemId;
+    prevBootItemIdRef.current = itemId;
+    let resetFrame: number | null = null;
+    if (switchedItem) {
+      lastMediaTimeRef.current = 0;
+      currentTimeRef.current = 0;
+      lastTimeCommitRef.current = 0;
+      // Reset transient overlay/buffer UI when VideoPlayer is reused across episodes.
+      resetFrame = window.requestAnimationFrame(() => {
+        setUpNextCountdownSec(null);
+        setScrubPreviewSec(null);
+        setBufferedRanges([]);
+        setVideoDimensions(null);
+        setOpenMenu(null);
+      });
+    }
+    const existingQueue = usePlaybackStore.getState().queue;
+    const reusableQueue = existingQueue.some((entry) => entry.Id === itemId)
+      ? existingQueue
+      : undefined;
+    void startPlayback(itemId, { startTicks, mediaSourceId, queue: reusableQueue });
 
     const onPageHide = () => {
       void stopPlayback(true);
@@ -509,6 +546,9 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
 
     window.addEventListener('pagehide', onPageHide);
     return () => {
+      if (resetFrame !== null) {
+        window.cancelAnimationFrame(resetFrame);
+      }
       window.removeEventListener('pagehide', onPageHide);
       void stopPlayback(false);
     };
@@ -528,8 +568,10 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
     if (!video) return;
     if (!streamUrl) {
       video.pause();
-      video.removeAttribute('src');
-      video.load();
+      if (!autoPlayAdvanceFiredRef.current && !usePlaybackStore.getState().loading) {
+        video.removeAttribute('src');
+        video.load();
+      }
       return;
     }
 
@@ -587,6 +629,13 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
           hls.on(HlsMod.Events.FRAG_LOADED, () => {
             hlsNetworkRecoverAttemptsRef.current = 0;
           });
+          if (HlsMod.Events.MANIFEST_PARSED) {
+            hls.on(HlsMod.Events.MANIFEST_PARSED, () => {
+              if (!disposed && !usePlaybackStore.getState().paused) {
+                void video.play().catch(() => {});
+              }
+            });
+          }
           hls.attachMedia(video);
           hls.loadSource(streamUrl);
 
@@ -633,6 +682,9 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
       }
 
       video.src = streamUrl;
+      if (!usePlaybackStore.getState().paused) {
+        void video.play().catch(() => {});
+      }
     };
 
     void attach().catch(() => {
@@ -1030,24 +1082,101 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
     activeSegmentRef.current = activeSegment;
   }, [activeSegment]);
 
+  const endCreditsWindow = useMemo(
+    () => resolveEndCreditsWindow({ durationSec, segments, chapters }),
+    [durationSec, segments, chapters]
+  );
+
+  // Show Up Next overlay during end credits (Outro segment, credits chapter, or final 30s fallback)
+  const inUpNextWindow =
+    Boolean(endCreditsWindow) &&
+    currentTimeSec >= endCreditsWindow!.startSec &&
+    (endCreditsWindow!.source !== 'duration_fallback' || currentTimeSec > 10);
+
+  const showUpNext =
+    Boolean(nextEpisode) && !upNextDismissed && !loading && !error && inUpNextWindow;
+
   useEffect(() => {
     if (
       introSkipMode === 'auto' &&
       activeSegment?.Id &&
       lastAutoSkippedIdRef.current !== activeSegment.Id
     ) {
-      lastAutoSkippedIdRef.current = activeSegment.Id;
-      commitSeek(ticksToSeconds(activeSegment.EndTicks));
+      const seg = activeSegment;
+      const timer = window.setTimeout(() => {
+        if (lastAutoSkippedIdRef.current === seg.Id) return;
+        lastAutoSkippedIdRef.current = seg.Id ?? null;
+        if (
+          endCreditsWindow?.source === 'outro_segment' &&
+          endCreditsWindow.segmentId === seg.Id &&
+          autoPlayNext &&
+          nextEpisode &&
+          !upNextDismissed
+        ) {
+          playNextInQueue({ markCurrentComplete: true });
+          return;
+        }
+        commitSeek(ticksToSeconds(seg.EndTicks));
+      }, 0);
+      return () => window.clearTimeout(timer);
     }
-  }, [introSkipMode, activeSegment, commitSeek]);
+  }, [
+    introSkipMode,
+    activeSegment,
+    commitSeek,
+    endCreditsWindow,
+    autoPlayNext,
+    nextEpisode,
+    upNextDismissed,
+    playNextInQueue
+  ]);
 
-  // Show Up Next overlay in last 25 seconds of episodes
-  const showUpNext =
-    Boolean(nextEpisode) &&
-    !upNextDismissed &&
-    durationSec > 45 &&
-    durationSec - currentTimeSec <= 25 &&
-    currentTimeSec > 10;
+  const countdownReady = showUpNext && autoPlayNext && Boolean(nextEpisode);
+
+  // Initialize / clear the Up Next countdown when entering or leaving the credits window.
+  useEffect(() => {
+    if (!countdownReady) {
+      upNextCountdownRef.current = null;
+      const clearTimer = window.setTimeout(() => {
+        setUpNextCountdownSec((prev) => (prev === null ? null : null));
+      }, 0);
+      return () => window.clearTimeout(clearTimer);
+    }
+
+    const remaining = Math.max(0, durationSec - currentTimeRef.current);
+    const initial =
+      remaining > 0
+        ? Math.min(UP_NEXT_COUNTDOWN_SECONDS, Math.max(1, Math.ceil(remaining)))
+        : UP_NEXT_COUNTDOWN_SECONDS;
+    const initTimer = window.setTimeout(() => {
+      if (upNextCountdownRef.current !== null) return;
+      upNextCountdownRef.current = initial;
+      setUpNextCountdownSec(initial);
+    }, 0);
+    return () => window.clearTimeout(initTimer);
+  }, [countdownReady, durationSec]);
+
+  // Run one continuous 1-second interval while actively playing in the credits window.
+  useEffect(() => {
+    if (!countdownReady || paused || buffering || scrubPreviewSec !== null) {
+      return;
+    }
+
+    const tick = window.setInterval(() => {
+      const current = upNextCountdownRef.current;
+      if (current === null) return;
+      if (current <= 1) {
+        upNextCountdownRef.current = 0;
+        setUpNextCountdownSec(0);
+        playNextInQueue({ markCurrentComplete: true });
+        return;
+      }
+      const next = current - 1;
+      upNextCountdownRef.current = next;
+      setUpNextCountdownSec(next);
+    }, 1000);
+    return () => window.clearInterval(tick);
+  }, [countdownReady, paused, buffering, scrubPreviewSec, playNextInQueue]);
 
   const exitPlayer = useCallback(async () => {
     const doc = document as Document & { webkitFullscreenElement?: Element | null };
@@ -1336,6 +1465,9 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
             }
             setTimeState(v.currentTime, v.duration || durationSec);
             lastMediaTimeRef.current = v.currentTime;
+            if (!store.paused && v.paused) {
+              void v.play().catch(() => {});
+            }
           }}
           onVolumeChange={(e) => {
             if (syncingMediaPrefsRef.current) return;
@@ -1427,7 +1559,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
             }
             setPlaybackFlags({ paused: true, buffering: false });
             if (autoPlayNext && nextEpisode) {
-              void playNextInQueue();
+              playNextInQueue({ markCurrentComplete: true });
             } else {
               void reportPlaybackProgress(true);
             }
@@ -1651,7 +1783,13 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
 
       {/* Floating Skip Intro / Credits Pill */}
       <AnimatePresence initial={false}>
-        {activeSegment && introSkipMode === 'button' ? (
+        {activeSegment &&
+        introSkipMode === 'button' &&
+        !(
+          showUpNext &&
+          endCreditsWindow?.source === 'outro_segment' &&
+          endCreditsWindow.segmentId === activeSegment.Id
+        ) ? (
           <motion.div
             initial={{ opacity: 0, y: 8 }}
             animate={{ opacity: 1, y: 0 }}
@@ -1678,7 +1816,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
           <motion.div
             initial={{ opacity: 0, y: 14 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: 10 }}
+            exit={{ opacity: 0, y: 10, transition: { duration: 0.12, ease: 'easeOut' } }}
             className="absolute bottom-36 sm:bottom-40 right-[max(1rem,env(safe-area-inset-right))] sm:right-[max(2rem,env(safe-area-inset-right))] z-30 w-80 max-w-[calc(100%-2rem)]"
           >
             <LiquidGlassSurface
@@ -1690,7 +1828,11 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
                   <p className="text-xs font-semibold uppercase tracking-[0.06em] text-accent">
-                    Up next
+                    {autoPlayNext && upNextCountdownSec !== null
+                      ? paused || buffering || scrubPreviewSec !== null
+                        ? `Up next · Paused (${upNextCountdownSec}s)`
+                        : `Up next · Playing in ${upNextCountdownSec}s`
+                      : 'Up next'}
                   </p>
                   <p className="mt-0.5 truncate text-sm font-semibold text-text-primary">
                     {typeof nextEpisode.IndexNumber === 'number'
@@ -1706,13 +1848,34 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
                   onClick={() => setDismissedUpNextItemId(itemId)}
                   className="text-xs text-text-muted hover:text-text-primary cursor-pointer"
                 >
-                  Hide
+                  {autoPlayNext ? 'Watch credits' : 'Hide'}
                 </Button>
               </div>
+              {autoPlayNext && upNextCountdownSec !== null ? (
+                <div
+                  aria-hidden="true"
+                  className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-white/12"
+                >
+                  <div
+                    className="h-full bg-accent transition-[width] duration-1000 ease-linear"
+                    style={{
+                      width: `${Math.round(
+                        ((UP_NEXT_COUNTDOWN_SECONDS - upNextCountdownSec) /
+                          UP_NEXT_COUNTDOWN_SECONDS) *
+                          100
+                      )}%`
+                    }}
+                  />
+                </div>
+              ) : null}
               <div className="mt-3 flex gap-2">
-                <Button size="sm" onClick={() => void playNextInQueue()} className="flex-1">
+                <Button
+                  size="sm"
+                  onClick={() => playNextInQueue({ markCurrentComplete: true })}
+                  className="flex-1"
+                >
                   <Play className="size-3.5" fill="currentColor" aria-hidden="true" />
-                  <span>Play next</span>
+                  <span>{autoPlayNext ? 'Play now' : 'Play next'}</span>
                 </Button>
               </div>
             </LiquidGlassSurface>
@@ -1803,6 +1966,9 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
                           commitSeek(0);
                           return;
                         }
+                        if (autoPlayAdvanceFiredRef.current) return;
+                        autoPlayAdvanceFiredRef.current = true;
+                        void stopPlayback(false);
                         router.replace(`/watch/${encodeURIComponent(id)}?t=0`, { scroll: false });
                       }}
                     />

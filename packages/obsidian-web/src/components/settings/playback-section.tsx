@@ -92,7 +92,7 @@ export function PlaybackSection() {
           id="pref-autoplay"
           inlineOnMobile
           label="Auto-play next episode"
-          description="Automatically starts the next episode when credits finish."
+          description="Automatically counts down and starts the next episode during end credits."
           scopeBadge="Synced"
           control={({ controlId, descriptionId }) => (
             <Switch
