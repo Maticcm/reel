@@ -285,6 +285,42 @@ test('an open movie action menu keeps its focused item visible when the viewport
   await expect(trigger).toBeFocused();
 });
 
+test('technical specifications wrap container values and full track names with enlarged text', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const fixture = await installMediaFixture(page);
+  const film = fixture.records.get('film')!;
+  const audio = 'English Dolby Digital Plus commentary with descriptive audio';
+  const subtitle = 'English SDH and forced subtitles with descriptive captions';
+  fixture.records.set('film', {
+    ...film,
+    MediaStreams: [
+      { Type: 'Audio', Index: 1, Codec: 'eac3', ChannelLayout: '5.1 surround', DisplayTitle: audio },
+      { Type: 'Subtitle', Index: 2, Codec: 'subrip', DisplayTitle: subtitle }
+    ]
+  });
+  await visitDetail(page, '/item/film');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+  const trigger = page.getByTestId('media-actions').getByRole('button', { name: 'More actions' });
+  await trigger.scrollIntoViewIfNeeded();
+  await trigger.press('Enter');
+  await page.getByRole('menuitem', { name: 'Technical file specifications' }).press('Enter');
+  const sheet = page.getByRole('dialog', { name: 'Night Crossing' });
+  await expect(sheet.getByRole('button', { name: 'Close panel' })).toBeFocused();
+  await expect.poll(() => sheet.evaluate((panel) => panel.scrollWidth - panel.clientWidth)).toBeLessThanOrEqual(1);
+  for (const name of [audio, subtitle]) {
+    const label = sheet.getByText(name, { exact: true });
+    await label.scrollIntoViewIfNeeded();
+    await expect(label).toBeInViewport({ ratio: 0.99 });
+    await expect.poll(() => label.evaluate((text) => text.scrollWidth - text.clientWidth)).toBeLessThanOrEqual(1);
+  }
+  await page.keyboard.press('Escape');
+  await expect(sheet).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 test('movie resume, progress, version persistence, and player source handoff', async ({ page }) => {
   const fixture = await installMediaFixture(page);
   await visitDetail(page, '/item/film');

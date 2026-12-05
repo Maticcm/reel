@@ -1252,3 +1252,17 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live reproduced** Keyboard opening and Escape restored focus at all four checked sizes with a 200% root font. At 320×568 the settled sheet had 53 px of internal horizontal overflow and 26 of 27 track labels were clipped. Truncation also occurred at 422×195, 568×320, and 720×450. The sheet exterior stayed within the viewport. No account data changed.
 - **Evidence** Agent #3 evidence includes `cycle43-technical-sheet-settled-320.png`. Investigate the container grid and track label wrapping.
+
+### BH-A3-033 | Read the full technical specifications at enlarged text sizes
+
+- **Severity** Medium. With a 200% root font at 320×568, the Technical file specifications sheet overflowed horizontally by 53 px and clipped 26 of 27 track labels. The sheet's outer bounds still fit the viewport.
+- **Fix** Limit side padding at narrow widths, reserve space for the close button, allow container values and track text to wrap, and let codec and channel details flow onto their own line when needed.
+- **Live verified** Chromium showed zero horizontal overflow or clipped track labels at 320×568, 568×320, 422×195, and 720×450. Firefox and WebKit passed the same checks at 320×568 and 422×195. The last track was reachable by scrolling and Escape restored focus to More actions. No account data changed.
+- **Fixture verified** The regression originally measured 251 px of horizontal overflow. It now passes in Chromium, Firefox, and WebKit. All 26 Chromium media-detail cases, targeted ESLint, TypeScript, production build, and staged whitespace checks passed.
+- **Evidence** Compare `cycle43-technical-sheet-settled-320.png`, `cycle43-technical-sheet-after-320.png`, and `cycle43-technical-sheet-last-320.png` in the Agent #3 evidence directory.
+- **Status** Verified and pushed as commit c69cd07a2ffef0f297ab979900817a0909c912d2 on branch codex/reel-agent3-bh-a3-033. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 44 | Empty My List browse actions at enlarged text sizes
+
+- **Live reproduced** On an empty My List, Browse Movies and Browse Series both extended outside the viewport at 200% root text size. At 320×568 their bounds reached 137 px beyond the left edge and 127 px beyond the right edge, respectively. Both also clipped at 568×320. Tab reached Browse Series, but the focused link stayed clipped. Both actions fit at 320×568 with normal text and at 720×450 with enlarged text. No browse action was activated and no list data changed.
+- **Evidence** Agent #3 evidence includes `cycle44-mylist-actions-320-200.png` and `cycle44-mylist-actions-568-200.png`.
