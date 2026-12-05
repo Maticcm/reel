@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Core functionality, security & reliability (Directive v2)`
-- **Current cycle**: `Cycle 35 — Directive v2 Security & Cross-User Isolation`
+- **Current cycle**: `Cycle 36 — Directive v2 Credential Protection`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`
-- **Next free Bug ID for any agent**: `BH-75`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`, `BH-75`
+- **Next free Bug ID for any agent**: `BH-76`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-74 fixed, verified (post-rebase Vitest 48/48 files 231/231 tests + live /api/recommendations & UI on video.maticcm.com 0 errors), and pushed (32198f2) to origin/main — ready for Cycle 36` (Updated `2026-12-05 14:13 CET`)
-- **Claimed files**: `None active (BH-74 files released)`
+- **Status**: `BH-75 fixed, verified (Vitest 48/48 files 232/232 tests + live 403 admin-boundary & /settings Integrations UI on video.maticcm.com 0 errors), and pushed (8ff74d3) to origin/main — ready for Cycle 37` (Updated `2026-12-05 14:20 CET`)
+- **Claimed files**: `None active (BH-75 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -1470,3 +1470,20 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
   - *Unit/Integration (mocked Jellyfin/Seerr + temporary SQLite)*: Post-rebase `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), and `pnpm exec vitest run` (**48/48 files, 231/231 tests**) all passed; `pnpm run build:worker` built 37 JS modules before rebase. Note: automated fail-closed outage simulation, policy-revocation SWR bypass, and multi-user Seerr seed isolation used controlled mock `fetch` responses (`test` account on the live server is single-user read-only).
   - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + fresh SQLite + Playwright)*: Verified `?type=Movie` cold request returned `cacheHit: false` without poisoning subsequent unfiltered `/api/recommendations` (`cacheHit: false`), repeat unfiltered hit `cacheHit: true`, `?type=Series` on warm cache bypassed `home_default` (`cacheHit: false`), live `/api/recommendations/similar/<id>` (16 items) and `/explain/<id>` returned HTTP 200, unknown ID returned HTTP 404, and UI sign-in + Home ORBIT shelf render completed with `0` console, page, or HTTP `>=500` errors.
 - **GitHub** Fix commit `32198f2217d9cc70f0891399498796820c09fa10` (`32198f2`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #1 Cycle 36 — BH-75
+
+- **Severity** P1 (Credential protection / secret exfiltration prevention).
+- **Root causes**
+  1. `OrbitSeerrService.testConnection` (`packages/obsidian-web/src/orbit/seerr/service.ts`) decrypted and transmitted the stored encrypted Seerr API key (`cfg.apiKeyEnc`) in `X-Api-Key` even when `override.baseUrl` targeted a different server URL than `cfg.baseUrl`, allowing test requests to send a saved secret to an arbitrary host.
+  2. `OrbitSeerrService.updateAdminConfig` retained `current.apiKeyEnc` when changing `baseUrl` without supplying a new `apiKey`, causing subsequent requests to transmit the previous server's secret to the new host (while `SeerrAdminSettings` UI similarly treated the prior server's stored key as valid across URL edits).
+  3. `triggerSystemUpdate` (`packages/obsidian-web/src/lib/system/updater.ts`) sent `Authorization: Bearer <REEL_UPDATE_WEBHOOK_TOKEN>` without `redirect: 'error'`, leaving webhook triggers exposed to HTTP 3xx redirects.
+- **Fix**
+  - Bound stored Seerr API keys strictly to their saved normalized `baseUrl`: `testConnection` rejects cross-URL overrides lacking an explicit `apiKey` (HTTP `400`, zero network calls), and `updateAdminConfig` clears `nextApiKeyEnc` whenever `baseUrl` changes without a new key (rejecting enabled configs with HTTP `400`).
+  - Updated `SeerrAdminSettings` (`packages/obsidian-web/src/components/orbit/seerr-admin-settings.tsx`) to require entering a new API key before testing or saving after editing `baseUrl` away from the saved URL.
+  - Added `redirect: 'error'` to webhook `fetchFn` calls in `triggerSystemUpdate`.
+- **Modified files** `packages/obsidian-web/src/orbit/seerr/service.ts`, `packages/obsidian-web/src/components/orbit/seerr-admin-settings.tsx`, `packages/obsidian-web/src/lib/system/updater.ts`, `packages/obsidian-web/src/orbit/tests/orbit-seerr.test.ts` (+1 unit/integration test), `packages/obsidian-web/src/lib/system/__tests__/updater.test.ts`.
+- **Verification**
+  - *Unit/Integration (mocked Seerr/webhook `fetch` + temporary SQLite)*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**48/48 files, 232/232 tests**), and `pnpm run build:worker` (37 JS modules) all passed. Note: admin Seerr credential flows and webhook redirect rejection were verified in Vitest because the live `test` Jellyfin account is non-admin.
+  - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + Playwright)*: Verified non-admin live token receives HTTP `403` on `GET`/`POST /api/orbit/seerr/config`, `POST /api/orbit/seerr/test`, and `POST /api/system/update`, `GET /api/orbit/seerr/status` returns HTTP `200` (`enabled: false`), `/settings` hides `Administration` and renders `Integrations` cleanly with `0` console, page, or HTTP `>=500` errors.
+- **GitHub** Fix commit `8ff74d31d0c44e444978025de85cd97b06445013` (`8ff74d3`) pushed to `origin/main` and verified by fetching `origin/main`.
