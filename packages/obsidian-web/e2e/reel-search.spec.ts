@@ -252,6 +252,35 @@ test('pagination, composition input, URL restoration and session expiry', async 
   await input.press('Escape');
   await page.waitForURL('**/login', { timeout: 15000 });
 });
+test('Back restores focus to a keyboard-activated search result without changing scroll', async ({ page, browserName }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await fixture(page);
+  await page.goto('/search?q=pages');
+
+  const results = page.locator('.reel-search-card');
+  const result = results.nth(15);
+  await result.focus();
+  const href = (await result.getAttribute('href'))!;
+  const id = href.split('/').at(-1)!;
+  await page.route(`${MEDIA_SERVER}/Items/${id}?**`, (route) =>
+    fulfillMedia(route, { json: { Id: id, Name: 'Result detail', Type: 'Movie' } })
+  );
+  const savedScroll = await page.evaluate(() => window.scrollY);
+  expect(savedScroll).toBeGreaterThan(300);
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Result detail', level: 1 })).toBeVisible();
+
+  await page.goBack();
+  await expect(result).toHaveAttribute('href', href);
+  await expect(result).toBeFocused();
+  expect(Math.abs((await page.evaluate(() => window.scrollY)) - savedScroll)).toBeLessThan(1);
+  // The installed WebKit runner skips links in its default Tab order.
+  if (browserName !== 'webkit') {
+    await page.keyboard.press('Tab');
+    await expect(results.nth(16)).toBeFocused();
+  }
+});
+
 test('retries only the failed search page and preserves the results already loaded', async ({ page }) => {
   const { calls } = await fixture(page);
   let pageUnavailable = true;

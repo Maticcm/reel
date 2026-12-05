@@ -601,7 +601,7 @@ export function SearchExperience({
           {top && (
             <section className="reel-search-top">
               <h2>Top match</h2>
-              <Link href={searchItemHref(top)} onClick={remember} className="obsidian-glass-subtle">
+              <Link data-reel-return-focus={top.Id} href={searchItemHref(top)} onClick={remember} className="obsidian-glass-subtle">
                 <SearchArt
                   item={top}
                   server={search.server?.url}
@@ -736,6 +736,7 @@ export function SearchExperience({
                     )
                     .map((item) => (
                       <Link
+                        data-reel-return-focus={`seerr:${item.mediaType}:${item.tmdbId}`}
                         className="reel-search-card"
                         key={`${item.mediaType}:${item.tmdbId}`}
                         href={`/discover/${item.mediaType}/${item.tmdbId}`}
@@ -804,7 +805,7 @@ function SearchCard({
   onChoose: () => void;
 }) {
   return (
-    <Link href={searchItemHref(item)} onClick={onChoose} className="reel-search-card">
+    <Link data-reel-return-focus={item.Id} href={searchItemHref(item)} onClick={onChoose} className="reel-search-card">
       <SearchArt item={item} server={server} token={token} />
       <strong>{item.Name}</strong>
       <span>{[searchTypeLabel(item), item.ProductionYear].filter(Boolean).join(' · ')}</span>

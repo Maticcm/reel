@@ -42,9 +42,15 @@ export function NavigationRuntime() {
     if (restoreFrame.current !== null) window.cancelAnimationFrame(restoreFrame.current);
     restoreFrame.current = window.requestAnimationFrame(() => {
       restoreFrame.current = null;
-      if (currentLocation() === location && window.history.state?.reelScrollEntry === entryKey &&
-          window.scrollY !== top) {
-        window.scrollTo({ top, behavior: 'instant' });
+      const state = window.history.state;
+      if (currentLocation() !== location || state?.reelScrollEntry !== entryKey) return;
+      if (window.scrollY !== top) window.scrollTo({ top, behavior: 'instant' });
+
+      if (typeof state.reelReturnFocus === 'string' && document.activeElement === document.body) {
+        const links = document.querySelectorAll<HTMLAnchorElement>('a[data-reel-return-focus]');
+        Array.from(links)
+          .find((link) => link.dataset.reelReturnFocus === state.reelReturnFocus)
+          ?.focus({ preventScroll: true });
       }
     });
   }, []);
@@ -63,11 +69,19 @@ export function NavigationRuntime() {
       activeEntryKey.current = entryKey;
       return { entryKey, top: window.scrollY };
     };
-    const saveRendered = () => {
+    const saveRendered = (event: MouseEvent) => {
       const position = captureRenderedPosition();
-      if (position) {
-        pendingPosition = null;
-        useNavStateStore.getState().saveScrollPosition(position.entryKey, position.top);
+      if (!position) return;
+      pendingPosition = null;
+      useNavStateStore.getState().saveScrollPosition(position.entryKey, position.top);
+
+      const anchor = event.target instanceof Element ? event.target.closest('a[href]') : null;
+      if (!anchor || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const state = history.state;
+      const keyboardActivation = event.detail === 0 || anchor.matches(':focus-visible');
+      const focusKey = keyboardActivation ? anchor.getAttribute('data-reel-return-focus') : null;
+      if ((state.reelReturnFocus ?? null) !== focusKey) {
+        history.replaceState({ ...state, reelReturnFocus: focusKey }, '');
       }
     };
     const onScroll = () => {
