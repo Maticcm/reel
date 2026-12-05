@@ -1,4 +1,4 @@
-import { getWorkerIntervalMs } from '../core/config';
+import { getOrbitDbPath, getWorkerIntervalMs } from '../core/config';
 import { closeOrbitDb, openOrbitDb } from '../storage/db';
 import { OrbitRepository } from '../storage/repositories';
 import { runOrbitWorkerPass } from './scheduler';
@@ -10,7 +10,8 @@ let activeTick: Promise<void> | null = null;
 async function main(): Promise<void> {
   const runOnce = process.env.ORBIT_WORKER_ONCE === 'true' || process.argv.includes('--once');
   const intervalMs = getWorkerIntervalMs();
-  const db = openOrbitDb();
+  const dbPath = getOrbitDbPath();
+  const db = openOrbitDb(dbPath);
   const repo = new OrbitRepository(db);
 
   let consecutiveErrors = 0;
@@ -20,7 +21,7 @@ async function main(): Promise<void> {
       if (shuttingDown) return;
 
       try {
-        const report = await runOrbitWorkerPass(repo);
+        const report = await runOrbitWorkerPass(repo, undefined, { dbPathHint: dbPath });
         consecutiveErrors = 0;
         console.log(
           `[ORBIT Worker] users=${report.usersProcessed} embeddings=${report.embeddingsGenerated} purged=${report.eventsPurged} errors=${report.errors.length}`

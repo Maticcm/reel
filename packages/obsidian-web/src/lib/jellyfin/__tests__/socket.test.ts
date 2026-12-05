@@ -92,4 +92,29 @@ describe('ObsidianJellyfinSocket (BH-19)', () => {
     unsubscribe();
     socket.disconnect();
   });
+
+  it('BH-82: isolates throwing and self-unsubscribing subscribers so subsequent listeners still receive events', () => {
+    const socket = new ObsidianJellyfinSocket();
+    const receivedSecond: string[] = [];
+
+    let unsubSelf: () => void = () => {};
+    unsubSelf = socket.subscribe(() => {
+      unsubSelf();
+      throw new Error('subscriber crash');
+    });
+    const unsubSecond = socket.subscribe((msg) => {
+      receivedSecond.push(msg.MessageType);
+    });
+
+    socket.connect('https://srv-iso.test', 'tok-iso', 'dev-iso');
+    const ws = FakeWebSocket.instances[0]!;
+    ws.emitOpen();
+    ws.emitMessage({ MessageType: 'LibraryChanged' });
+    ws.emitMessage({ MessageType: 'UserDataChanged' });
+
+    expect(receivedSecond).toEqual(['LibraryChanged', 'UserDataChanged']);
+
+    unsubSecond();
+    socket.disconnect();
+  });
 });

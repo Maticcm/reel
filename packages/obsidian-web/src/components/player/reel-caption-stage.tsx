@@ -1,9 +1,17 @@
 'use client';
 
 import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import { reportUnauthorizedSession } from '@/lib/jellyfin/client';
+import { useAuthStore } from '@/store/auth-store';
 import type { ExternalSubtitleTrack } from '@/store/playback-store';
 import type { VideoAspectMode } from './player-types';
 import type { CaptionAppearance, EnvironmentContrastFlags } from '@/lib/subtitles/caption-config';
+import {
+  buildCaptionCacheKey,
+  clearReelCaptionCache,
+  readReelCaptionCache,
+  writeReelCaptionCache
+} from '@/lib/subtitles/caption-cache';
 import {
   deduplicateActiveCues,
   findActiveCues,
@@ -16,24 +24,7 @@ import {
 } from '@/lib/subtitles/video-bounds';
 import { ReelCaptionDisplay } from './reel-caption-display';
 
-// Shared parsed cue cache across rapid track switches / re-renders (bounded FIFO/LRU).
-const parsedCueCache = new Map<string, ParsedSubtitleCue[]>();
-const MAX_PARSED_CACHE_ENTRIES = 10;
-
-function writeCueCache(key: string, cues: ParsedSubtitleCue[]): void {
-  if (parsedCueCache.has(key)) {
-    parsedCueCache.delete(key);
-  }
-  parsedCueCache.set(key, cues);
-  if (parsedCueCache.size > MAX_PARSED_CACHE_ENTRIES) {
-    const oldestKey = parsedCueCache.keys().next().value;
-    if (oldestKey) parsedCueCache.delete(oldestKey);
-  }
-}
-
-export function clearReelCaptionCache(): void {
-  parsedCueCache.clear();
-}
+export { clearReelCaptionCache };
 
 function readNativeTextTrackCues(video: HTMLVideoElement): ParsedSubtitleCue[] {
   const collected: ParsedSubtitleCue[] = [];
@@ -104,7 +95,7 @@ export function ReelCaptionStage({
   const [envContrast, setEnvContrast] = useState<EnvironmentContrastFlags>({});
 
   const currentTrackKey =
-    enabled && activeTrack ? `${activeTrack.codec}:${activeTrack.url}` : '';
+    enabled && activeTrack ? buildCaptionCacheKey(activeTrack.codec, activeTrack.url) : '';
 
   const parsedCuesRef = useRef<ParsedSubtitleCue[] | null>(null);
   const fetchFailedRef = useRef(false);
@@ -186,8 +177,8 @@ export function ReelCaptionStage({
       return;
     }
 
-    const cacheKey = `${activeTrack.codec}:${activeTrack.url}`;
-    const cached = parsedCueCache.get(cacheKey);
+    const cacheKey = buildCaptionCacheKey(activeTrack.codec, activeTrack.url);
+    const cached = readReelCaptionCache(cacheKey);
     if (cached) {
       let cancelled = false;
       parsedCuesRef.current = cached;
@@ -209,12 +200,19 @@ export function ReelCaptionStage({
     const loadCues = async () => {
       try {
         const res = await fetch(activeTrack.url, { signal: controller.signal });
+        if (res.status === 401) {
+          const auth = useAuthStore.getState();
+          reportUnauthorizedSession(
+            auth.getActiveServer()?.url ?? '',
+            auth.getActiveSession()?.accessToken
+          );
+        }
         if (!res.ok) throw new Error(`Subtitle fetch failed (${res.status})`);
         const raw = await res.text();
         if (controller.signal.aborted) return;
 
         const parsed = parseSubtitleText(raw, activeTrack.codec === 'srt' ? 'srt' : 'vtt');
-        writeCueCache(cacheKey, parsed);
+        writeReelCaptionCache(cacheKey, parsed);
         parsedCuesRef.current = parsed;
 
         const video = videoRef.current;

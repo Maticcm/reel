@@ -29,6 +29,8 @@ export async function runOrbitWorkerPass(
     workerId?: string;
     embeddingBatchLimit?: number;
     config?: RankingConfig;
+    dbPathHint?: string;
+    fetchImpl?: typeof fetch;
   }
 ): Promise<WorkerPassReport> {
   const workerId = options?.workerId ?? `worker-${randomUUID().slice(0, 8)}`;
@@ -152,7 +154,12 @@ export async function runOrbitWorkerPass(
   }
 
   try {
-    await new OrbitSeerrService(repo).syncAllActiveSeerrRequests();
+    await new OrbitSeerrService(repo, options?.dbPathHint, options?.fetchImpl).syncAllActiveSeerrRequests(
+      options?.fetchImpl,
+      (err, ctx) => {
+        errors.push(`seerr:${ctx.userId}: ${err instanceof Error ? err.message : 'Seerr sync failed'}`);
+      }
+    );
   } catch (err) {
     errors.push(`seerr: ${err instanceof Error ? err.message : 'Seerr sync failed'}`);
   }

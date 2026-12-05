@@ -77,26 +77,32 @@ export class ObsidianJellyfinSocket {
           return;
         }
 
+        let parsed: JellyfinSocketMessage;
         try {
-          const parsed = JSON.parse(event.data) as JellyfinSocketMessage;
-
-          if (parsed.MessageType === 'ForceKeepAlive') {
-            const timeoutSeconds =
-              typeof parsed.Data === 'number' && parsed.Data > 2 ? parsed.Data : 30;
-            this.resetKeepAlive(Math.max(5000, Math.round((timeoutSeconds * 1000) / 2)));
-            this.send('KeepAlive');
-            return;
-          }
-
-          if (parsed.MessageType === 'KeepAlive') {
-            return;
-          }
-
-          for (const listener of this.listeners) {
-            listener(parsed);
-          }
+          parsed = JSON.parse(event.data) as JellyfinSocketMessage;
         } catch {
           // Ignore malformed frames cleanly.
+          return;
+        }
+
+        if (parsed.MessageType === 'ForceKeepAlive') {
+          const timeoutSeconds =
+            typeof parsed.Data === 'number' && parsed.Data > 2 ? parsed.Data : 30;
+          this.resetKeepAlive(Math.max(5000, Math.round((timeoutSeconds * 1000) / 2)));
+          this.send('KeepAlive');
+          return;
+        }
+
+        if (parsed.MessageType === 'KeepAlive') {
+          return;
+        }
+
+        for (const listener of Array.from(this.listeners)) {
+          try {
+            listener(parsed);
+          } catch {
+            // Isolate individual subscriber failures so remaining listeners still receive events.
+          }
         }
       });
 

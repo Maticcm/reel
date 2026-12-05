@@ -735,7 +735,10 @@ export class OrbitSeerrService {
     return updated;
   }
 
-  async syncAllActiveSeerrRequests(fetchImpl?: typeof fetch): Promise<number> {
+  async syncAllActiveSeerrRequests(
+    fetchImpl?: typeof fetch,
+    onError?: (err: unknown, context: { serverKey: string; userId: string }) => void
+  ): Promise<number> {
     const serverKeys = this.repo.getEnabledSeerrServerKeys();
     let synced = 0;
     for (const serverKey of serverKeys) {
@@ -743,20 +746,24 @@ export class OrbitSeerrService {
       for (const p of pairs) {
         const cfg = this.repo.getSeerrConfig(serverKey);
         if (!cfg.enabled) continue;
-        await this.syncUserRequests(
-          {
-            serverUrl: cfg.baseUrl,
-            serverKey,
-            serverId: '',
-            serverName: 'Jellyfin',
-            userId: p.userId,
-            username: p.userId,
-            isAdmin: false,
-            policyHash: ''
-          },
-          fetchImpl
-        );
-        synced += 1;
+        try {
+          await this.syncUserRequests(
+            {
+              serverUrl: cfg.baseUrl,
+              serverKey,
+              serverId: '',
+              serverName: 'Jellyfin',
+              userId: p.userId,
+              username: p.userId,
+              isAdmin: false,
+              policyHash: ''
+            },
+            fetchImpl
+          );
+          synced += 1;
+        } catch (err) {
+          onError?.(err, { serverKey, userId: p.userId });
+        }
       }
     }
     return synced;

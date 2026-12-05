@@ -15,6 +15,7 @@ import { RouteReadyBoundary } from '@/components/navigation/route-ready';
 import { ReelAmbientBackdrop } from '@/components/brand/reel-ambient-backdrop';
 import { PwaRegister } from '@/components/brand/pwa-register';
 import { createObsidianQueryClient, obsidianQueryKeys } from '@/lib/jellyfin/queries';
+import { clearReelCaptionCache } from '@/lib/subtitles/caption-cache';
 import { resetOrbitClientForSessionChange } from '@/orbit/client/orbit-client';
 import { obsidianSocket } from '@/lib/jellyfin/socket';
 import { subscribeToAuthRevocations, useAuthStore } from '@/store/auth-store';
@@ -111,6 +112,7 @@ export function Providers({ children }: { children: ReactNode }) {
       resetWatchlist();
       resetMusic();
       resetOrbitClientForSessionChange();
+      clearReelCaptionCache();
       useUiStore.setState({ commandSearchOpen: false, quickInfoItem: null });
       void usePlaybackStore.getState().stopPlayback(false);
       queryClient.clear();
@@ -127,6 +129,7 @@ export function Providers({ children }: { children: ReactNode }) {
       resetWatchlist();
       resetMusic();
       resetOrbitClientForSessionChange();
+      clearReelCaptionCache();
     }
   }, [
     activeServerUrl,

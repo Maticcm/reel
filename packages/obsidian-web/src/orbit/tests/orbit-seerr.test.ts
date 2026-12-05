@@ -12,6 +12,7 @@ import { OrbitRepository } from '../storage/repositories';
 import { OrbitService } from '../learning/pipeline';
 import { OrbitMemoryCache } from '../cache/memory-cache';
 import { DEFAULT_RANKING_CONFIG } from '../core/config';
+import { runOrbitWorkerPass } from '../workers/scheduler';
 import { extractDownloadProgress, mapSeerrAvailability, SeerrClient } from '../seerr/client';
 import { decryptSecret, encryptSecret } from '../seerr/crypto';
 import type { VerifiedJellyfinUser } from '../core/types';
@@ -948,5 +949,107 @@ describe('ORBIT x Seerr Integration (Opt-In, Encrypted Secrets, Deduplication, R
       );
       expect(res.status, JSON.stringify(badBody)).toBe(400);
     }
+  });
+
+  it('BH-82: worker pass forwards dbPathHint for Seerr decryption and isolates per-user Seerr sync failures', async () => {
+    const env = makeTestEnv();
+
+    // Save Seerr API key encrypted into env.dbPath directory (custom db path, not global env ORBIT_DB_PATH).
+    env.service.seerr.updateAdminConfig(env.adminUser, {
+      enabled: true,
+      baseUrl: 'http://seerr.local:5055',
+      apiKey: 'valid-seerr-secret-key',
+      allowNonAdminRequests: true
+    });
+
+    const now = Date.now();
+    for (const userId of ['user-fail', 'user-ok']) {
+      env.repo.upsertSyncState({
+        serverKey: env.adminUser.serverKey,
+        userId,
+        lastSyncAt: now,
+        lastFullSyncAt: now,
+        lastWorkerRunAt: null,
+        policyHash: `hash-${userId}`,
+        itemCount: 1,
+        status: 'ready',
+        lastError: null
+      });
+    }
+
+    env.repo.upsertSeerrRequest({
+      serverKey: env.adminUser.serverKey,
+      userId: 'user-fail',
+      mediaType: 'movie',
+      tmdbId: 9101,
+      seasonsKey: 'movie',
+      seerrRequestId: 601,
+      seerrMediaId: 701,
+      title: 'Failing User Movie',
+      seasons: [],
+      requestStatus: 'pending_approval',
+      mediaStatus: 2,
+      isDownloading: false,
+      downloadProgress: null,
+      jellyfinItemId: null,
+      isAutoRequested: false,
+      requestedAt: now,
+      updatedAt: now
+    });
+    env.repo.upsertSeerrRequest({
+      serverKey: env.adminUser.serverKey,
+      userId: 'user-ok',
+      mediaType: 'movie',
+      tmdbId: 9102,
+      seasonsKey: 'movie',
+      seerrRequestId: 602,
+      seerrMediaId: 702,
+      title: 'Healthy User Movie',
+      seasons: [],
+      requestStatus: 'pending_approval',
+      mediaStatus: 2,
+      isDownloading: false,
+      downloadProgress: null,
+      jellyfinItemId: null,
+      isAutoRequested: false,
+      requestedAt: now,
+      updatedAt: now
+    });
+
+    const origGetAccessible = env.repo.getAccessibleExternalIdIndex.bind(env.repo);
+    vi.spyOn(env.repo, 'getAccessibleExternalIdIndex').mockImplementation((sk, uid) => {
+      if (uid === 'user-fail') {
+        throw new Error('corrupt user index');
+      }
+      return origGetAccessible(sk, uid);
+    });
+
+    const workerFetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+      if (url.includes('/api/v1/request?')) {
+        const headers = init?.headers as Record<string, string> | undefined;
+        const apiKey = headers?.['X-Api-Key'] ?? headers?.['x-api-key'];
+        if (apiKey !== 'valid-seerr-secret-key') {
+          return new Response(JSON.stringify({ message: 'Forbidden' }), { status: 401 });
+        }
+        return Response.json({
+          results: [{ id: 602, status: 2, media: { status: 5 } }]
+        });
+      }
+      return env.mockFetch(input, init);
+    }) as typeof fetch;
+
+    const report = await runOrbitWorkerPass(env.repo, undefined, {
+      dbPathHint: env.dbPath,
+      fetchImpl: workerFetch
+    });
+
+    expect(report.usersProcessed).toBe(2);
+    expect(report.errors.some((e) => e.includes('seerr:user-fail: corrupt user index'))).toBe(true);
+    const updatedOk = env.repo
+      .getSeerrRequestsForUser(env.adminUser.serverKey, 'user-ok')
+      .find((r) => r.tmdbId === 9102);
+    expect(updatedOk?.mediaStatus).toBe(5);
+    expect(updatedOk?.requestStatus).toBe('approved');
   });
 });
