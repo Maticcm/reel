@@ -21,18 +21,14 @@ export class OrbitMusicService {
     options?: { forceRefresh?: boolean; fetchImpl?: typeof fetch }
   ): Promise<void> {
     const syncKey = `${user.serverKey}::${user.userId}`;
-    if (!options?.forceRefresh) {
-      const pending = this.inFlightSyncs.get(syncKey);
-      if (pending) {
-        await pending;
-        return;
-      }
-    }
+    const pending = this.inFlightSyncs.get(syncKey);
+    if (pending && !options?.forceRefresh) return pending;
 
-    let job: Promise<void> | null = null;
-    job = (async () => {
+    const runSync = async () => {
       await syncUserMusicCatalog(this.repo, user, accessToken, { fetchImpl: options?.fetchImpl });
-    })();
+    };
+    // A manual refresh performs its own scan after the preceding one settles.
+    const job = pending ? pending.then(runSync, runSync) : runSync();
     this.inFlightSyncs.set(syncKey, job);
     try {
       await job;

@@ -52,6 +52,7 @@ interface MockMusicEnv {
   url: string;
   addCatalogTrack: (track: Record<string, unknown> & { Id: string }) => void;
   setCatalogUnavailable: (unavailable: boolean) => void;
+  holdNextCatalogScan: (until: Promise<void>) => Promise<void>;
   close: () => Promise<void>;
 }
 
@@ -257,6 +258,7 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
   ];
 
   let catalogUnavailable = false;
+  let nextCatalogScan: { started: () => void; until: Promise<void> } | undefined;
   let nextPlaylistCounter = 1;
   let nextEntryCounter = 10;
 
@@ -285,9 +287,18 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
       res.end(JSON.stringify(obj));
     };
 
-    if (catalogUnavailable && /^\/Users\/[^/]+\/Items$/.test(p) &&
-      u.searchParams.get('IncludeItemTypes') === 'Audio,MusicAlbum,MusicArtist') {
+    const isCatalogScan = /^\/Users\/[^/]+\/Items$/.test(p) &&
+      u.searchParams.get('IncludeItemTypes') === 'Audio,MusicAlbum,MusicArtist';
+    if (isCatalogScan && catalogUnavailable) {
       return sendJson({ error: 'Fixture catalog unavailable' }, 503);
+    }
+    if (isCatalogScan && nextCatalogScan) {
+      const { started, until } = nextCatalogScan;
+      nextCatalogScan = undefined;
+      const snapshot = [...artists, ...albums, ...tracks];
+      started();
+      await until;
+      return sendJson({ Items: snapshot, TotalRecordCount: snapshot.length });
     }
     if (p === '/System/Info/Public') {
       return sendJson({ ServerName: 'MockMusic', Id: 'mock-music-srv', Version: '10.10.0' });
@@ -517,6 +528,11 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
   return {
     url: `http://127.0.0.1:${addr.port}`,
     setCatalogUnavailable: (unavailable) => { catalogUnavailable = unavailable; },
+    holdNextCatalogScan: (until) => {
+      const started = Promise.withResolvers<void>();
+      nextCatalogScan = { started: started.resolve, until };
+      return started.promise;
+    },
     addCatalogTrack: (track) => {
       tracks.push(track);
       allItemsById.set(track.Id, track);
@@ -572,6 +588,63 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
       expect((await refreshed.json()).itemCount).toBe(initialData.itemCount + 1);
       await expect(discovery.getByText('New Catalog Track', { exact: true })).toBeVisible();
     } finally {
+      await mock.close();
+    }
+  });
+
+  test('keeps new catalog tracks after concurrent refreshes from two tabs', async ({ context, page }) => {
+    const mock = await startMockJellyfinMusicServer();
+    const releaseScan = Promise.withResolvers<void>();
+    try {
+      await context.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music');
+      const shelfId = 'orbit-music-shelf-discover_new_music';
+      await expect(page.getByTestId(shelfId)).toBeVisible();
+
+      const secondPage = await context.newPage();
+      await secondPage.goto('/music');
+      await expect(secondPage.getByTestId(shelfId)).toBeVisible();
+
+      const started = mock.holdNextCatalogScan(releaseScan.promise);
+      const isManualRefresh = (request: { url: () => string }) => {
+        const url = new URL(request.url());
+        return url.pathname === '/api/recommendations/music' && url.searchParams.get('refresh') === '1';
+      };
+      const olderRefresh = page.waitForResponse(isManualRefresh);
+      await page.getByRole('button', { name: 'Refresh Picks' }).press('Enter');
+      await started;
+
+      mock.addCatalogTrack({
+        Id: 'concurrent-catalog-track',
+        Name: 'Concurrent Catalog Track',
+        Type: 'Audio',
+        MediaType: 'Audio',
+        DateCreated: new Date().toISOString()
+      });
+      const newerRequested = secondPage.waitForRequest(isManualRefresh);
+      const newerRefresh = secondPage.waitForResponse(isManualRefresh);
+      await secondPage.getByRole('button', { name: 'Refresh Picks' }).press('Enter');
+      await newerRequested;
+      releaseScan.resolve();
+
+      const older = await olderRefresh;
+      const newer = await newerRefresh;
+      expect(older.ok()).toBe(true);
+      expect(newer.ok()).toBe(true);
+      expect((await newer.json()).itemCount).toBe((await older.json()).itemCount + 1);
+      const newTrack = secondPage.getByTestId(shelfId).getByText('Concurrent Catalog Track', { exact: true });
+      await expect(newTrack).toBeVisible();
+      await secondPage.reload();
+      await expect(newTrack).toBeVisible();
+    } finally {
+      releaseScan.resolve();
       await mock.close();
     }
   });

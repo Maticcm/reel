@@ -294,6 +294,51 @@ describe('ORBIT Music isolated recommendation domain', () => {
     expect(albumsAfter).not.toContain('album-2');
   });
 
+  it.each([200, 503])('queues a manual catalog scan after an earlier scan returns %i', async (status) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-music-overlap-test-'));
+    tempDirs.push(dir);
+    const service = getOrbitMusicService(path.join(dir, 'orbit.sqlite'));
+    const user: VerifiedJellyfinUser = {
+      serverUrl: 'http://mock-music.local',
+      serverKey: 'srv-overlap',
+      serverId: 'srv-overlap',
+      serverName: 'MockMusic',
+      userId: 'overlap-user',
+      username: 'listener',
+      isAdmin: false,
+      policyHash: 'overlap-policy'
+    };
+    const original = makeTrack({ Id: 'original', Name: 'Original Track' });
+    const newTrack = makeTrack({ Id: 'new-track', Name: 'New Track' });
+    const reply = Promise.withResolvers<Response>();
+    const older = service.getMusicRecommendations(user, 'fixture-token', {
+      forceRefresh: true,
+      fetchImpl: () => reply.promise
+    });
+
+    let newerScans = 0;
+    const newer = service.getMusicRecommendations(user, 'fixture-token', {
+      forceRefresh: true,
+      fetchImpl: async () => {
+        newerScans++;
+        return Response.json({ Items: [original, newTrack], TotalRecordCount: 2 });
+      }
+    });
+    const newerScansBeforeReply = newerScans;
+    reply.resolve(Response.json({ Items: [original], TotalRecordCount: 1 }, { status }));
+    if (status === 503) {
+      await expect(older).rejects.toThrow('Jellyfin music catalog refresh failed.');
+    } else {
+      await expect(older).resolves.toMatchObject({ itemCount: 1 });
+    }
+    await expect(newer).resolves.toMatchObject({ itemCount: 2 });
+    expect(newerScansBeforeReply).toBe(0);
+    expect(newerScans).toBe(1);
+    expect(service.repo.getSyncState(user.serverKey, user.userId)?.itemCount).toBe(2);
+    expect(service.repo.getAccessibleMusicCatalog(user.serverKey, user.userId).map((entry) => entry.feature.itemId))
+      .toEqual(expect.arrayContaining(['original', 'new-track']));
+  });
+
   it('reports explicit catalog refresh failures and preserves the snapshot for ordinary loads', async () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'orbit-music-refresh-test-'));
     tempDirs.push(dir);
