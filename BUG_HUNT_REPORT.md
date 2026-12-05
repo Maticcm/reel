@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 48
-- **Claimed IDs** BH-A3-038
-- **Stage** Publishing
-- **Scope** Live mobile Settings category labels clip with enlarged text
-- **Reserved files** `packages/obsidian-web/src/app/settings/page.tsx`, `packages/obsidian-web/e2e/settings.spec.ts`
-- **Last updated** 2026-12-05 13:25:36 +01:00
-- **Next** Verify the GitHub push and release the category files.
+- **Cycle** Agent #3 Cycle 49
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live mobile Settings profile card text and keyboard focus at enlarged sizes
+- **Reserved files** None
+- **Last updated** 2026-12-05 13:25:57 +01:00
+- **Next** Check whether the profile card shows the username, server, and role at narrow widths.
 
 ## Executive summary
 
@@ -941,4 +941,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** All five category names and summaries fit at 200% text at 320×568, 390×844, and 568×320, and at regular text at 320×568. All five focused category centers remained hit-testable. No settings changed.
 - **Fixture verified** The focused case passed in Chromium, Firefox, and WebKit. It covers Tab through each category, Enter to open Integrations, and focus restoration via All Settings. The initial text-only patch left a Firefox focus target obscured and covered focus in short landscape on main without the compact dock. The verified branch uses the compact navigation changes through BH-A3-037. All seven Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle48-settings-categories-320-200-2.png` with `cycle48-settings-categories-after-320-200-2.png`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-038`.
+- **Status** Verified and pushed as commit d8bf8cbc5a155478a6abe038ef083755c047abd7 on branch codex/reel-agent3-bh-a3-038. GitHub returned the same commit for the branch tip immediately after the push.
