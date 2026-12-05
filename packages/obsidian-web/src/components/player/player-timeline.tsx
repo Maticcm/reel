@@ -227,7 +227,7 @@ export function PlayerTimeline({
   };
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    if (!hasKnownDuration) return;
+    if (!hasKnownDuration || event.ctrlKey || event.metaKey || event.altKey) return;
     const step = event.shiftKey ? 30 : 10;
     let nextTime: number | null = null;
 

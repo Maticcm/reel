@@ -159,7 +159,7 @@ export function Providers({ children }: { children: ReactNode }) {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         setCommandSearchOpen(true);
-      } else if (!isTyping && event.key === '/') {
+      } else if (!isTyping && !event.ctrlKey && !event.metaKey && !event.altKey && event.key === '/') {
         event.preventDefault();
         setCommandSearchOpen(true);
       }

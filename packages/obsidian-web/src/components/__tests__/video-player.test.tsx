@@ -531,4 +531,53 @@ describe('Obsidian Cinema Player', () => {
     expect(video.currentTime).toBe(110);
     expect(screen.getByText('+10s')).toBeInTheDocument();
   });
+
+  it('ignores Ctrl/Meta/Alt modified browser shortcuts on focused PlayerTimeline while keeping plain seeks (BH-65)', () => {
+    const onScrubCommit = vi.fn();
+    render(
+      <PlayerTimeline
+        currentTimeSec={120}
+        durationSec={600}
+        bufferedRanges={[{ start: 0, end: 240 }]}
+        chapters={[]}
+        segments={[]}
+        onScrubPreview={vi.fn()}
+        onScrubCommit={onScrubCommit}
+      />
+    );
+
+    const slider = screen.getByRole('slider', { name: 'Seek timeline' });
+    slider.focus();
+
+    const bubbled: Array<{ key: string; defaultPrevented: boolean }> = [];
+    const onWindowKeyDown = (event: KeyboardEvent) => {
+      bubbled.push({ key: event.key, defaultPrevented: event.defaultPrevented });
+    };
+    window.addEventListener('keydown', onWindowKeyDown);
+
+    try {
+      expect(fireEvent.keyDown(slider, { key: 'ArrowLeft', altKey: true })).toBe(true);
+      expect(fireEvent.keyDown(slider, { key: 'ArrowRight', altKey: true })).toBe(true);
+      expect(fireEvent.keyDown(slider, { key: 'ArrowLeft', ctrlKey: true })).toBe(true);
+      expect(fireEvent.keyDown(slider, { key: 'ArrowRight', metaKey: true })).toBe(true);
+      expect(fireEvent.keyDown(slider, { key: 'Home', altKey: true })).toBe(true);
+    } finally {
+      window.removeEventListener('keydown', onWindowKeyDown);
+    }
+
+    expect(onScrubCommit).not.toHaveBeenCalled();
+    expect(bubbled).toEqual([
+      { key: 'ArrowLeft', defaultPrevented: false },
+      { key: 'ArrowRight', defaultPrevented: false },
+      { key: 'ArrowLeft', defaultPrevented: false },
+      { key: 'ArrowRight', defaultPrevented: false },
+      { key: 'Home', defaultPrevented: false }
+    ]);
+
+    expect(fireEvent.keyDown(slider, { key: 'ArrowRight' })).toBe(false);
+    expect(fireEvent.keyDown(slider, { key: 'ArrowRight', shiftKey: true })).toBe(false);
+    expect(fireEvent.keyDown(slider, { key: 'Home' })).toBe(false);
+    expect(fireEvent.keyDown(slider, { key: 'End' })).toBe(false);
+    expect(onScrubCommit.mock.calls.map((call) => call[0])).toEqual([130, 150, 0, 600]);
+  });
 });
