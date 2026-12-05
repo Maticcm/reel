@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 60
-- **Claimed IDs** BH-A2-060 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 61
+- **Claimed IDs** BH-A2-061 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Concurrent manual ORBIT Music catalog scans
+- **Scope** ORBIT Music catalog snapshot consistency after a database write failure
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 13:34:48 +01:00
-- **Next** Hold an earlier catalog response while a second tab requests a refresh and check whether older results can overwrite the newer snapshot.
+- **Last updated** 2026-12-05 13:38:35 +01:00
+- **Next** Inject a failure when saving the scan metadata in an isolated database and compare the accessible catalog before and after the failed refresh.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -953,3 +953,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** Explicit scans propagate failure through the existing API error response and refresh alert. The separate manual operation retries the explicit scan and only replaces picks when it succeeds for the originating account. Ordinary reads can still use the last valid snapshot.
 - **Regression and verification** `packages/obsidian-web/src/orbit/tests/obsidian-music.test.ts` verifies the background fallback and that a failed explicit scan leaves the snapshot unchanged. `packages/obsidian-web/e2e/music.spec.ts` uses a real ORBIT endpoint backed by an isolated Jellyfin fixture and verifies two failed forced attempts, cached picks and genres, the alert, and recovery. Seventeen Chromium music cases, six focused Firefox and WebKit cases, five ORBIT Music unit tests, TypeScript, ESLint, and diff checks passed. The upstream outage was simulated locally.
 - **Status** Fix `084a426f6368940a782dbd49d8e0ae51875a929a` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 60 — BH-A2-060
+
+- **Severity** Medium. When two manual catalog rescans for the same account overlapped, an earlier response could erase tracks just added by the newer scan.
+- **Discovered** 2026-12-05 13:35 CET. Hold the first forced scan in a temporary SQLite service fixture, complete the second with two tracks, then release the older one-track reply. The repository returned only the original track. This extends BH-27, which already covered coalescing ordinary loads.
+- **Root cause** `packages/obsidian-web/src/orbit/music/service.ts` let forced scans bypass the tracked in-flight scan. Both scans could publish independently in completion order.
+- **Fix** Later manual scans wait for the preceding scan for that server and user to settle, then make their own Jellyfin catalog request. Ordinary concurrent loads still reuse the pending scan. A failed preceding scan does not block the next refresh.
+- **Regression and verification** `packages/obsidian-web/src/orbit/tests/obsidian-music.test.ts` covers successful and failed predecessors and checks the final saved snapshot. `packages/obsidian-web/e2e/music.spec.ts` uses two tabs and an isolated Jellyfin fixture to verify that the second refresh sees a new track and it survives reload. Eighteen Chromium music cases, four focused Firefox and WebKit cases, seven ORBIT Music unit tests, TypeScript, ESLint, and diff checks passed.
+- **Status** Fix `8fcb672187cec6e8c1614df8ba58e184ae010150` pushed to `origin/main` and verified by fetching the remote branch.
