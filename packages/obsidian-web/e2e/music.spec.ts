@@ -592,6 +592,49 @@ async function startMockJellyfinMusicServer(firstTrackName = 'Telemetry One'): P
 }
 
 test.describe('Obsidian Music & Persistent Audio Engine', () => {
+  test('shows the full names of artists with a shared prefix in the Related Artists grid', async ({ page }) => {
+    await page.setViewportSize({ width: 768, height: 1024 });
+    const mock = await startMockJellyfinMusicServer();
+    const names = ['Harbor Strings, North Pier Ensemble', 'Harbor Strings, South Pier Quartet'];
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.route(`${mock.url}/Artists/artist-a/Similar?**`, (route) => route.fulfill({
+        headers: { 'Access-Control-Allow-Origin': '*' },
+        json: {
+          Items: names.map((Name, index) => ({ Id: `related-${index}`, Name, Type: 'MusicArtist' })),
+          TotalRecordCount: names.length
+        }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music/artist/artist-a');
+
+      const related = page.getByRole('region', { name: 'Related Artists' });
+      await expect(related.getByRole('link')).toHaveCount(names.length);
+      for (const name of names) {
+        const label = related.getByText(name, { exact: true });
+        await expect(label).toBeVisible();
+        await label.evaluate(() => document.fonts.ready.then(() => undefined));
+        const fits = await label.evaluate((element) => {
+          const text = document.createRange();
+          text.selectNodeContents(element);
+          const box = element.getBoundingClientRect();
+          return Array.from(text.getClientRects()).every(({ left, right, bottom }) =>
+            left >= box.left - 1 && right <= box.right + 1 && bottom <= box.bottom + 1
+          );
+        });
+        expect(fits).toBe(true);
+      }
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('exposes the Related Artists link name once when the portrait is present', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     const mock = await startMockJellyfinMusicServer();

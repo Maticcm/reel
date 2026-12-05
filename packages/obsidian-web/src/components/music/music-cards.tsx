@@ -200,7 +200,7 @@ export function MusicArtistCard({ artist }: { artist: BaseItemDto; reason?: stri
       </div>
 
       <div className="min-w-0 w-full">
-        <p className="truncate text-sm font-semibold text-text-primary transition-colors group-hover:text-accent">
+        <p className="text-sm font-semibold text-text-primary [overflow-wrap:anywhere] transition-colors group-hover:text-accent">
           {artist.Name ?? 'Unknown Artist'}
         </p>
         <p className="truncate text-xs text-text-muted">Artist</p>

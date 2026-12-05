@@ -1150,3 +1150,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The test failed on the duplicated name before the change and passed in Chromium, Firefox, and WebKit afterward. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/music/music-cards.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle31-related-artist-320.png` and `cycle31-after-related-artist-320.png` in the Agent #3 evidence directory.
 - **Status** Verified and pushed as commit 181b5bf8376bed3eabf42f33eefde4740e90965b on branch codex/reel-agent3-bh-a3-023. GitHub returned the same commit for the branch tip immediately after the push.
+
+### BH-A3-024 | Keep Related Artists names distinguishable
+
+- **Severity** Medium. In live Related Artists at 768×1024, 9 of 12 labels showed ellipses, and distinct cards with the same leading name were indistinguishable before navigation.
+- **Cause and fix** A single-line truncation rule hid the distinguishing parts of long names. The shared artist card now lets names wrap, including long unbroken words.
+- **Live verified** The 12 cards fit at each checked viewport from 320×568 to 3440×1440, with zero measured name or horizontal page overflow. The artwork grid kept its aligned columns. Live recommendations can vary across requests.
+- **Fixture verified** Two fixed artist names with the same prefix failed the text-fit check before the patch and passed in Chromium, Firefox, and WebKit afterward. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/music/music-cards.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle32-artist-names-768.png` and `cycle32-after-artist-names-768.png` in the Agent #3 evidence directory.
+- **Status** Verified and pushed as commit 87f5e748280e20008db59d189071bca6525eeaae on branch codex/reel-agent3-bh-a3-024. GitHub returned the same commit for the branch tip immediately after the push.
