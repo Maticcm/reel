@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 49
-- **Claimed IDs** BH-A3-039
-- **Stage** Publishing
-- **Scope** Live mobile Settings profile card hides identity text at enlarged sizes
-- **Reserved files** `packages/obsidian-web/src/app/settings/page.tsx`, `packages/obsidian-web/e2e/settings.spec.ts`
-- **Last updated** 2026-12-05 13:28:45 +01:00
-- **Next** Verify the GitHub push and release the profile files.
+- **Cycle** Agent #3 Cycle 50
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live Account details reflow at enlarged text
+- **Reserved files** None
+- **Last updated** 2026-12-05 13:29:03 +01:00
+- **Next** Check whether the Account page shows the server identity and action labels without overflow.
 
 ## Executive summary
 
@@ -955,4 +955,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Both identity lines rendered without clipping at 320×568, 390×844, and 568×320 with enlarged text and at 320×568 with regular text. The 320×568 enlarged card gave its identity lines 218 px. At every size the profile opened Account and regained focus through All Settings. No settings changed.
 - **Fixture verified** The server-and-role element had no visible width before the patch. The focused case and adjacent category regression passed in Chromium, Firefox, and WebKit. All eight Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle49-settings-profile-320-200.png` and `cycle49-settings-profile-after-320-200.png`. The branch builds on the category reflow in BH-A3-038.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-039`.
+- **Status** Verified and pushed as commit fb63c30ed712b7ad34adb3309c437aa9bf978359 on branch codex/reel-agent3-bh-a3-039. GitHub returned the same commit for the branch tip immediately after the push.
