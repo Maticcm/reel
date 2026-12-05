@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 51
-- **Claimed IDs** BH-A2-051 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 52
+- **Claimed IDs** BH-A2-052 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Delayed mix response and newer music playback selections
+- **Scope** Track menu Instant Mix feedback and source track retention
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 13:03:14 +01:00
-- **Next** Hold an Instant Mix response in the local browser fixture, start a different track, and see which selection plays when the response arrives.
+- **Last updated** 2026-12-05 13:07:41 +01:00
+- **Next** Verify what the track menu does when an authenticated mix response contains no recommendations.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -873,3 +873,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** `packages/obsidian-web/src/app/music/artist/[id]/page.tsx` and `packages/obsidian-web/src/app/music/album/[id]/page.tsx` show a specific informational notification through the existing polite announcement region and return before touching the queue.
 - **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies the visible and announced messages, button focus, the current paused track, and unchanged two-track queue order. Ten Chromium music cases, the focused Firefox and WebKit cases, five supporting unit tests, TypeScript, ESLint, and diff checks passed. Both authenticated Chromium probes reported feedback and zero playback requests with the injected empty data.
 - **Status** Fix `85e05531a4f26840b784ed79bb5cd466d51555f7` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 51 — BH-A2-051
+
+- **Severity** Medium. A late mix could interrupt newer track playback and replace the queue.
+- **Discovered** 2026-12-05 13:03 CET. Hold a mix request in a local browser fixture, play Submerged Mirror, and release the mix. Album Instant Mix, Artist Radio, and the track menu each switched to Telemetry One after the newer selection.
+- **Root cause** Each entry point independently applied the queue when its request completed, with no check for a newer playback command.
+- **Fix** `packages/obsidian-web/src/store/music-player-store.ts` owns pending mix results and invalidates them on newer mixes, explicit playback commands, clearing the queue, and account changes. Automatic track advancement keeps a pending mix valid. The album, artist, and track menu use the same guarded action.
+- **Regression and verification** The music browser test covers all three entry points. The player-store tests cover out-of-order mixes, stale and current errors, pause, manual advance, queue clearing, account reset, and automatic advance. Eleven Chromium music cases, four focused Firefox and WebKit cases, 27 unit tests, TypeScript, ESLint, and diff checks passed. In an authenticated Chromium check, a delayed real 25-track album mix did not reopen the locally cleared queue and emitted zero playback reports.
+- **Status** Fix `ef524d77ddbe74226533c625017e1955c0e40606` pushed to `origin/main` and verified by fetching the remote branch.
