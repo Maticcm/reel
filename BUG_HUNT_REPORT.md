@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 41
-- **Claimed IDs** BH-A2-041 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 42
+- **Claimed IDs** BH-A2-042 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Keyboard focus when returning to a live series episode list
+- **Scope** Keyboard focus after removing a recent search
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:29:32 +01:00
-- **Next** Open a live episode using its keyboard link, then check whether Back restores selection, scroll, and focus.
+- **Last updated** 2026-12-05 12:33:14 +01:00
+- **Next** Populate recent searches in an isolated browser, remove one by keyboard, and check where focus moves.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -783,3 +783,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/orbit/client/orbit-client.ts` and `packages/obsidian-web/e2e/reel-media-pages.spec.ts`.
 - **Verification** Both malformed response fixtures failed before the patch. In Chromium connected to live Jellyfin, a malformed optional response reached the route error boundary before the fix. Afterward the browser fault triggered 16 real fallback recommendations, and the details and action menu remained usable when the fallback also failed. All 24 Chromium media detail cases and all four focused Firefox and WebKit checks passed. Ten supporting unit tests, TypeScript, targeted ESLint, and diff checks passed. The malformed response was supplied only by the test browser.
 - **GitHub** Fix `6f67f27e9e325c1803dfdaff0e03b13717a39612` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 41 — BH-A2-041
+
+- **Severity** P2. Reproduced 2026-12-05 CET.
+- **Reproduction and cause** Open an episode with the keyboard from the scrolled episode list in Season 2, then use Back. In the live browser, Reel returned to the selected season and restored the 1,162 px scroll position, but focus was lost because the episode links did not opt into history focus restoration.
+- **Fix** Give each episode artwork and title link a distinct focus key so Back restores the exact entry point even when both links share a destination.
+- **Modified files** `packages/obsidian-web/src/components/media/detail/episode-list.tsx` and `packages/obsidian-web/e2e/reel-media-pages.spec.ts`.
+- **Verification** The live browser probe and fixture reproduced lost focus before the fix. Live Chromium restored focus, the season query, and scroll. The Chromium media detail suite passed 25/25, and focused Firefox and WebKit fixtures restored both links and the selected season. TypeScript, targeted ESLint, and diff checks passed. No playback was started.
+- **GitHub** Fix `8cea103fab508ac78981f0c7eeb97881de75989b` pushed to `origin/main` and verified by fetching the remote branch.
