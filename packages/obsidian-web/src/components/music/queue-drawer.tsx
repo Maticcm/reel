@@ -85,6 +85,8 @@ export function MusicQueueDrawer() {
               keyCounts.set(baseId, occ + 1);
               const stableKey = `${baseId}#${occ}`;
               const active = idx === currentIndex;
+              const canMoveUp = idx > 0;
+              const canMoveDown = idx < queue.length - 1;
               const art = getItemImageUrl(server?.url, session?.accessToken, track, undefined, {
                 maxWidth: 256
               });
@@ -133,22 +135,28 @@ export function MusicQueueDrawer() {
                       size="icon"
                       type="button"
                       aria-label={`Move ${track.Name} up`}
-                      disabled={idx === 0}
-                      onClick={() => reorderQueue(idx, idx - 1)}
-                      className="rounded text-text-muted hover:text-text-primary disabled:opacity-30"
+                      aria-disabled={!canMoveUp}
+                      tabIndex={canMoveUp ? undefined : -1}
+                      onClick={() => {
+                        if (canMoveUp) reorderQueue(idx, idx - 1);
+                      }}
+                      className="group rounded text-text-muted hover:text-text-primary"
                     >
-                      <ArrowUp className="size-3.5" aria-hidden="true" />
+                      <ArrowUp className="size-3.5 group-aria-disabled:opacity-30" aria-hidden="true" />
                     </Button>
                     <Button
                       variant="ghost"
                       size="icon"
                       type="button"
                       aria-label={`Move ${track.Name} down`}
-                      disabled={idx === queue.length - 1}
-                      onClick={() => reorderQueue(idx, idx + 1)}
-                      className="rounded text-text-muted hover:text-text-primary disabled:opacity-30"
+                      aria-disabled={!canMoveDown}
+                      tabIndex={canMoveDown ? undefined : -1}
+                      onClick={() => {
+                        if (canMoveDown) reorderQueue(idx, idx + 1);
+                      }}
+                      className="group rounded text-text-muted hover:text-text-primary"
                     >
-                      <ArrowDown className="size-3.5" aria-hidden="true" />
+                      <ArrowDown className="size-3.5 group-aria-disabled:opacity-30" aria-hidden="true" />
                     </Button>
                     <Button
                       variant="ghost"

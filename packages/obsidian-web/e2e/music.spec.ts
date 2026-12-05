@@ -504,6 +504,66 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
 }
 
 test.describe('Obsidian Music & Persistent Audio Engine', () => {
+  test('keeps focus at queue reorder boundaries and restores the paused order', async ({ page }) => {
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music/album/album-double');
+
+      for (const track of ['Telemetry One', 'Submerged Mirror', 'Midnight Encore (Live)']) {
+        await page.getByRole('button', { name: `More actions for ${track}`, exact: true }).click();
+        await page.getByRole('menuitem', { name: 'Add to Queue', exact: true }).click();
+      }
+      const mini = page.getByTestId('music-mini-player');
+      const queue = page.getByRole('dialog', { name: 'Up Next Queue' });
+      const openQueue = mini.getByRole('button', { name: 'Open music queue' });
+      await openQueue.click();
+      const names = () => queue.evaluate((panel) =>
+        Array.from(panel.querySelectorAll('button[aria-label^="Play "][aria-label$=" from queue"]'),
+          (button) => button.getAttribute('aria-label'))
+      );
+      const verifyBoundary = async (direction: string) => {
+        const move = queue.getByRole('button', { name: direction, exact: true });
+        await move.press('Enter');
+        await expect(move).toBeDisabled();
+        const focusStayed = await move.evaluate(async (button) => {
+          for (let frame = 0; frame < 12; frame++) {
+            await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+            if (document.activeElement !== button) return false;
+          }
+          return true;
+        });
+        expect(focusStayed).toBe(true);
+        const order = await names();
+        await page.keyboard.press('Enter');
+        expect(await names()).toEqual(order);
+      };
+      await verifyBoundary('Move Submerged Mirror up');
+      await verifyBoundary('Move Telemetry One down');
+      const reordered = [
+        'Play Submerged Mirror from queue',
+        'Play Midnight Encore (Live) from queue',
+        'Play Telemetry One from queue'
+      ];
+      expect(await names()).toEqual(reordered);
+
+      await page.reload();
+      await expect(mini.getByRole('button', { name: 'Play music', exact: true })).toBeVisible();
+      await expect(mini.getByText('Telemetry One', { exact: true })).toBeVisible();
+      await openQueue.click();
+      await expect.poll(names).toEqual(reordered);
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('recovers a playlist after a temporary Jellyfin failure', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     let playlistUnavailable = true;
