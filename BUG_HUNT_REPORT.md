@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 34
-- **Claimed IDs** BH-A3-026
-- **Stage** Verified and preparing the GitHub push
-- **Scope** Featured controls update ahead of the visible slide title
-- **Reserved files** packages/obsidian-web/src/components/media/hero-billboard.tsx, packages/obsidian-web/e2e/obsidian.spec.ts
-- **Last updated** 2026-12-05 12:24:51 +01:00
-- **Next** Push the independently verified fix and update its report entry.
+- **Cycle** Agent #3 Cycle 35
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live Featured rotation while hovering an action
+- **Reserved files** None
+- **Last updated** 2026-12-05 12:25:12 +01:00
+- **Next** Check whether a hovered More info destination remains stable through the normal rotation interval.
 
 ## Executive summary
 
@@ -773,4 +773,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Chromium captured zero mismatched frames for manual transitions at 568×320 in standard and reduced motion and at 1440×900 in standard motion. No playback or account changes occurred.
 - **Fixture verified** The DOM observer caught the mismatch before the patch and verified the title, Play, More info, and My List action labels after the patch in Chromium, Firefox, and WebKit. Two Chromium fixture tests passed. The opt-in runtime case skipped, with live data checked by the separate probe. Targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/media/hero-billboard.tsx` and `packages/obsidian-web/e2e/obsidian.spec.ts`. Agent #3 evidence includes `BH-A3-026-before` and `cycle34-after-featured-settled-568-no-preference.png`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-026`.
+- **Status** Verified and pushed as commit 31e9d7c8e831aefd8879c5d2a1743cb225fdd324 on branch codex/reel-agent3-bh-a3-026. GitHub returned the same commit for the branch tip immediately after the push.
