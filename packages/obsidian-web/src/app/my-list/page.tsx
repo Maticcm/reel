@@ -130,7 +130,7 @@ export default function MyListPage() {
           <p className="mt-1.5 text-sm text-text-secondary">
             Add movies or series from anywhere in Reel to keep a personal queue ready to watch.
           </p>
-          <div className="mt-6 flex justify-center gap-3">
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Button asChild>
               <Link href="/movies">Browse Movies</Link>
             </Button>

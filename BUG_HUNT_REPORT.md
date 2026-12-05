@@ -1015,3 +1015,14 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The new browser case reproduced 717 CSS px of heading overflow at 320 px before the change. All four Music Playwright tests, targeted ESLint, TypeScript, and Git whitespace checks passed.
 - **Evidence** Compare `live-cycle13-now-playing-320.png` and `live-cycle13-after-now-playing-320.png` in the local Agent #3 evidence folder.
 - **Status** Verified and pushed as commit 584b4308284790ac7fd21b2241af8a2fbe1c792a on branch codex/reel-agent3-bh-a3-013. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 14 — BH-A3-014
+
+- **Severity and surface** P3, empty collection cards at 320 px. Confirmed December 4, 2026 at 23:15 CET.
+- **Live reproduction** Open My List at 320 × 568. With a collection empty, scroll the Browse Movies and Browse Series actions into view. Both buttons extend outside the card. Favorites and Continue Watching showed the same behavior when empty.
+- **Cause and fix** The shared empty-state row forced both buttons onto one line inside the padded panel. Allow the row to wrap when there is insufficient width.
+- **Files** `packages/obsidian-web/src/app/my-list/page.tsx` and `packages/obsidian-web/e2e/my-list.spec.ts`.
+- **Live verified** The empty cards on all three tabs contained both buttons at 320 × 568, 390 × 844, 568 × 320, and 1440 × 900. The actions stacked when space was tight and remained side by side at the landscape and desktop sizes. The live test account collections were empty and no account data changed.
+- **Fixture verified** The browser regression measured 7.875 CSS px of card overflow before the change. All three My List Playwright tests, targeted ESLint, TypeScript, and Git whitespace checks passed.
+- **Evidence** Compare `live-cycle14-320-my-list.png` and `live-cycle14-after-320-my-list.png` in the local Agent #3 evidence folder.
+- **Status** Verified and pushed as commit b3b1cb28e0b0b29af8c94048596ee9f3a40686a0 on branch codex/reel-agent3-bh-a3-014. GitHub returned the same commit for the branch tip immediately after the push.
