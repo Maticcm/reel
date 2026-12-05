@@ -40,10 +40,10 @@
 - **Cycle** Agent #3 Cycle 47
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Live Playback quality selector option layout with enlarged text
+- **Scope** Live Playback quality selector clips focused options with enlarged text
 - **Reserved files** None
-- **Last updated** 2026-12-05 13:14:16 +01:00
-- **Next** Check whether the option menu fits, the final option is visible under keyboard focus, and Escape restores focus.
+- **Last updated** 2026-12-05 13:15:23 +01:00
+- **Next** Compare scroll affordances that leave enough room for the focused option without removing keyboard or touch scrolling.
 
 ## Executive summary
 
@@ -914,3 +914,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** My List and Settings passed nine Chromium cases, with the opt-in live write audit skipped. The focused case passed in Firefox and WebKit. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Evidence** Compare `cycle46-settings-dock-422-195.png` with `cycle46-settings-after-422-195.png`. The topic branch builds on BH-A3-035 for the compact dock.
 - **Status** Verified and pushed as commit 15d0aa96f8470e7f73f3412ce4a9e5b41db33fcf on branch codex/reel-agent3-bh-a3-036. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 47 | Playback quality option clips after keyboard navigation
+
+- **Live reproduced** With a 200% root font, opening Maximum streaming quality and pressing End focused the final option, but the row was clipped at all five tested viewport sizes. At 720×450 the menu fit the viewport, yet two 56 px scroll buttons left 39 px of vertical room for the 88 px option. At 568×320 the option scrollport had just 8 px of height. Escape returned focus at every size and no setting changed.
+- **Evidence** Agent #3 evidence includes `cycle47-quality-options-measured-720-450.png` and `cycle47-quality-options-measured-568-320.png`.
