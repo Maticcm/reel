@@ -190,11 +190,34 @@ test('movie action menu fits narrow viewports with enlarged text', async ({ page
         rect.left >= menuBounds.left && rect.right <= menuBounds.right
       );
     })).toBe(true);
-    if (viewport.height >= 320) await expect(items.last()).toBeInViewport({ ratio: 0.97 });
+    await expect(items.last()).toBeInViewport({ ratio: 0.97 });
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
     await expect(trigger).toBeFocused();
   }
+});
+
+test('an open movie action menu keeps its focused item visible when the viewport gets shorter', async ({
+  page
+}) => {
+  await page.setViewportSize({ width: 422, height: 450 });
+  await installMediaFixture(page);
+  await visitDetail(page, '/item/film');
+  await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+  const trigger = page.getByTestId('media-actions').getByRole('button', { name: 'More actions' });
+  await trigger.press('Enter');
+  const menu = page.getByRole('menu');
+  const last = menu.getByRole('menuitem').last();
+  await page.keyboard.press('End');
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 0.97 });
+
+  await page.setViewportSize({ width: 422, height: 195 });
+  await expect(last).toBeFocused();
+  await expect(last).toBeInViewport({ ratio: 0.97 });
+  await page.keyboard.press('Escape');
+  await expect(trigger).toBeFocused();
 });
 
 test('movie resume, progress, version persistence, and player source handoff', async ({ page }) => {

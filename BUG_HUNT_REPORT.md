@@ -38,12 +38,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 42
-- **Claimed IDs** None
-- **Stage** Investigating
-- **Scope** Live detail menu height with enlarged text in Firefox and WebKit
-- **Reserved files** None
-- **Last updated** 2026-12-05 12:51:36 +01:00
-- **Next** Compare placements that can fit a full menu item at 422×195 with enlarged text.
+- **Claimed IDs** BH-A3-032
+- **Stage** Publishing
+- **Scope** Live More actions menu height with enlarged text
+- **Reserved files** `packages/obsidian-web/src/components/media/detail/media-actions.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
+- **Last updated** 2026-12-05 12:58:34 +01:00
+- **Next** Verify the GitHub push and release the detail menu files.
 
 ## Executive summary
 
@@ -834,3 +834,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live verified** At 422 px wide, the 112 px final item exceeded the Firefox and WebKit menu scrollport at every tested height from 195 through 320 px. Firefox exposed 45 to 107 px and WebKit exposed 35 to 97 px. The menu fit horizontally and Escape restored focus in every case. The Firefox check at 100% text passed at 422×195, 568×220, and 640×200. No live menu actions were executed.
 - **Evidence** Agent #3 evidence includes `cycle42-movie-menu-firefox-422-320.png` and `cycle42-movie-menu-webkit-422-195.png`.
+
+### BH-A3-032 | Keep detail menu items readable in short viewports
+
+- **Severity** Medium. With 200% root text size at 422 px wide and 195 to 320 px high, the final focused movie action was taller than the Firefox and WebKit menu scrollport. At 422×195 the scrollport showed 45 px in Firefox and 35 px in WebKit against a 112 px row.
+- **Fix** When a row cannot fit above or below the More actions trigger and there is enough room beside it, use a side placement with the available vertical space. As the menu resizes, scroll the focused item within the menu to keep it visible. The menu continues to use its original positioning when rows fit.
+- **Live verified** At 200% root text size in Firefox and WebKit, the final focused item was visible at all five tested heights from 195 to 320 px at 422 px wide. The 195 px viewport had a 161 px menu scrollport. Escape restored focus without executing a live action. An earlier headless WebKit probe occasionally opened the menu offscreen when pressing Enter on a trigger without first bringing it onscreen. The repeat brought the trigger into view before activating it.
+- **Fixture verified** Before the fix, only 41% of the final item was visible in the Firefox case. The opening and resize-while-open regressions passed in Chromium, Firefox, and WebKit. All 27 Chromium media-detail cases, targeted ESLint, TypeScript, production build, and staged whitespace checks passed.
+- **Evidence** Compare `cycle42-movie-menu-webkit-422-195.png` with `cycle42-movie-menu-after-webkit-422-195.png`. The topic branch builds on BH-A3-031 for the width fix.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-032`.

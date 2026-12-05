@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Bookmark, Check, EyeOff, Heart, Info, MoreHorizontal, Plus, ThumbsUp } from 'lucide-react';
@@ -20,6 +20,9 @@ import { useUiStore } from '@/store/ui-store';
 import { LocalTrailers } from './local-trailers';
 import { withUserData, safeTrailerUrl } from '@/lib/jellyfin/media-detail';
 
+const menuCollisionPadding = 16;
+const menuSideOffset = 10;
+
 export function MediaActions({
   item,
   orbitTargetId,
@@ -38,6 +41,47 @@ export function MediaActions({
   const openQuickInfo = useUiStore((state) => state.openQuickInfo);
   const [busy, setBusy] = useState<string | null>(null);
   const busyRef = useRef(false);
+  const menuTrigger = useRef<HTMLButtonElement>(null);
+  const [menuSide, setMenuSide] = useState<'bottom' | 'left' | 'right'>('bottom');
+  const besideTrigger = menuSide !== 'bottom';
+  const observeMenu = useCallback((menu: HTMLDivElement | null) => {
+    if (!menu) return;
+
+    const observer = new ResizeObserver(() => {
+      const trigger = menuTrigger.current;
+      if (!trigger || !menu.clientHeight) return;
+
+      const placedVertically = menu.dataset.side === 'top' || menu.dataset.side === 'bottom';
+      const hasClippedItem = Array.from(menu.querySelectorAll<HTMLElement>('[role="menuitem"]'))
+        .some((item) => item.offsetHeight > menu.clientHeight);
+      if (placedVertically && hasClippedItem) {
+        const viewport = window.visualViewport;
+        const bounds = trigger.getBoundingClientRect();
+        const left = bounds.left - (viewport?.offsetLeft ?? 0);
+        const right = (viewport?.width ?? window.innerWidth) - (bounds.width + left);
+        const rootFontSize = parseFloat(getComputedStyle(document.documentElement).fontSize);
+        const sideRoom = Math.max(left, right) - menuCollisionPadding - menuSideOffset;
+        // A narrow side panel can wrap labels into even taller rows.
+        if (sideRoom >= 8 * rootFontSize) {
+          setMenuSide(right >= left ? 'right' : 'left');
+          return;
+        }
+      }
+
+      const focused = document.activeElement;
+      if (focused instanceof HTMLElement && focused.matches('[role="menuitem"]') && menu.contains(focused)) {
+        const itemBounds = focused.getBoundingClientRect();
+        const visibleTop = menu.getBoundingClientRect().top + menu.clientTop;
+        const visibleBottom = visibleTop + menu.clientHeight;
+        const clippedTop = itemBounds.top - visibleTop;
+        const clippedBottom = itemBounds.bottom - visibleBottom;
+        if (clippedTop < 0) menu.scrollTop += clippedTop;
+        else if (clippedBottom > 0) menu.scrollTop += clippedBottom;
+      }
+    });
+    observer.observe(menu);
+    return () => observer.disconnect();
+  }, []);
   const effective = withUserData(item, override);
   const resolvedOrbitTargetId =
     orbitTargetId !== undefined
@@ -141,13 +185,21 @@ export function MediaActions({
         </Button>
       )}
       {!trailer && (item.LocalTrailerCount ?? 0) > 0 && <LocalTrailers item={item} />}
-      <DropdownMenu>
+      <DropdownMenu onOpenChange={(open) => { if (open) setMenuSide('bottom'); }}>
         <DropdownMenuTrigger asChild>
-          <Button variant="icon" size="icon" aria-label="More actions">
+          <Button ref={menuTrigger} variant="icon" size="icon" aria-label="More actions">
             <MoreHorizontal className="size-5" aria-hidden="true" />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent>
+        <DropdownMenuContent
+          ref={observeMenu}
+          side={menuSide}
+          sideOffset={menuSideOffset}
+          collisionPadding={menuCollisionPadding}
+          align={besideTrigger ? 'center' : 'end'}
+          sticky={besideTrigger ? 'always' : 'partial'}
+          style={besideTrigger ? { maxHeight: 'var(--radix-dropdown-menu-content-available-height)' } : undefined}
+        >
           <DropdownMenuItem
             disabled={Boolean(busy)}
             onSelect={() => void perform('played', () => togglePlayed(effective))}
