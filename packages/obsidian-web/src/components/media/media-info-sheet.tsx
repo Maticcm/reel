@@ -36,9 +36,9 @@ export function MediaInfoSheet() {
 
   return (
     <Sheet open={Boolean(item)} onOpenChange={(open) => !open && close()}>
-      <SheetContent side="right">
-        <SheetTitle>{item?.Name ?? 'Media specifications'}</SheetTitle>
-        <SheetDescription>
+      <SheetContent side="right" className="px-[min(1.5rem,5vw)] wrap-anywhere">
+        <SheetTitle className="pr-14">{item?.Name ?? 'Media specifications'}</SheetTitle>
+        <SheetDescription className="pr-14">
           {[item?.Type, item?.ProductionYear, formatRuntime(item?.RunTimeTicks)]
             .filter(Boolean)
             .join(' · ')}
@@ -46,9 +46,9 @@ export function MediaInfoSheet() {
 
         {item ? (
           <div className="mt-6 space-y-6 text-sm tabular-nums">
-            <section className="space-y-2 rounded-[var(--radius-card)] border border-white/10 bg-white/[0.03] p-4">
+            <section className="space-y-2 rounded-[var(--radius-card)] border border-white/10 bg-white/[0.03] p-[min(1rem,4vw)]">
               <h3 className="text-xs font-semibold text-text-secondary">Container</h3>
-              <dl className="grid grid-cols-2 gap-y-2 text-xs">
+              <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs">
                 <dt className="text-text-muted">Format</dt>
                 <dd className="text-right font-medium text-text-primary uppercase">
                   {source?.Container ?? item.Container ?? '—'}
@@ -65,7 +65,7 @@ export function MediaInfoSheet() {
             </section>
 
             {videoStreams.length > 0 ? (
-              <section className="space-y-2 rounded-[var(--radius-card)] border border-white/10 bg-white/[0.03] p-4">
+              <section className="space-y-2 rounded-[var(--radius-card)] border border-white/10 bg-white/[0.03] p-[min(1rem,4vw)]">
                 <h3 className="text-xs font-semibold text-text-secondary">Video tracks</h3>
                 {videoStreams.map((stream, i) => (
                   <div key={stream.Index ?? i} className="space-y-1 text-xs">
@@ -88,17 +88,17 @@ export function MediaInfoSheet() {
             ) : null}
 
             {audioStreams.length > 0 ? (
-              <section className="space-y-2 rounded-[var(--radius-card)] border border-white/10 bg-white/[0.03] p-4">
+              <section className="space-y-2 rounded-[var(--radius-card)] border border-white/10 bg-white/[0.03] p-[min(1rem,4vw)]">
                 <h3 className="text-xs font-semibold text-text-secondary">
                   Audio tracks ({audioStreams.length})
                 </h3>
                 <ul className="space-y-2 text-xs">
                   {audioStreams.map((stream, i) => (
-                    <li key={stream.Index ?? i} className="flex items-start justify-between gap-3">
+                    <li key={stream.Index ?? i} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
                       <span className="text-text-primary">
                         {stream.DisplayTitle || stream.Language?.toUpperCase() || `Track ${i + 1}`}
                       </span>
-                      <span className="shrink-0 text-text-muted uppercase">
+                      <span className="text-text-muted uppercase">
                         {[stream.Codec, stream.ChannelLayout].filter(Boolean).join(' · ')}
                       </span>
                     </li>
@@ -108,17 +108,17 @@ export function MediaInfoSheet() {
             ) : null}
 
             {subtitleStreams.length > 0 ? (
-              <section className="space-y-2 rounded-[var(--radius-card)] border border-white/10 bg-white/[0.03] p-4">
+              <section className="space-y-2 rounded-[var(--radius-card)] border border-white/10 bg-white/[0.03] p-[min(1rem,4vw)]">
                 <h3 className="text-xs font-semibold text-text-secondary">
                   Subtitles ({subtitleStreams.length})
                 </h3>
                 <ul className="space-y-1.5 text-xs">
                   {subtitleStreams.map((stream, i) => (
-                    <li key={stream.Index ?? i} className="flex items-center justify-between gap-3">
-                      <span className="truncate text-text-primary">
+                    <li key={stream.Index ?? i} className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                      <span className="text-text-primary">
                         {stream.DisplayTitle || stream.Language?.toUpperCase() || `Subtitle ${i + 1}`}
                       </span>
-                      <span className="shrink-0 text-text-muted uppercase">
+                      <span className="text-text-muted uppercase">
                         {stream.Codec ?? 'Text'}
                       </span>
                     </li>

@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 43
+- **Claimed IDs** BH-A3-033
+- **Stage** Publishing
+- **Scope** Live Technical file specifications sheet clips metadata with enlarged text
+- **Reserved files** `packages/obsidian-web/src/components/media/media-info-sheet.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
+- **Last updated** 2026-12-05 13:02:39 +01:00
+- **Next** Verify the GitHub push and release the technical sheet files.
 
 ## Executive summary
 
@@ -864,3 +864,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** `packages/obsidian-web/src/components/music/music-overview.tsx` shares the native disclosure between the album and artist pages. Album pages expose the full text through Album notes when an overview exists.
 - **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies Tab into Album notes, Enter to reveal all text, Space to close, and Tab onward to Play Album. It also checks the track list and that albums without overviews have no empty disclosure. Nine Chromium music cases, four focused Firefox and WebKit cases, five supporting unit tests, TypeScript, ESLint, and diff checks passed. An authenticated Chromium probe exposed synthetic notes added to one real album response in the test browser and verified the full text and focus order.
 - **Status** Fix `84ef99ea9bee112d77066eef16e3d05ae9269932` pushed to `origin/main` and verified by fetching the remote branch.
+
+### BH-A3-033 | Read the full technical specifications at enlarged text sizes
+
+- **Severity** Medium. With a 200% root font at 320×568, the Technical file specifications sheet overflowed horizontally by 53 px and clipped 26 of 27 track labels. The sheet's outer bounds still fit the viewport.
+- **Fix** Limit side padding at narrow widths, reserve space for the close button, allow container values and track text to wrap, and let codec and channel details flow onto their own line when needed.
+- **Live verified** Chromium showed zero horizontal overflow or clipped track labels at 320×568, 568×320, 422×195, and 720×450. Firefox and WebKit passed the same checks at 320×568 and 422×195. The last track was reachable by scrolling and Escape restored focus to More actions. No account data changed.
+- **Fixture verified** The regression originally measured 251 px of horizontal overflow. It now passes in Chromium, Firefox, and WebKit. All 26 Chromium media-detail cases, targeted ESLint, TypeScript, production build, and staged whitespace checks passed.
+- **Evidence** Compare `cycle43-technical-sheet-settled-320.png`, `cycle43-technical-sheet-after-320.png`, and `cycle43-technical-sheet-last-320.png` in the Agent #3 evidence directory.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-033`.
