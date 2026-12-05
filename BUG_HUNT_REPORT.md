@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 54
-- **Claimed IDs** BH-A2-054 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 55
+- **Claimed IDs** BH-A2-055 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Artist Popular Songs disclosure accessibility
+- **Scope** Add to Playlist keyboard focus after a list retry
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 13:13:41 +01:00
-- **Next** Open a live artist with more than eight tracks and verify the Popular Songs control exposes its collapsed and expanded states.
+- **Last updated** 2026-12-05 13:16:34 +01:00
+- **Next** Inject a temporary playlist-list error in the browser, retry with Enter, and see where focus moves after recovery.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -899,3 +899,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Coverage** `packages/obsidian-web/e2e/music.spec.ts` now asserts the encoded link, displayed label, outgoing filter, and matching song before and after reload for both cases. The fixture retains the existing Biography keyboard focus order.
 - **Verification** Twelve Chromium music cases, four focused Firefox and WebKit cases, four supporting unit tests, TypeScript, ESLint, and diff checks passed. In an authenticated Chromium check, one of 18 visible live genre links matched the punctuation or non-ASCII filter and preserved its exact label and Jellyfin request after navigation and reload.
 - **Status** Regression coverage commit `7d4f40c05b3177b07b2de3ffceaa01cb96ff8387` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 54 — BH-A2-054
+
+- **Severity** Medium, accessibility. The Popular Songs disclosure did not expose its collapsed or expanded state to assistive technology. See [WCAG 2.2 criterion 4.1.2](https://www.w3.org/WAI/WCAG22/Understanding/name-role-value.html) and the [W3C disclosure pattern](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/).
+- **Discovered** 2026-12-05 13:13 CET. On a live artist, activate See All with Enter and Show Less with Space. The visible songs changed from eight to twelve and back, while `aria-expanded` and `aria-controls` were absent.
+- **Root cause** `packages/obsidian-web/src/app/music/artist/[id]/page.tsx` updated the button text and track list without exposing the disclosure state or identifying the controlled list.
+- **Fix** The existing button exposes `aria-expanded` and references the track container through a stable `aria-controls` target.
+- **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies the control relationship, browser accessibility snapshot, visible keyboard focus, and counts across Tab, Enter, and Space. Thirteen Chromium music cases, the focused Firefox and WebKit cases, five supporting unit tests, TypeScript, ESLint, and diff checks passed. Authenticated Chromium confirmed both exposed states and the 8–12–8 count, with zero violations from four scoped axe rules. Direct screen-reader output was not verified.
+- **Status** Fix `7308073ce933199861d38fb05ae4c08904ceb278` pushed to `origin/main` and verified by fetching the remote branch.
