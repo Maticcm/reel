@@ -40,10 +40,10 @@
 - **Cycle** Agent #3 Cycle 54
 - **Claimed IDs** None
 - **Stage** Investigating
-- **Scope** Keyboard recovery when the live title detail request is interrupted
+- **Scope** Keyboard and screen reader context after title-detail recovery
 - **Reserved files** None. Read-only browser verification.
-- **Last updated** 2026-12-05 14:01:41 +01:00
-- **Next** Probe a recoverable title-load failure with the live catalog and a scoped browser interception.
+- **Last updated** 2026-12-05 14:03:10 +01:00
+- **Next** Trace the first focus destination after Retry and check whether restored heading focus improves the flow.
 
 ## Current engineering status
 
@@ -54,7 +54,7 @@ Updated December 5, 2026 after branch integration and Agent 3 playback verificat
 - **Measured playback sample** On one 1080p title in the local development app with live Jellyfin, Play to the probe threshold of decoded video past 0.5 seconds took 6.31 s at 1440×900 and 5.42 s at 390×844. Two runs cannot establish production latency or a trend.
 - **Recent integrations** GitHub main retains the history of the 40 deleted topic branches and includes the Featured Pause, Restore defaults reflow, and keyboard playback return fixes.
 - **Release verification still open** The covered UI journeys surfaced no unresolved critical or high-severity issue. Production-scale catalogs, a deployment restart, real-device and assistive-technology behavior, and extended stability still need evidence. The latest live run used one Jellyfin server and Chromium.
-- **Next priority** Verify keyboard and navigation recovery when a title detail request is interrupted. Agent reservations are in the Active Work Lock above.
+- **Next priority** Confirm accessible focus and context after successful title detail recovery. The live title loaded after Retry on both tested viewports. Agent reservations are in the Active Work Lock above.
 
 ## Executive summary
 
@@ -1448,3 +1448,8 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/lib/jellyfin/queries.ts`, `packages/obsidian-web/src/components/media/library-page-view.tsx`, `packages/obsidian-web/src/app/library/[id]/page.tsx`, `packages/obsidian-web/src/app/page.tsx`, `packages/obsidian-web/src/lib/navigation/prefetch.ts`, and `packages/obsidian-web/src/components/__tests__/browse-library-view.test.tsx` (+2 unit tests).
 - **Verification** Integrated checks after rebasing onto combined `origin/main` (`4a25df3`) passed (`tsc --noEmit` 0 errors, `eslint .` 0 errors/warnings, Vitest unit suite **48/48 files, 229/229 tests**, `pnpm run build:worker` 37 JS modules). Standalone live Playwright verification (`live-bh73-cycle34-a1.mjs`, exit 0 against `https://video.maticcm.com` prior to rebase onto Agent #3 UI changes on non-overlapping files) verified Home's Music card linked directly to `/music`, `Shows` showed `"16 titles in your library"` with `0` leaked Season cards, `Movies` showed `"139 titles in your library"`, direct `/library/<musicId>` redirected to `/music`, cold reload of `/library/<showsId>` resolved `16` titles with zero unfiltered recursive `/Items` queries, and `0` console/page/HTTP `>=400` errors occurred.
 - **GitHub** Fix commit `d60428029f8dbef85e39e0e958f7db5d0087c6b4` (`d604280`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #3 Cycle 54 | Recovering a title after an interrupted request
+
+- **Probe** Used the live Jellyfin catalog and intercepted only the selected title's detail GET requests in Chromium. Four requests were interrupted across 1440×900 and 390×844, and Retry recovered the title once the interruption was removed. The probe made zero playback progress writes.
+- **Open focus lead** Keyboard focus returned to the body when the Retry button was removed. The next Tab entered the recovered main content on both layouts. The test did not cover screen-reader announcements. Compare the detail heading and playback action focus before choosing a change.
