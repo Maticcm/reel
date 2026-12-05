@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 41
-- **Claimed IDs** BH-A3-031
-- **Stage** Publishing
-- **Scope** Live More actions menu clips labels at enlarged text
-- **Reserved files** `packages/obsidian-web/src/app/globals.css`, `packages/obsidian-web/src/components/ui/dropdown-menu.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
-- **Last updated** 2026-12-05 12:50:33 +01:00
-- **Next** Verify the GitHub push and release menu files.
+- **Cycle** Agent #3 Cycle 42
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live detail menu height with enlarged text in Firefox and WebKit
+- **Reserved files** None
+- **Last updated** 2026-12-05 12:50:50 +01:00
+- **Next** Measure the menu at nearby viewport heights and identify where the focused item becomes larger than the scrollport.
 
 ## Executive summary
 
@@ -828,4 +828,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The original Chromium fixture failed on bounds. The final regression passed in Chromium, Firefox, and WebKit. All 30 Chromium media-detail and music tests, TypeScript, targeted ESLint, production build, and staged whitespace checks passed.
 - **Height follow-up** At 422×195 with enlarged text, Firefox and WebKit provided only 45 and 35 px of usable menu height for a 112 px item. The label fit horizontally but required scrolling to read in full. At 100% text size the same viewport passed in live Firefox. Investigate the height limit separately.
 - **Evidence** Compare `cycle41-movie-menu-320.png` and `cycle41-movie-menu-after-320.png` in the Agent #3 evidence directory.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-031`.
+- **Status** Verified and pushed as commit a52091e4e477e84f613882023572e39816159dd9 on branch codex/reel-agent3-bh-a3-031. GitHub returned the same commit for the branch tip immediately after the push.
