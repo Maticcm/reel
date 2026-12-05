@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 31
-- **Claimed IDs** BH-A3-023
-- **Stage** Verified and preparing the GitHub push
-- **Scope** Artist card portrait repeats the link name
-- **Reserved files** packages/obsidian-web/src/components/music/music-cards.tsx, packages/obsidian-web/e2e/music.spec.ts
-- **Last updated** 2026-12-05 12:14:06 +01:00
-- **Next** Push the independently verified fix and update its report entry.
+- **Cycle** Agent #3 Cycle 32
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live Related Artists names in compact grids
+- **Reserved files** None
+- **Last updated** 2026-12-05 12:14:25 +01:00
+- **Next** Check whether long artist names fit within compact cards and can be identified before opening.
 
 ## Executive summary
 
@@ -734,4 +734,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** The portrait remained visible, the artist name appeared once in the accessibility snapshot, and Enter opened the expected artist at both sizes. This check measured browser accessibility output. Screen reader speech was outside its scope.
 - **Fixture verified** The test failed on the duplicated name before the change and passed in Chromium, Firefox, and WebKit afterward. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/music/music-cards.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle31-related-artist-320.png` and `cycle31-after-related-artist-320.png` in the Agent #3 evidence directory.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-023`.
+- **Status** Verified and pushed as commit 181b5bf8376bed3eabf42f33eefde4740e90965b on branch codex/reel-agent3-bh-a3-023. GitHub returned the same commit for the branch tip immediately after the push.
