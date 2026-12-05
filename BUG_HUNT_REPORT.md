@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 33
-- **Claimed IDs** BH-A2-033 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 34
+- **Claimed IDs** BH-A2-034 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live search pagination and recovery after a later request fails
+- **Scope** Live search result keyboard focus after returning from details
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 07:31:44 +01:00
-- **Next** Check that a later-page transport failure leaves existing results usable and provides a working recovery path.
+- **Last updated** 2026-12-05 12:09:11 +01:00
+- **Next** Open a live result with the keyboard and check focus and scroll after returning through browser history.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -717,3 +717,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/player/video-player.tsx` and `packages/obsidian-web/src/components/__tests__/video-player.test.tsx` (+1 test).
 - **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 215/215 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-bh72-cycle33-a1.mjs`, exit 0) set `1.5×`, volume `0.5`, and `muted: true` on `2 Fast 2 Furious`, switched to **Compatibility Transcode** (`master.m3u8` HLS) and confirmed `playbackRate: 1.5`, `defaultPlaybackRate: 1.5`, `volume: 0.5`, and `muted: true` persisted across reload, verified paused `seeked` immediately synced `Seek timeline` `aria-valuenow` (`>=93`), verified Chapters & Queue Chapter 2 seek and Aspect ratio cycling (`Fit (Original)` -> `Fill Screen` -> `Cinema Zoom` -> `Fit`), navigated via SPA through `Series` -> `9-1-1: Lone Star` to a second `/watch/[id]` route and confirmed remounted `<VideoPlayer>` retained `1.5×`, `volume: 0.5`, and `muted: true`, with `0` console errors, `0` page errors, `0` HTTP `>=400` responses, and full `UserData` restoration in `finally`.
 - **GitHub** Fix commit `41f3d72f20eb47c7bf0bc9adb73bed14b8e80ef9` (`41f3d72`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #2 Cycle 33 — BH-A2-033
+
+- **Severity** P2. Reproduced 2026-12-05 CET.
+- **Reproduction** In Search, select Movies and load more results. Interrupt the request at offset 60 while allowing the first page to load. Reel retains 60 results but describes the entire search as unavailable and offers its general retry.
+- **Cause and fix** The search UI used the aggregate query error for pagination failures. It now distinguishes failed pages and offers an inline retry that requests only the failed source and offset. A successful artist page stays available while a library page is retried.
+- **Modified files** `packages/obsidian-web/src/components/search/use-reel-search.ts`, `packages/obsidian-web/src/components/search/search-experience.tsx`, and `packages/obsidian-web/e2e/reel-search.spec.ts`.
+- **Verification** The local fixture and live browser probe failed before the patch. The live Chromium retest retained 60 cards and appended 60 unique results after retrying offset 60, with no request for page one. The Chromium suite passed 8/8. The focused mixed library and artist regression passed in Firefox and WebKit. TypeScript, targeted ESLint, and diff checks passed. The transport fault was scoped to the test browser.
+- **GitHub** Fix `c6384bcb542dde22175ce25cee10955a8303f879` pushed to `origin/main` and verified by fetching the remote branch.
