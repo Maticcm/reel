@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Core functionality, security & reliability (Directive v2)`
-- **Current cycle**: `Cycle 36 — Directive v2 Credential Protection`
+- **Current cycle**: `Cycle 37 — Directive v2 Playback & Session Recovery`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`, `BH-75`
-- **Next free Bug ID for any agent**: `BH-76`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`, `BH-70`, `BH-71`, `BH-72`, `BH-73`, `BH-74`, `BH-75`, `BH-76`
+- **Next free Bug ID for any agent**: `BH-77`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-75 fixed, verified (Vitest 48/48 files 232/232 tests + live 403 admin-boundary & /settings Integrations UI on video.maticcm.com 0 errors), and pushed (8ff74d3) to origin/main — ready for Cycle 37` (Updated `2026-12-05 14:20 CET`)
-- **Claimed files**: `None active (BH-75 files released)`
+- **Status**: `BH-76 fixed, verified (Vitest 48/48 files 234/234 tests + live 1920p direct->HLS 120s transcode switch & 401 session-expiry redirect on video.maticcm.com 0 errors), and pushed (c1ed0d3) to origin/main — ready for Cycle 38` (Updated `2026-12-05 14:26 CET`)
+- **Claimed files**: `None active (BH-76 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -1487,3 +1487,18 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
   - *Unit/Integration (mocked Seerr/webhook `fetch` + temporary SQLite)*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**48/48 files, 232/232 tests**), and `pnpm run build:worker` (37 JS modules) all passed. Note: admin Seerr credential flows and webhook redirect rejection were verified in Vitest because the live `test` Jellyfin account is non-admin.
   - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + Playwright)*: Verified non-admin live token receives HTTP `403` on `GET`/`POST /api/orbit/seerr/config`, `POST /api/orbit/seerr/test`, and `POST /api/system/update`, `GET /api/orbit/seerr/status` returns HTTP `200` (`enabled: false`), `/settings` hides `Administration` and renders `Integrations` cleanly with `0` console, page, or HTTP `>=500` errors.
 - **GitHub** Fix commit `8ff74d31d0c44e444978025de85cd97b06445013` (`8ff74d3`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #1 Cycle 37 — BH-76
+
+- **Severity** P1 (Playback resilience, progress completion integrity, and unified expired-session handling).
+- **Root causes**
+  1. Only Axios requests in `packages/obsidian-web/src/lib/jellyfin/client.ts` triggered `useAuthStore` session revocation on HTTP `401`. Server-revoked Jellyfin sessions encountered in `orbitFetch` (`/api/recommendations*`) or `hls.js` streams left users stuck on broken views instead of returning to sign-in, while ORBIT error responses did not distinguish Jellyfin auth `401` (`OrbitAuthError`) from upstream Seerr API key `401` (`OrbitSeerrError`).
+  2. `VideoPlayer` (`packages/obsidian-web/src/components/player/video-player.tsx`) terminated HLS playback immediately on any fatal `NETWORK_ERROR` without retrying `hls.startLoad()`, omitted `startPosition` in `Hls` config (causing redundant seeks on `loadedmetadata` during resumed/quality-switched HLS playback), only offered `"Switch to compatibility mode"` on the error overlay (even when `forceTranscode` was already enabled), and omitted final duration/completion reporting inside `onEnded` when not auto-advancing.
+- **Fix**
+  - Exported `reportUnauthorizedSession` from `client.ts`, tagged `OrbitAuthError` `401` responses in `packages/obsidian-web/src/app/api/recommendations/_utils.ts` with `X-Obsidian-Auth-Expired: 1` (leaving `OrbitSeerrError` untagged), and invoked `reportUnauthorizedSession` in `orbitFetch` (`orbit-client.ts`) and HLS fatal HTTP `401` handlers (`video-player.tsx`).
+  - Added up to 2 `hls.startLoad()` retries on fatal `NETWORK_ERROR` (reset on `FRAG_LOADED`), passed `startPosition` on resumed HLS startup with double-seek guard in `onLoadedMetadata`, added `"Retry playback"` to the error overlay (hiding duplicate `"Switch to compatibility mode"` when `forceTranscode` is active), and committed final duration + `reportPlaybackProgress(true)` in `onEnded`.
+- **Modified files** `packages/obsidian-web/src/lib/jellyfin/client.ts`, `packages/obsidian-web/src/app/api/recommendations/_utils.ts`, `packages/obsidian-web/src/orbit/client/orbit-client.ts`, `packages/obsidian-web/src/components/player/video-player.tsx`, `packages/obsidian-web/src/orbit/tests/orbit-client.test.ts` (+1 unit test), `packages/obsidian-web/src/components/__tests__/video-player.test.tsx` (+1 unit test).
+- **Verification**
+  - *Unit/Integration (mocked `hls.js`, `fetch`, and `auth-store`)*: `pnpm exec tsc --noEmit` (0 errors), `pnpm exec eslint .` (0 errors/warnings), `pnpm exec vitest run` (**48/48 files, 234/234 tests**), and `pnpm run build:worker` (37 JS modules) all passed. Note: transient HLS `NETWORK_ERROR` `startLoad()` retries and `onEnded` completion reporting were verified via mocked `hls.js`/jsdom media events.
+  - *Live (`https://video.maticcm.com`, standalone `.next-live-a1` + Playwright)*: Verified invalid Bearer token on `GET /api/recommendations` returns HTTP `401` with `X-Obsidian-Auth-Expired: 1`, 1920p direct playback at `t=120s` and live compatibility transcode switch to HLS (`master.m3u8`) resumed cleanly at `120s` (`1920px`), and an injected ORBIT `401` + `X-Obsidian-Auth-Expired: 1` response cleanly revoked the session and redirected to `/login` with the expired-session prompt (`0` console, page, or HTTP `>=500` errors; item `UserData` restored in `finally`).
+- **GitHub** Fix commit `c1ed0d37b764ea9a99c6219caedea3ee2bc6a4dd` (`c1ed0d3`) pushed to `origin/main` and verified by fetching `origin/main`.
