@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 33
+- **Claimed IDs** BH-A3-025
+- **Stage** Verified and preparing the GitHub push
+- **Scope** Home Featured rotation changes the focused link destination
+- **Reserved files** packages/obsidian-web/src/components/media/hero-billboard.tsx, packages/obsidian-web/e2e/obsidian.spec.ts
+- **Last updated** 2026-12-05 12:21:13 +01:00
+- **Next** Push the independently verified fix and update its report entry.
 
 ## Executive summary
 
@@ -742,3 +742,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Result** Interrupting only session validation preserved the stored session, the protected Movies route, and rendered catalog cards. Interrupting validation and catalog requests together kept the Movies route and session intact, exposed Retry, and restored the catalog once the browser fault was removed. A subsequent validation request succeeded.
 - **Verification** Two Chromium browser probes against live Jellyfin passed. Simulated failures affected only the isolated browser. No product defect was confirmed.
 - **GitHub** Report-only cycle.
+
+### BH-A3-025 | Keep a focused Featured destination stable
+
+- **Severity** Medium. In live Chromium with standard motion at 320×568 and 568×320, automatic rotation changed the destination of More info while keyboard focus stayed on the link.
+- **Cause and fix** The rotation timer only recognized the explicit pause setting and reduced motion. The section now pauses when a control receives visible keyboard focus. Leaving focus keeps it paused until Resume is activated.
+- **Live verified** More info retained its destination while focused at both compact sizes. The explicit Resume button restarted rotation, and keyboard slide selection continued to work. At 568×320 under reduced motion, automatic rotation remained disabled and manual selection worked.
+- **Fixture verified** The controlled-clock test failed before the patch and passed on Chromium, Firefox, and WebKit. It verifies staying paused after focus leaves and pausing again when keyboard focus moves to a slide picker. Both Chromium fixture tests in the spec passed. The opt-in runtime case skipped. The separate live probe, targeted ESLint, TypeScript, production build, and staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/media/hero-billboard.tsx` and `packages/obsidian-web/e2e/obsidian.spec.ts`. Agent #3 evidence includes `BH-A3-025-before` and `cycle33-after-featured-568-no-preference.png`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-025`.
