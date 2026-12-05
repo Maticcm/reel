@@ -252,6 +252,41 @@ test('pagination, composition input, URL restoration and session expiry', async 
   await input.press('Escape');
   await page.waitForURL('**/login', { timeout: 15000 });
 });
+test('keeps focus in recent searches as items are removed or cleared', async ({ page }) => {
+  await fixture(page);
+  await page.goto('/search');
+  const input = page.getByRole('combobox', { name: 'Search library' });
+  const heading = page.getByRole('heading', { name: 'Recent searches', exact: true });
+  const remove = (term: string) =>
+    page.getByRole('button', { name: `Remove ${term} from recent searches`, exact: true });
+  const remember = async (...terms: string[]) => {
+    for (const term of terms) {
+      await input.fill(term);
+      await input.press('Enter');
+    }
+    await input.fill('');
+    await input.press('Escape');
+    await expect(heading).toBeVisible();
+  };
+
+  await remember('Moana', 'Interstellar', 'Pages');
+  await remove('Interstellar').press('Enter');
+  await expect(remove('Interstellar')).toBeHidden();
+  await expect(remove('Moana')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(remove('Pages')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(heading).toBeHidden();
+  await expect(input).toBeFocused();
+
+  await remember('Moana', 'Pages');
+  await page.getByRole('button', { name: 'Clear history', exact: true }).press('Enter');
+  await expect(heading).toBeHidden();
+  await expect(input).toBeFocused();
+  await page.reload();
+  await expect(heading).toBeHidden();
+});
+
 test('Back restores focus to a keyboard-activated search result without changing scroll', async ({ page, browserName }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await fixture(page);

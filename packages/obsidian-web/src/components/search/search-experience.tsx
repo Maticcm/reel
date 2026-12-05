@@ -53,6 +53,7 @@ export function SearchExperience({
   const router = useRouter();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
+  const recentRemoveButtons = useRef(new Map<string, HTMLButtonElement>());
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -556,12 +557,18 @@ export function SearchExperience({
             <section className="reel-search-recents">
               <div className="reel-search-section-heading">
                 <h2>Recent searches</h2>
-                <Button variant="ghost" onClick={history.clear}>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    history.clear();
+                    input.current?.focus();
+                  }}
+                >
                   Clear history
                 </Button>
               </div>
               <div>
-                {history.values.map((term) => (
+                {history.values.map((term, index) => (
                   <span key={term}>
                     <Button
                       variant="ghost"
@@ -577,7 +584,16 @@ export function SearchExperience({
                       variant="ghost"
                       size="icon"
                       aria-label={`Remove ${term} from recent searches`}
-                      onClick={() => history.remove(term)}
+                      ref={(button) => {
+                        if (button) recentRemoveButtons.current.set(term, button);
+                        else recentRemoveButtons.current.delete(term);
+                      }}
+                      onClick={() => {
+                        const adjacentTerm = history.values[index + 1] ?? history.values[index - 1];
+                        const adjacent = adjacentTerm ? recentRemoveButtons.current.get(adjacentTerm) : undefined;
+                        history.remove(term);
+                        (adjacent ?? input.current)?.focus();
+                      }}
                     >
                       <X className="size-3.5" aria-hidden="true" />
                     </Button>
