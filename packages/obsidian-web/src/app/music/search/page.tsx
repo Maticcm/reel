@@ -198,7 +198,7 @@ function MusicSearchContent({ initialParam }: { initialParam: string }) {
               glassQuality={glassQuality}
               className="rounded-[var(--radius-panel)] p-8 text-center"
             >
-              <p className="text-base font-medium text-text-primary">
+              <p className="text-base font-medium text-text-primary [overflow-wrap:anywhere]">
                 No music matches &ldquo;{debounced}&rdquo;
               </p>
               <p className="mt-1 text-sm text-text-muted">

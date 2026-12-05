@@ -1098,3 +1098,17 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fixture verified** The new test failed on the lost focus before the fix and passed afterward on Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/app/music/search/page.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Agent #3 evidence includes `BH-A3-019-before` and the visible input focus ring in `cycle24-after-music-clear-320.png`.
 - **Status** Verified and pushed as commit 1509731ca05e2b536874fc6f12e146b989412fe6 on branch codex/reel-agent3-bh-a3-019. GitHub returned the same commit for the branch tip immediately after the push.
+
+### BH-A3-020 | Wrap long queries in the Music Search no-match message
+
+- **Severity** Low. A long filename-style query clipped outside the Music Search empty state by 462 CSS px at 320×568 and 214 CSS px at 568×320.
+- **Cause and fix** A query with no spaces created a single line wider than the message. The paragraph now wraps unbroken text when needed, following Library Search.
+- **Live verified** The complete query fit the message at 320×568, 568×320, and 1440×900. Library Search also fit the same query. There was zero measured horizontal text or page overflow at all tested sizes. No account data changed.
+- **Fixture verified** The DOM text measurement failed before the change and passed on Chromium, Firefox, and WebKit afterward. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/app/music/search/page.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Agent #3 evidence includes `cycle25-music-320.png` and `cycle25-after-music-320.png`.
+- **Status** Verified and pushed as commit a9a855e20cdcc54ad1bd3ad41054228e1a95567e on branch codex/reel-agent3-bh-a3-020. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 26 | Live Music Search album and browser Back
+
+- **Live verified** Searching for a title selected from the live Music catalog produced an album result. Opening the album and using Back restored the query and the same album at 320×568, 568×320, and 1440×900. The scroll position returned to 56 px, 340 px, and 0 px respectively, matching its position before navigation.
+- **Evidence** Agent #3 evidence includes `cycle26-music-back-320.png` and the other responsive captures. No account data changed.
