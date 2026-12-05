@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 55
-- **Claimed IDs** BH-A2-055 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 56
+- **Claimed IDs** BH-A2-056 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Add to Playlist keyboard focus after a list retry
+- **Scope** Music Search keyboard focus after Retry
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 13:16:34 +01:00
-- **Next** Inject a temporary playlist-list error in the browser, retry with Enter, and see where focus moves after recovery.
+- **Last updated** 2026-12-05 13:20:01 +01:00
+- **Next** Recover a partial Music Search failure with the keyboard and inspect focus when the Retry button is removed.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -908,3 +908,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** The existing button exposes `aria-expanded` and references the track container through a stable `aria-controls` target.
 - **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies the control relationship, browser accessibility snapshot, visible keyboard focus, and counts across Tab, Enter, and Space. Thirteen Chromium music cases, the focused Firefox and WebKit cases, five supporting unit tests, TypeScript, ESLint, and diff checks passed. Authenticated Chromium confirmed both exposed states and the 8–12–8 count, with zero violations from four scoped axe rules. Direct screen-reader output was not verified.
 - **Status** Fix `7308073ce933199861d38fb05ae4c08904ceb278` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 55 — BH-A2-055
+
+- **Severity** Medium, keyboard accessibility. Retrying a failed playlist load moved focus to the dialog container. The next Tab jumped back to New playlist name, away from the recovered list.
+- **Discovered** 2026-12-05 13:16 CET. Open Add to Playlist from a live album while the browser injects playlist-list HTTP 503 responses. Restore the live request and activate Retry with Enter. The dialog remained open, but focus moved to its container and then to the name field.
+- **Root cause** `ReelCompactLoader` removed the focused Retry button as the query changed state. The remaining dialog did not have a focus target at that point in the keyboard sequence.
+- **Fix** `packages/obsidian-web/src/components/music/add-to-playlist-dialog.tsx` focuses the existing-playlists group before refetch starts. The group exposes loading state and remains mounted, so people can Tab to Retry if the request fails again, to the first playlist when results return, or to Close when the list is empty.
+- **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` verifies focus and busy state while a retry is held, repeated failure, a populated list, an empty list, and focus returning to the trigger on Escape. Fourteen Chromium music cases, focused Firefox and WebKit checks, five supporting unit tests, TypeScript, ESLint, and diff checks passed. Authenticated Chromium recovered HTTP 200 after two injected failures, kept focus on Existing playlists, and moved to Close on Tab when the live list was empty. No playlist changes were submitted.
+- **Status** Fix `0a9c00043e4168c8f2824352133b4c30a05f7e10` pushed to `origin/main` and verified by fetching the remote branch.
