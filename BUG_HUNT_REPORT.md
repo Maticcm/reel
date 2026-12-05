@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 35
-- **Claimed IDs** BH-A3-027
-- **Stage** Verified and preparing the GitHub push
-- **Scope** Featured rotation changes the hovered link destination
-- **Reserved files** packages/obsidian-web/src/components/media/hero-billboard.tsx, packages/obsidian-web/e2e/obsidian.spec.ts
-- **Last updated** 2026-12-05 12:28:33 +01:00
-- **Next** Push the independently verified fix and update its report entry.
+- **Cycle** Agent #3 Cycle 36
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live movie detail recommendation artwork and keyboard navigation
+- **Reserved files** None
+- **Last updated** 2026-12-05 12:28:52 +01:00
+- **Next** Check compact recommendation cards for obscured focus and readable metadata on movie detail.
 
 ## Executive summary
 
@@ -782,4 +782,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** More info held its destination through a full interval at 1440×900 and 568×320, then changed after the pointer left. No playback or account data changed.
 - **Fixture verified** The controlled-clock test failed before the patch and passed in Chromium, Firefox, and WebKit. It checks hover hold, rotation after leaving, and persistence of explicit pause. Two Chromium fixture tests passed. The opt-in runtime case skipped, with live data checked separately. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/media/hero-billboard.tsx` and `packages/obsidian-web/e2e/obsidian.spec.ts`. Agent #3 evidence includes `BH-A3-027-before` and `cycle35-after-featured-hover-1440.png`.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-027`.
+- **Status** Verified and pushed as commit 9d3529dc8ad0ba63a9df47df58851c97db496a31 on branch codex/reel-agent3-bh-a3-027. GitHub returned the same commit for the branch tip immediately after the push.
