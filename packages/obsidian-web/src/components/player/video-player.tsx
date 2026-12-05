@@ -140,6 +140,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
   const maxStreamingBitrate = usePreferencesStore((s) => s.maxStreamingBitrate);
   const updatePreferences = usePreferencesStore((s) => s.updatePreferences);
   const maxBitrateRef = useRef(maxStreamingBitrate);
+  const subtitleTimingOffsetRef = useRef(subtitleTimingOffsetSec);
 
   const captionAppearance = useMemo(
     () =>
@@ -619,9 +620,16 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
           if (cancelled || !videoRef.current || !overlay) return;
 
           overlay.replaceChildren();
-          assRef.current = new AssMod(text, videoRef.current, {
+          const assInstance = new AssMod(text, videoRef.current, {
             container: overlay
           });
+          assRef.current = assInstance;
+          // Apply timing offset immediately (also triggers assjs's internal seek for the current frame)
+          assInstance.delay = subtitleTimingOffsetRef.current;
+          // Start assjs's frame loop immediately when enabled mid-playback without requiring pause/seek
+          if (!videoRef.current.paused && !videoRef.current.ended) {
+            videoRef.current.dispatchEvent(new Event('playing'));
+          }
         } catch {
           // Graceful fallback if ASS file fails to load.
         }
@@ -653,6 +661,13 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
       overlay?.replaceChildren();
     };
   }, [activeSubtitleIndex, activeSubtitleTrack, isGraphicalSubtitle]);
+
+  useEffect(() => {
+    subtitleTimingOffsetRef.current = subtitleTimingOffsetSec;
+    if (assRef.current) {
+      assRef.current.delay = subtitleTimingOffsetSec;
+    }
+  }, [subtitleTimingOffsetSec]);
 
   // Keep TextTrack.mode authoritative and prevent browser/HLS/embedded tracks from
   // painting duplicate native captions over Reel Captions.

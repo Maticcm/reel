@@ -1,10 +1,62 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { PlayMethod } from '@jellyfin/sdk/lib/generated-client';
 import { useAuthStore } from '@/store/auth-store';
 import { usePlaybackStore } from '@/store/playback-store';
+import { usePreferencesStore } from '@/store/preferences-store';
 import { PlayerTimeline } from '../player/player-timeline';
 import { VideoPlayer } from '../player/video-player';
+
+const mockAssInstances = vi.hoisted(
+  () =>
+    [] as Array<{
+      content: string;
+      video: HTMLVideoElement;
+      delay: number;
+      delayHistory: number[];
+      playingEvents: number;
+      destroyed: boolean;
+    }>
+);
+
+vi.mock('assjs', () => ({
+  default: class MockASS {
+    #delay = 0;
+    #record: (typeof mockAssInstances)[number];
+    #onPlaying: () => void;
+
+    constructor(content: string, video: HTMLVideoElement) {
+      this.#record = {
+        content,
+        video,
+        delay: 0,
+        delayHistory: [],
+        playingEvents: 0,
+        destroyed: false
+      };
+      this.#onPlaying = () => {
+        this.#record.playingEvents += 1;
+      };
+      video.addEventListener('playing', this.#onPlaying);
+      mockAssInstances.push(this.#record);
+    }
+
+    get delay() {
+      return this.#delay;
+    }
+
+    set delay(val: number) {
+      this.#delay = val;
+      this.#record.delay = val;
+      this.#record.delayHistory.push(val);
+    }
+
+    destroy() {
+      this.#record.destroyed = true;
+      this.#record.video.removeEventListener('playing', this.#onPlaying);
+    }
+  }
+}));
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({
@@ -579,5 +631,64 @@ describe('Obsidian Cinema Player', () => {
     expect(fireEvent.keyDown(slider, { key: 'Home' })).toBe(false);
     expect(fireEvent.keyDown(slider, { key: 'End' })).toBe(false);
     expect(onScrubCommit.mock.calls.map((call) => call[0])).toEqual([130, 150, 0, 600]);
+  });
+
+  it('BH-70: starts ASS frame loop immediately mid-playback and syncs subtitleTimingOffsetSec', async () => {
+    const originalFetch = global.fetch;
+    mockAssInstances.length = 0;
+
+    try {
+      global.fetch = vi.fn().mockResolvedValue({
+        ok: true,
+        text: async () => '[Script Info]\nScriptType: v4.00+\n[Events]\nDialogue: 0,0:00:01.00,0:00:05.00,Default,,0,0,0,,Hello'
+      } as unknown as Response);
+
+      act(() => {
+        usePreferencesStore.setState({ subtitleTimingOffsetSec: 0.75 });
+      });
+
+      usePlaybackStore.setState({
+        externalSubtitles: [
+          {
+            index: 2,
+            codec: 'ass',
+            label: 'English ASS',
+            language: 'eng',
+            url: 'https://jellyfin.local/subtitles/eng.ass',
+            isDefault: true
+          }
+        ],
+        activeSubtitleIndex: 2
+      });
+
+      const { unmount } = render(<VideoPlayer itemId="item-ass-1" />);
+      const video = document.querySelector('video')!;
+      Object.defineProperty(video, 'paused', { value: false, configurable: true });
+      Object.defineProperty(video, 'ended', { value: false, configurable: true });
+
+      await waitFor(() => {
+        expect(mockAssInstances).toHaveLength(1);
+      });
+
+      const assInstance = mockAssInstances[0]!;
+      expect(assInstance.delay).toBe(0.75);
+      expect(assInstance.delayHistory).toContain(0.75);
+      expect(assInstance.playingEvents).toBeGreaterThanOrEqual(1);
+
+      act(() => {
+        usePreferencesStore.setState({ subtitleTimingOffsetSec: -0.5 });
+      });
+      expect(mockAssInstances).toHaveLength(1);
+      expect(assInstance.delay).toBe(-0.5);
+
+      unmount();
+      expect(assInstance.destroyed).toBe(true);
+    } finally {
+      global.fetch = originalFetch;
+      mockAssInstances.length = 0;
+      act(() => {
+        usePreferencesStore.setState({ subtitleTimingOffsetSec: 0 });
+      });
+    }
   });
 });
