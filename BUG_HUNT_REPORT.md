@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 36
-- **Claimed IDs** BH-A3-028
-- **Stage** Verified and preparing the GitHub push
-- **Scope** Carousel scroll arrows drop focus when reaching a boundary
-- **Reserved files** packages/obsidian-web/src/components/media/media-carousel.tsx, packages/obsidian-web/e2e/carousel-interaction.spec.ts
-- **Last updated** 2026-12-05 12:35:15 +01:00
-- **Next** Push the independently verified fix and update its report entry.
+- **Cycle** Agent #3 Cycle 37
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live recommendation shelf edge layout after scrolling
+- **Reserved files** None
+- **Last updated** 2026-12-05 12:35:34 +01:00
+- **Next** Check whether the first and last cards settle fully inside the shelf and remain reachable at responsive sizes.
 
 ## Executive summary
 
@@ -791,4 +791,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Keyboard Enter reached both boundaries and retained focus at 768×1024 and 1440×900. The opposite direction stayed available and another Enter at the boundary left its state unchanged. No account data changed.
 - **Fixture verified** The regression failed before the patch and passed in Chromium, Firefox, and WebKit. All six Chromium shelf tests passed on rerun. One initial concurrent run timed out opening a movie from the existing pointer test. The first live retest returned an unspecific assertion error, and two subsequent probes completed. Targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
 - **Files and evidence** Changed `packages/obsidian-web/src/components/media/media-carousel.tsx` and `packages/obsidian-web/e2e/carousel-interaction.spec.ts`. Compare `cycle36-recommendation-end-1440.png` and `cycle36-recommendation-after-right-1440.png` in the Agent #3 evidence directory.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-028`.
+- **Status** Verified and pushed as commit db43a294497d8f54456727b14342ca15a0f1659f on branch codex/reel-agent3-bh-a3-028. GitHub returned the same commit for the branch tip immediately after the push.
