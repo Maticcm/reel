@@ -42,8 +42,8 @@
 - **Stage** Investigating
 - **Scope** Live fixed header obscures content in very short mobile viewports
 - **Reserved files** None
-- **Last updated** 2026-12-05 13:10:55 +01:00
-- **Next** Measure the top and bottom chrome at 422×195 and 568×240 and compare a layout that allows both navigation and content to be reached.
+- **Last updated** 2026-12-05 13:11:28 +01:00
+- **Next** Verify a scrolling header at very short mobile heights and confirm its controls remain reachable by keyboard.
 
 ## Executive summary
 
@@ -899,3 +899,9 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Shorter viewport follow-up** Live Playback Settings at 200% text still had an obscured quality control at 422×195 and 568×240. The same control cleared the dock at 568×280. The fixed header and dock consume much of the available space at the two shorter sizes.
 - **Evidence** Compare `cycle45-mylist-focus-568-320-200.png` and `cycle45-mylist-focus-after-568-320-200.png` in the Agent #3 evidence directory. This topic branch builds on BH-A3-034 for My List reflow.
 - **Status** Verified and pushed as commit a6db9b2d92362939e01129a6f357ce75b7264d31 on branch codex/reel-agent3-bh-a3-035. GitHub returned the same commit for the branch tip immediately after the push.
+
+### Agent #3 Cycle 46 | Fixed header clearance at very short heights
+
+- **Live reproduced** With the compact dock and 200% root text, Tab focused Maximum streaming quality at 422×195 and 568×240. The control overlapped the dock by 21 px and 9 px, respectively, and its center was obscured. At 568×280 the control was clear.
+- **Browser-only prototype** Letting the top header scroll with the page through 260 px high made the control hit-testable with at least 18 px of dock clearance at both affected sizes. All five dock controls remained hit-testable. Search opened and Escape returned focus to its launcher. The 568×280 case kept the fixed header. No account data changed.
+- **Evidence** Compare `cycle46-settings-dock-422-195.png` and `cycle46-settings-scrolling-header-422-195.png`. The prototype was injected into the test browser.
