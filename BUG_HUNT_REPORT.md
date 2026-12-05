@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 53
-- **Claimed IDs** BH-A2-053 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 54
+- **Claimed IDs** BH-A2-054 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Music genre routes with literal percent sequences
+- **Scope** Artist Popular Songs disclosure accessibility
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 13:09:53 +01:00
-- **Next** Open genre links containing percent signs and compare the selected label with the route heading and Jellyfin filter.
+- **Last updated** 2026-12-05 13:13:41 +01:00
+- **Next** Open a live artist with more than eight tracks and verify the Popular Songs control exposes its collapsed and expanded states.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -891,3 +891,11 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** `packages/obsidian-web/src/components/music/track-row.tsx` announces the empty result through the existing notification and polite live region. The shared player returns before changing the queue.
 - **Regression and verification** `packages/obsidian-web/e2e/music.spec.ts` checks the notice, the return of keyboard focus to the track menu button, the paused track, and unchanged two-track queue order. Eleven Chromium music cases, the focused Firefox and WebKit cases, 20 unit tests, TypeScript, ESLint, and diff checks passed. Authenticated Chromium confirmed the announcement and focus after an injected empty response, with zero playback requests.
 - **Status** Fix `cee199bf03c29ad31e70d1a11f76bf6ba9a97f4c` pushed to `origin/main` and verified by fetching the remote branch.
+
+### Agent #2 Cycle 53 — BH-A2-053
+
+- **Scope** Genre names containing URL-sensitive characters. Cycle ID used for regression coverage.
+- **Result** No defect reproduced. Synthetic `Field %2F Tape` and `C++ / Pré-1980 100%` genre labels survived artist or album link navigation and reload. The exact label remained in the heading, the browser sent it unchanged as the Jellyfin genre filter, and the fixture returned the matching song.
+- **Coverage** `packages/obsidian-web/e2e/music.spec.ts` now asserts the encoded link, displayed label, outgoing filter, and matching song before and after reload for both cases. The fixture retains the existing Biography keyboard focus order.
+- **Verification** Twelve Chromium music cases, four focused Firefox and WebKit cases, four supporting unit tests, TypeScript, ESLint, and diff checks passed. In an authenticated Chromium check, one of 18 visible live genre links matched the punctuation or non-ASCII filter and preserved its exact label and Jellyfin request after navigation and reload.
+- **Status** Regression coverage commit `7d4f40c05b3177b07b2de3ffceaa01cb96ff8387` pushed to `origin/main` and verified by fetching the remote branch.
