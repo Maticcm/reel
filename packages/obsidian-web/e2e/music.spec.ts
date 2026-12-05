@@ -2,7 +2,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import type { Socket } from 'node:net';
 import path from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 
 const VISUAL_DIR = path.resolve(import.meta.dirname, '../test-results/visual');
 
@@ -860,9 +860,7 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
       const mini = page.getByTestId('music-mini-player');
       const paused = mini.getByRole('button', { name: 'Play music', exact: true });
       const announcement = page.locator('[role="status"][aria-live="polite"]');
-      const notice = async (label: string, message: string) => {
-        const action = page.getByRole('button', { name: label, exact: true });
-        await action.press('Enter');
+      const verifyNotice = async (action: Locator, message: string) => {
         await expect(page.locator('p').filter({ hasText: message })).toBeVisible();
         await expect(announcement.filter({ hasText: message })).toHaveText(message);
         await expect(action).toBeFocused();
@@ -870,9 +868,21 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
         await expect(mini.getByText('Submerged Mirror', { exact: true })).toBeVisible();
       };
 
-      await notice('Instant Mix', 'No tracks available for this Instant Mix.');
+      const albumMix = page.getByRole('button', { name: 'Instant Mix', exact: true });
+      await albumMix.press('Enter');
+      await verifyNotice(albumMix, 'No tracks available for this Instant Mix.');
+
+      const trackActions = page.getByRole('button', { name: 'More actions for Telemetry One', exact: true });
+      await trackActions.press('Enter');
+      const trackMix = page.getByRole('menuitem', { name: 'Instant Mix', exact: true });
+      await trackMix.press('Enter');
+      await expect(trackMix).toBeHidden();
+      await verifyNotice(trackActions, 'No tracks available for a mix from this song.');
+
       await page.getByRole('link', { name: 'Kinetix Echo', exact: true }).click();
-      await notice('Artist Radio', 'No tracks available for Artist Radio.');
+      const artistRadio = page.getByRole('button', { name: 'Artist Radio', exact: true });
+      await artistRadio.press('Enter');
+      await verifyNotice(artistRadio, 'No tracks available for Artist Radio.');
 
       await mini.getByRole('button', { name: 'Open music queue' }).click();
       const queue = page.getByRole('dialog', { name: 'Up Next Queue' });

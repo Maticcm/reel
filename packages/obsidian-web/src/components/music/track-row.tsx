@@ -139,7 +139,9 @@ export function TrackRow({
         const mix = await fetchInstantMix(api, userId, itemId);
         return mix.length > 0 ? [track, ...mix.filter((item) => item.Id !== itemId)] : [];
       });
-      if (result === 'started') {
+      if (result === 'empty') {
+        notify('No tracks available for a mix from this song.');
+      } else if (result === 'started') {
         notify(`Started Instant Mix from "${track.Name}"`, { tone: 'info', persistent: false });
       }
     } catch {
