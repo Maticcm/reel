@@ -35,6 +35,7 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
   const [isHovered, setIsHovered] = useState(false);
   const [failedLogoUrl, setFailedLogoUrl] = useState<string | null>(null);
 
+  const pointerDownInProgress = useRef(false);
   const sectionRef = useRef<HTMLElement | null>(null);
   const backdropWrapRef = useRef<HTMLDivElement | null>(null);
   const contentWrapRef = useRef<HTMLDivElement | null>(null);
@@ -169,8 +170,15 @@ export function HeroBillboard({ items, loading = false }: HeroBillboardProps) {
         if (event.pointerType === 'mouse') setIsHovered(false);
       }}
       aria-label="Featured media"
+      onPointerDownCapture={() => {
+        pointerDownInProgress.current = true;
+      }}
+      onPointerDown={() => {
+        pointerDownInProgress.current = false;
+      }}
       onFocus={(event) => {
-        if (event.target.matches(':focus-visible')) setIsPaused(true);
+        // Button can move focus during pointerdown before the browser updates :focus-visible.
+        if (!pointerDownInProgress.current && event.target.matches(':focus-visible')) setIsPaused(true);
       }}
       className="relative flex min-h-[70dvh] sm:min-h-[76dvh] lg:min-h-[84dvh] max-h-[880px] w-full items-end overflow-hidden"
     >

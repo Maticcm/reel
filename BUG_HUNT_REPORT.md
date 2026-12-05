@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle Integration
+- **Claimed IDs** BH-A3-043
+- **Stage** Verified
+- **Scope** Featured rotation toggle interaction after branch integration
+- **Reserved files** packages/obsidian-web/src/components/media/hero-billboard.tsx
+- **Last updated** 2026-12-05 13:51:50 +01:00
+- **Next** Publish the tested integration to main and release the Featured file.
 
 ## Executive summary
 
@@ -1389,3 +1389,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Fix** `packages/obsidian-web/src/orbit/music/repository.ts` now writes the three parts under a single SQLite transaction. The first publication and subsequent replacements use the same path.
 - **Regression and verification** `packages/obsidian-web/src/orbit/tests/obsidian-music.test.ts` injects a temporary SQLite statement failure at the final write and checks that previous titles, track membership, and scan metadata survive, that new features are absent, and that a retry publishes all changes. All 226 unit tests, 18 Chromium music tests, and six focused Firefox and WebKit tests passed. TypeScript, targeted ESLint, and diff checks passed. Browser checks used an isolated Jellyfin fixture.
 - **Status** Fix `b0d22b609684a8982dee73f41e1392ed4ff61883` pushed to `origin/main` and verified by fetching the remote branch.
+
+### BH-A3-043 | Keep the Featured Pause button working after pointer focus
+
+- **Severity** Medium. In the integration candidate, clicking Pause on Featured left rotation enabled after the pointer moved away.
+- **Reproduction** With two fixture slides, hover a Featured action, move away, wait for the second slide, and click Pause. The button still read Pause and never switched to Resume. The existing browser test failed three times in a focused retry.
+- **Root cause** The shared Button focuses itself during pointerdown. The carousel could still see :focus-visible before the browser switched input modality, pause on focus, then reverse that state when the click toggled it.
+- **Fix** The carousel ignores focus-driven pausing while pointerdown is being dispatched. Hover pausing, keyboard focus pausing, and the explicit Pause and Resume control each retain their behavior.
+- **Verification** All three Featured Chromium regressions passed three times each. TypeScript, targeted ESLint, and diff checks passed.
+- **Status** Verified. Publishing to `main`.
