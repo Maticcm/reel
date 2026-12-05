@@ -29,6 +29,33 @@ test('moves and restores keyboard focus when opening mobile Settings details', a
   }
 });
 
+test('mobile Settings profile shows the full identity at enlarged text', async ({ page }) => {
+  await installMediaFixture(page);
+  for (const viewport of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/settings');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+
+    const profile = page.getByRole('button', { name: /^Test Reel Test Library/ });
+    const identity = profile.getByText('Reel Test Library · Standard User', { exact: true });
+    await expect(identity).toBeVisible();
+    await expect.poll(() => profile.locator('p').evaluateAll((labels) =>
+      Math.max(...labels.map((label) => label.scrollWidth - label.clientWidth))
+    )).toBeLessThanOrEqual(1);
+
+    await profile.focus();
+    await expect(profile).toBeFocused();
+    await expect.poll(() => profile.evaluate((button) => {
+      const box = button.getBoundingClientRect();
+      return button.contains(document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2));
+    })).toBe(true);
+    await profile.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Account', exact: true })).toBeFocused();
+    await page.getByRole('button', { name: 'All Settings', exact: true }).press('Enter');
+    await expect(profile).toBeFocused();
+  }
+});
+
 test('mobile Settings names and summaries fit with enlarged text', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await installMediaFixture(page);

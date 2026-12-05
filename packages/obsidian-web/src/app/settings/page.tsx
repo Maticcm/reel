@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type FocusEvent } from 'react';
 import dynamic from 'next/dynamic';
 import { useQuery } from '@tanstack/react-query';
 import { motion, useReducedMotion } from 'motion/react';
@@ -138,6 +138,13 @@ function getMobileSummary(
       return 'Jellyfin, ORBIT, and Seerr status';
     case 'administration':
       return 'Updates, Seerr config, and diagnostics';
+  }
+}
+
+function revealFocusedMobileSetting(event: FocusEvent<HTMLButtonElement>) {
+  const button = event.currentTarget;
+  if (button.matches(':focus-visible')) {
+    button.scrollIntoView({ block: 'nearest', behavior: 'instant' });
   }
 }
 
@@ -302,48 +309,44 @@ export default function SettingsPage() {
 
       {/* Mobile Native Category List (< md when not inside detail view) */}
       {!isMobileDetailActive ? (
-        <div className="space-y-4 md:hidden">
+        <div className="@container space-y-4 md:hidden">
           <button
             id="settings-mobile-profile"
             type="button"
+            onFocus={revealFocusedMobileSetting}
             onClick={(event) => {
               mobileTriggerId.current = event.currentTarget.id;
               handleSelectCategory('account', true);
             }}
-            className="flex w-full items-center justify-between gap-3 rounded-[var(--radius-panel)] border border-white/[0.08] bg-surface/90 p-4 text-left transition-colors hover:bg-white/[0.04] cursor-pointer"
+            className="flex w-full items-center justify-between gap-[min(0.75rem,3vw)] rounded-[var(--radius-panel)] border border-white/[0.08] bg-surface/90 p-[min(1rem,4vw)] text-left transition-colors hover:bg-white/[0.04] cursor-pointer"
           >
-            <div className="flex min-w-0 items-center gap-3.5">
+            <div className="flex min-w-0 items-center gap-[min(0.875rem,3vw)]">
               <div
                 aria-hidden="true"
-                className="flex size-12 shrink-0 items-center justify-center rounded-full border border-accent/35 bg-accent/18 text-base font-semibold text-accent"
+                className="flex size-[min(3rem,48px)] shrink-0 items-center justify-center rounded-full border border-accent/35 bg-accent/18 text-[min(1rem,16px)] font-semibold text-accent @max-[10.5rem]:hidden"
               >
                 {initials}
               </div>
-              <div className="min-w-0">
-                <p className="truncate text-base font-semibold text-text-primary">{username}</p>
-                <p className="truncate text-xs text-text-secondary">
+              <div className="min-w-0 wrap-anywhere">
+                <p className="text-base font-semibold text-text-primary">{username}</p>
+                <p className="text-xs text-text-secondary">
                   {serverName} · {isAdmin ? 'Administrator' : 'Standard User'}
                 </p>
               </div>
             </div>
-            <ChevronRight className="size-4 shrink-0 text-text-muted" aria-hidden="true" />
+            <ChevronRight className="size-[min(1rem,16px)] shrink-0 text-text-muted @max-[10.5rem]:hidden" aria-hidden="true" />
           </button>
 
           <nav
             aria-label="Settings categories mobile"
-            className="@container overflow-hidden rounded-[var(--radius-panel)] border border-white/[0.08] bg-surface/90 divide-y divide-white/[0.07]"
+            className="overflow-hidden rounded-[var(--radius-panel)] border border-white/[0.08] bg-surface/90 divide-y divide-white/[0.07]"
           >
             {visibleCategories.map((cat) => (
               <button
                 key={cat.id}
                 id={`settings-mobile-${cat.id}`}
                 type="button"
-                onFocus={(event) => {
-                  const category = event.currentTarget;
-                  if (category.matches(':focus-visible')) {
-                    category.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-                  }
-                }}
+                onFocus={revealFocusedMobileSetting}
                 onClick={(event) => {
                   mobileTriggerId.current = event.currentTarget.id;
                   handleSelectCategory(cat.id, true);

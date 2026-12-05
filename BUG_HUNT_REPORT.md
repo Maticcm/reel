@@ -38,12 +38,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 49
-- **Claimed IDs** None
-- **Stage** Investigating
+- **Claimed IDs** BH-A3-039
+- **Stage** Publishing
 - **Scope** Live mobile Settings profile card hides identity text at enlarged sizes
-- **Reserved files** None
-- **Last updated** 2026-12-05 13:26:28 +01:00
-- **Next** Compare a profile row that gives identity text room to wrap while preserving keyboard entry to Account.
+- **Reserved files** `packages/obsidian-web/src/app/settings/page.tsx`, `packages/obsidian-web/e2e/settings.spec.ts`
+- **Last updated** 2026-12-05 13:28:45 +01:00
+- **Next** Verify the GitHub push and release the profile files.
 
 ## Executive summary
 
@@ -947,3 +947,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 
 - **Live reproduced** At 320×568 and 200% root text, the mobile profile card allocated zero width to both the username and server-and-role text. At 390×844 and 568×320 the username fit, but the server and role remained truncated. Keyboard opening and returning from Account restored focus to the card at all four checked size and text combinations. No settings changed.
 - **Evidence** Agent #3 evidence includes `cycle49-settings-profile-320-200.png` and `cycle49-settings-profile-390-200.png`.
+
+### BH-A3-039 | Show mobile Settings profile identity at enlarged text sizes
+
+- **Severity** Medium. At 320×568 with a 200% root font, the profile card allocated zero width to both the username and the server-and-role text. At 390×844 and 568×320 the server and role remained truncated.
+- **Fix** Give identity text room to wrap, cap decorative spacing, and hide the decorative avatar and chevron when the row is too narrow relative to its font size. Reuse the category keyboard-focus behavior on the profile card.
+- **Live verified** Both identity lines rendered without clipping at 320×568, 390×844, and 568×320 with enlarged text and at 320×568 with regular text. The 320×568 enlarged card gave its identity lines 218 px. At every size the profile opened Account and regained focus through All Settings. No settings changed.
+- **Fixture verified** The server-and-role element had no visible width before the patch. The focused case and adjacent category regression passed in Chromium, Firefox, and WebKit. All eight Chromium Settings cases passed, with the opt-in live write audit skipped. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Evidence** Compare `cycle49-settings-profile-320-200.png` and `cycle49-settings-profile-after-320-200.png`. The branch builds on the category reflow in BH-A3-038.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-039`.
