@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 36
-- **Claimed IDs** BH-A2-036 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 37
+- **Claimed IDs** BH-A2-037 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Cross-tab sign-out consistency in a shared browser profile
+- **Scope** Live Jellyfin socket reconnect after a temporary interruption
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:15:25 +01:00
-- **Next** Open two tabs with an isolated session and check whether sign-out in one clears stale signed-in content in the other.
+- **Last updated** 2026-12-05 12:19:35 +01:00
+- **Next** Observe whether an isolated browser reopens its Jellyfin event connection after a brief interruption.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -742,3 +742,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Result** Interrupting only session validation preserved the stored session, the protected Movies route, and rendered catalog cards. Interrupting validation and catalog requests together kept the Movies route and session intact, exposed Retry, and restored the catalog once the browser fault was removed. A subsequent validation request succeeded.
 - **Verification** Two Chromium browser probes against live Jellyfin passed. Simulated failures affected only the isolated browser. No product defect was confirmed.
 - **GitHub** Report-only cycle.
+
+### Agent #2 Cycle 36 — BH-A2-036
+
+- **Severity** P2. Reproduced 2026-12-05 CET.
+- **Reproduction** With two tabs sharing an isolated browser profile, open Movies in the second tab and sign out from Settings in the first. Jellyfin accepted logout and the stored session disappeared. The second tab continued displaying the protected Movies route.
+- **Cause and fix** Each tab kept its own in-memory sessions and did not receive removals from shared browser storage. Reel now clears revoked local sessions when storage changes and runs its existing signed-out cleanup for the active account. Background validation checks both current and persisted sessions before applying metadata, so a delayed success cannot restore a signed-out session.
+- **Modified files** `packages/obsidian-web/src/store/auth-store.ts`, `packages/obsidian-web/src/components/providers.tsx`, and `packages/obsidian-web/e2e/auth-session.spec.ts`.
+- **Verification** Both the live probe and browser fixture reproduced the issue. The final live Chromium probe verified that both tabs returned to login after one Jellyfin logout. A fixture held the sibling tab's successful validation response until after logout, then verified the session stayed removed. The Chromium auth, login, and settings suite passed 14 cases with the optional live preference-write case skipped. Firefox and WebKit passed the focused regression. Auth and session unit tests passed 5/5, and TypeScript, targeted ESLint, and diff checks passed. The first implementation regressed selected-server persistence during background validation. The final implementation restores that behavior and passed the existing test.
+- **GitHub** Fix `30bfe1711b93c854fd1847a0cfa047baa9179c94` pushed to `origin/main` and verified by fetching the remote branch.
