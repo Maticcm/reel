@@ -691,4 +691,42 @@ describe('Obsidian Cinema Player', () => {
       });
     }
   });
+
+  it('BH-72: preserves playbackRate, volume/muted across stream reloads/remounts and syncs seeked/volumechange', () => {
+    usePlaybackStore.setState({
+      playbackRate: 1.5,
+      volume: 0.35,
+      muted: true,
+      currentTimeSec: 12,
+      durationSec: 600
+    });
+
+    render(<VideoPlayer itemId="movie-1" />);
+    const video = document.querySelector('video')!;
+
+    expect(video.defaultPlaybackRate).toBe(1.5);
+    expect(video.playbackRate).toBe(1.5);
+    expect(video.volume).toBeCloseTo(0.35, 2);
+    expect(video.muted).toBe(true);
+
+    // Simulate browser resetting playbackRate on stream reload before loadedmetadata fires
+    video.playbackRate = 1;
+    video.defaultPlaybackRate = 1;
+    Object.defineProperty(video, 'duration', { value: 600, configurable: true });
+    fireEvent.loadedMetadata(video);
+    expect(video.defaultPlaybackRate).toBe(1.5);
+    expect(video.playbackRate).toBe(1.5);
+
+    // Simulate external Picture-in-Picture unmute & volume change
+    video.volume = 0.65;
+    video.muted = false;
+    fireEvent.volumeChange(video);
+    expect(usePlaybackStore.getState().volume).toBeCloseTo(0.65, 2);
+    expect(usePlaybackStore.getState().muted).toBe(false);
+
+    // Simulate external / paused seek completion without waiting for timeupdate
+    Object.defineProperty(video, 'currentTime', { value: 240, writable: true, configurable: true });
+    fireEvent.seeked(video);
+    expect(usePlaybackStore.getState().currentTimeSec).toBe(240);
+  });
 });

@@ -114,6 +114,7 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
   const durationRef = useRef(0);
   const volumeRef = useRef(1);
   const lastAudibleVolumeRef = useRef(1);
+  const syncingMediaPrefsRef = useRef(false);
   const activeSegmentRef = useRef<(typeof segments)[number] | null>(null);
   const lastTouchTapRef = useRef<{ time: number; zone: 'left' | 'center' | 'right' }>({
     time: 0,
@@ -277,6 +278,46 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
       video.pause();
     }
   }, [paused]);
+
+  const applyMediaElementPreferences = useCallback(
+    (
+      video: HTMLVideoElement,
+      prefs: { playbackRate: number; volume: number; muted: boolean }
+    ) => {
+      const safeRate =
+        Number.isFinite(prefs.playbackRate) && prefs.playbackRate > 0 ? prefs.playbackRate : 1;
+      const clampedVol =
+        Math.round(
+          Math.max(0, Math.min(1, Number.isFinite(prefs.volume) ? prefs.volume : 1)) * 100
+        ) / 100;
+      const effectiveMuted = Boolean(prefs.muted || clampedVol === 0);
+
+      syncingMediaPrefsRef.current = true;
+      try {
+        if (video.defaultPlaybackRate !== safeRate) {
+          video.defaultPlaybackRate = safeRate;
+        }
+        if (video.playbackRate !== safeRate) {
+          video.playbackRate = safeRate;
+        }
+        if (Math.abs(video.volume - clampedVol) > 0.005) {
+          video.volume = clampedVol;
+        }
+        if (video.muted !== effectiveMuted) {
+          video.muted = effectiveMuted;
+        }
+      } finally {
+        syncingMediaPrefsRef.current = false;
+      }
+    },
+    []
+  );
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video) return;
+    applyMediaElementPreferences(video, { playbackRate, volume, muted });
+  }, [applyMediaElementPreferences, playbackRate, volume, muted, streamUrl]);
 
   const setRootRef = useCallback((node: HTMLDivElement | null) => {
     containerRef.current = node;
@@ -1242,12 +1283,31 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
             if (v.videoWidth > 0 && v.videoHeight > 0) {
               setVideoDimensions({ width: v.videoWidth, height: v.videoHeight });
             }
-            const initialSec = usePlaybackStore.getState().currentTimeSec;
+            const store = usePlaybackStore.getState();
+            applyMediaElementPreferences(v, {
+              playbackRate: store.playbackRate,
+              volume: store.volume,
+              muted: store.muted
+            });
+            const initialSec = store.currentTimeSec;
             if (initialSec > 1 && Number.isFinite(v.duration) && initialSec < v.duration - 2) {
               v.currentTime = initialSec;
             }
             setTimeState(v.currentTime, v.duration || durationSec);
             lastMediaTimeRef.current = v.currentTime;
+          }}
+          onVolumeChange={(e) => {
+            if (syncingMediaPrefsRef.current) return;
+            const v = e.currentTarget;
+            const store = usePlaybackStore.getState();
+            const roundedVol = Math.round(Math.max(0, Math.min(1, v.volume)) * 100) / 100;
+            const nextMuted = v.muted || roundedVol === 0;
+            if (roundedVol > 0) {
+              lastAudibleVolumeRef.current = roundedVol;
+            }
+            if (Math.abs(roundedVol - store.volume) > 0.005 || nextMuted !== store.muted) {
+              setPlaybackFlags({ volume: roundedVol, muted: nextMuted });
+            }
           }}
           onResize={(e) => {
             const v = e.currentTarget;
@@ -1305,6 +1365,9 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
           onSeeked={(e) => {
             const v = e.currentTarget;
             lastMediaTimeRef.current = v.currentTime;
+            currentTimeRef.current = v.currentTime;
+            lastTimeCommitRef.current = Date.now();
+            setTimeState(v.currentTime, v.duration || durationSec);
             if (v.paused || v.readyState >= HTMLMediaElement.HAVE_FUTURE_DATA) setPlaybackFlags({ buffering: false });
           }}
           onPlaying={() => setPlaybackFlags({ buffering: false })}
@@ -1911,7 +1974,10 @@ export function VideoPlayer({ itemId, startTicks, mediaSourceId }: VideoPlayerPr
                       videoDimensions={videoDimensions}
                       playbackRate={playbackRate}
                       onSelectPlaybackRate={(rate) => {
-                        if (videoRef.current) videoRef.current.playbackRate = rate;
+                        if (videoRef.current) {
+                          videoRef.current.defaultPlaybackRate = rate;
+                          videoRef.current.playbackRate = rate;
+                        }
                         setPlaybackFlags({ playbackRate: rate });
                         flashFeedback('speed', `${rate}×`);
                       }}
