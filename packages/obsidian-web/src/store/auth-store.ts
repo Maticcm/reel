@@ -9,6 +9,7 @@ import {
   clearJellyfinApiCache,
   createJellyfinApi,
   getObsidianDeviceId,
+  normalizeServerUrl,
   probeJellyfinServer,
   setUnauthorizedHandler,
   type ServerEntry
@@ -133,8 +134,99 @@ function writePersistedAuth(state: PersistedAuthState): void {
   }
 }
 
+function canonicalizeServerUrl(url: string): string {
+  try {
+    return normalizeServerUrl(url);
+  } catch {
+    return url.trim().replace(/\/+$/, '');
+  }
+}
+
+function filterPersistedByRuntimeConfig(
+  state: {
+    servers: ServerEntry[];
+    activeServerUrl: string | null;
+    sessions: Record<string, StoredSession>;
+  },
+  runtimeConfig: ObsidianRuntimeConfig
+): {
+  servers: ServerEntry[];
+  activeServerUrl: string | null;
+  sessions: Record<string, StoredSession>;
+  changed: boolean;
+} {
+  if (runtimeConfig.allowServerSelection !== false) {
+    return { ...state, changed: false };
+  }
+
+  const allowedSet = new Set(runtimeConfig.defaultServerUrls.map(canonicalizeServerUrl));
+  const servers = state.servers.filter((server) => allowedSet.has(canonicalizeServerUrl(server.url)));
+  const sessions = Object.fromEntries(
+    Object.entries(state.sessions).filter(([url]) => allowedSet.has(canonicalizeServerUrl(url)))
+  );
+  const currentActive = state.activeServerUrl ? canonicalizeServerUrl(state.activeServerUrl) : null;
+  const activeServerUrl =
+    currentActive && allowedSet.has(currentActive)
+      ? state.activeServerUrl
+      : (runtimeConfig.defaultServerUrls[0] ?? null);
+
+  const changed =
+    servers.length !== state.servers.length ||
+    Object.keys(sessions).length !== Object.keys(state.sessions).length ||
+    activeServerUrl !== state.activeServerUrl;
+
+  return { servers, activeServerUrl, sessions, changed };
+}
+
 export const useAuthStore = create<AuthStoreState>((set, get) => {
   let quickConnectRequest = 0;
+
+  function enforceServerSelectionPolicy(runtimeConfig: ObsidianRuntimeConfig): {
+    activeChanged: boolean;
+    nextActiveServerUrl: string | null;
+  } {
+    const curr = get();
+    const prevActive = curr.activeServerUrl;
+    const filtered = filterPersistedByRuntimeConfig(
+      {
+        servers: curr.servers,
+        activeServerUrl: curr.activeServerUrl,
+        sessions: curr.sessions
+      },
+      runtimeConfig
+    );
+    const activeChanged = filtered.activeServerUrl !== prevActive;
+
+    if (activeChanged) {
+      obsidianSocket.disconnect();
+      clearJellyfinApiCache();
+    }
+
+    set({
+      runtimeConfig,
+      ...(filtered.changed
+        ? {
+            servers: filtered.servers,
+            sessions: filtered.sessions,
+            activeServerUrl: filtered.activeServerUrl,
+            ...(activeChanged ? { quickConnect: null } : {})
+          }
+        : {})
+    });
+
+    if (filtered.changed) {
+      writePersistedAuth({
+        servers: filtered.servers,
+        activeServerUrl: filtered.activeServerUrl,
+        sessions: filtered.sessions
+      });
+    }
+
+    return {
+      activeChanged,
+      nextActiveServerUrl: filtered.activeServerUrl
+    };
+  }
 
   function refreshStoredUser(serverUrl: string, accessToken: string, user: UserDto): boolean {
     const current = get();
@@ -261,7 +353,25 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
           .then(async (res) => {
             if (res.ok) {
               const runtimeConfig = (await res.json()) as ObsidianRuntimeConfig;
-              set({ runtimeConfig });
+              const { activeChanged, nextActiveServerUrl } =
+                enforceServerSelectionPolicy(runtimeConfig);
+              if (activeChanged && nextActiveServerUrl) {
+                const nextSession = get().sessions[nextActiveServerUrl];
+                if (nextSession?.accessToken) {
+                  obsidianSocket.connect(
+                    nextActiveServerUrl,
+                    nextSession.accessToken,
+                    getObsidianDeviceId()
+                  );
+                }
+                if (
+                  !get().servers.some(
+                    (s) => canonicalizeServerUrl(s.url) === canonicalizeServerUrl(nextActiveServerUrl)
+                  )
+                ) {
+                  void get().connectServer(nextActiveServerUrl, { silent: true });
+                }
+              }
             }
           })
           .catch(() => {});
@@ -294,18 +404,27 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
         // Offline or static runtime fallback.
       }
 
+      const filtered = filterPersistedByRuntimeConfig(persisted, runtimeConfig);
+      if (filtered.changed) {
+        writePersistedAuth({
+          servers: filtered.servers,
+          activeServerUrl: filtered.activeServerUrl,
+          sessions: filtered.sessions
+        });
+      }
+
       const initialServerUrl =
-        persisted.activeServerUrl ?? runtimeConfig.defaultServerUrls[0] ?? null;
+        filtered.activeServerUrl ?? runtimeConfig.defaultServerUrls[0] ?? null;
 
       set({
         runtimeConfig,
-        servers: persisted.servers,
+        servers: filtered.servers,
         activeServerUrl: initialServerUrl,
-        sessions: persisted.sessions
+        sessions: filtered.sessions
       });
 
       if (initialServerUrl) {
-        const existingSession = persisted.sessions[initialServerUrl];
+        const existingSession = filtered.sessions[initialServerUrl];
 
         if (existingSession?.accessToken) {
           try {
@@ -330,6 +449,32 @@ export const useAuthStore = create<AuthStoreState>((set, get) => {
     },
 
     connectServer: async (rawUrl, options) => {
+      const { runtimeConfig } = get();
+      if (runtimeConfig.allowServerSelection === false) {
+        let candidateUrl = '';
+        try {
+          candidateUrl = normalizeServerUrl(rawUrl);
+        } catch (err) {
+          const message =
+            err instanceof Error ? err.message : 'Unable to connect to the Jellyfin server.';
+          set({
+            connectingServer: false,
+            error: options?.silent ? get().error : message
+          });
+          return null;
+        }
+        const allowedSet = new Set(runtimeConfig.defaultServerUrls.map(canonicalizeServerUrl));
+        if (!allowedSet.has(candidateUrl)) {
+          set({
+            connectingServer: false,
+            error: options?.silent
+              ? get().error
+              : 'Server selection is restricted on this Reel instance.'
+          });
+          return null;
+        }
+      }
+
       set({
         connectingServer: true,
         error: options?.silent ? get().error : null

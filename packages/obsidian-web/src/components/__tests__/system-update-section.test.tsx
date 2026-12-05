@@ -272,4 +272,46 @@ describe('SystemUpdateSection', () => {
       vi.useRealTimers();
     }
   });
+
+  it('triggers expired-session callback on updater 401 with X-Obsidian-Auth-Expired header (BH-77)', async () => {
+    const { setUnauthorizedHandler } = await import('@/lib/jellyfin/client');
+    const { fetchSystemUpdateStatus, triggerSystemUpdateRequest } = await import('@/lib/system/update-client');
+    const unauthorized = vi.fn();
+    setUnauthorizedHandler(unauthorized);
+
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ error: 'Token revoked' }), {
+            status: 401,
+            headers: { 'X-Obsidian-Auth-Expired': '1' }
+          })
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ error: 'Plain unauthorized' }), { status: 401 })
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ error: 'Token revoked' }), {
+            status: 401,
+            headers: { 'X-Obsidian-Auth-Expired': '1' }
+          })
+        )
+    );
+
+    try {
+      await expect(fetchSystemUpdateStatus(true)).rejects.toMatchObject({ status: 401 });
+      expect(unauthorized).toHaveBeenCalledTimes(1);
+      expect(unauthorized).toHaveBeenCalledWith('https://jellyfin.local', 'admin-tok');
+
+      await expect(fetchSystemUpdateStatus(true)).rejects.toMatchObject({ status: 401 });
+      expect(unauthorized).toHaveBeenCalledTimes(1);
+
+      await expect(triggerSystemUpdateRequest()).rejects.toMatchObject({ status: 401 });
+      expect(unauthorized).toHaveBeenCalledTimes(2);
+    } finally {
+      setUnauthorizedHandler(() => {});
+    }
+  });
 });

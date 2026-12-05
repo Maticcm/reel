@@ -411,4 +411,42 @@ describe('ORBIT SQLite storage, authentication, privacy, multi-user isolation & 
       )
     ).rejects.toMatchObject({ statusCode: 503 });
   });
+
+  it('blocks IPv6-mapped, IPv4-compatible, NAT64 metadata & 0.0.0.0/8 SSRF bypasses while keeping homelab hosts (BH-77)', () => {
+    const blockedUrls = [
+      'http://0.0.0.0:8096',
+      'http://0.1.2.3:8096',
+      'http://[::ffff:0.0.0.0]:8096',
+      'http://[::ffff:0:0]:8096',
+      'http://[::ffff:0.0.0.1]:8096',
+      'http://[::169.254.169.254]/latest/meta-data',
+      'http://[::ffff:169.254.169.254]/latest/meta-data',
+      'http://[::ffff:a9fe:a9fe]/latest/meta-data',
+      'http://[::ffff:0:169.254.169.254]/latest/meta-data',
+      'http://[64:ff9b::169.254.169.254]/latest/meta-data',
+      'http://[64:ff9b:1::169.254.169.254]/latest/meta-data',
+      'http://[::100.100.100.200]/latest/meta-data',
+      'http://[64:ff9b::100.100.100.200]/latest/meta-data',
+      'http://[fe80::1]:8096',
+      'http://[fd00:ec2::254]/latest/meta-data'
+    ];
+
+    for (const raw of blockedUrls) {
+      expect(normalizeServerUrl(raw), raw).toBeNull();
+    }
+
+    const allowedUrls = [
+      'http://[::1]:8096',
+      'http://[::ffff:192.168.1.50]:8096',
+      'http://[fd12:3456:789a::1]:8096',
+      'http://192.168.1.50:8096',
+      'http://10.0.0.5:8096',
+      'http://100.64.0.1:8096',
+      'https://jellyfin.home.arpa'
+    ];
+
+    for (const raw of allowedUrls) {
+      expect(normalizeServerUrl(raw), raw).not.toBeNull();
+    }
+  });
 });

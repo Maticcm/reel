@@ -4,6 +4,109 @@ export function sha256Hex(value: string): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
+function parseIpv4Octets(host: string): [number, number, number, number] | null {
+  const parts = host.split('.');
+  if (parts.length !== 4) return null;
+  const octets: number[] = [];
+  for (const part of parts) {
+    if (!/^\d{1,3}$/.test(part)) return null;
+    const value = Number.parseInt(part, 10);
+    if (value < 0 || value > 255) return null;
+    octets.push(value);
+  }
+  return [octets[0]!, octets[1]!, octets[2]!, octets[3]!];
+}
+
+function isBlockedIpv4Octets([a, b, c, d]: [number, number, number, number]): boolean {
+  if (a === 0) return true; // RFC 1122 "this network" (0.0.0.0/8)
+  if (a === 169 && b === 254) return true; // Cloud/link-local metadata (169.254.0.0/16)
+  if (a === 100 && b === 100 && c === 100 && d === 200) return true; // Alibaba Cloud IMDS
+  return false;
+}
+
+function parseIpv6Hextets(host: string): number[] | null {
+  if (!host || host.includes('%')) return null;
+  const doubleColonParts = host.split('::');
+  if (doubleColonParts.length > 2) return null;
+
+  const parseGroups = (segment: string): number[] | null => {
+    if (!segment) return [];
+    const tokens = segment.split(':');
+    const out: number[] = [];
+    for (const token of tokens) {
+      if (!/^[0-9a-f]{1,4}$/i.test(token)) return null;
+      out.push(Number.parseInt(token, 16));
+    }
+    return out;
+  };
+
+  if (doubleColonParts.length === 1) {
+    const groups = parseGroups(doubleColonParts[0] ?? '');
+    return groups && groups.length === 8 ? groups : null;
+  }
+
+  const left = parseGroups(doubleColonParts[0] ?? '');
+  const right = parseGroups(doubleColonParts[1] ?? '');
+  if (!left || !right) return null;
+  const zeroCount = 8 - (left.length + right.length);
+  if (zeroCount < 1) return null;
+  return [...left, ...new Array<number>(zeroCount).fill(0), ...right];
+}
+
+function isBlockedIpv6Host(host: string): boolean {
+  const h = parseIpv6Hextets(host);
+  if (!h) return true;
+
+  if (h.every((group) => group === 0)) return true; // Unspecified ::
+  if ((h[0]! & 0xffc0) === 0xfe80) return true; // Link-local fe80::/10
+  if (
+    h[0] === 0xfd00 &&
+    h[1] === 0x0ec2 &&
+    h[2] === 0 &&
+    h[3] === 0 &&
+    h[4] === 0 &&
+    h[5] === 0 &&
+    h[6] === 0 &&
+    h[7] === 0x0254
+  ) {
+    return true; // AWS IPv6 IMDS (fd00:ec2::254)
+  }
+
+  const isIpv4Mapped = h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0xffff;
+  const isSiit = h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0xffff && h[5] === 0;
+  const isIpv4Compatible =
+    h[0] === 0 && h[1] === 0 && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0 && !(h[6] === 0 && h[7] === 1);
+  const isNat64WellKnown = h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 0 && h[3] === 0 && h[4] === 0 && h[5] === 0;
+  const isNat64Local = h[0] === 0x0064 && h[1] === 0xff9b && h[2] === 0x0001 && h[3] === 0 && h[4] === 0 && h[5] === 0;
+
+  if (isIpv4Mapped || isSiit || isIpv4Compatible || isNat64WellKnown || isNat64Local) {
+    const embeddedV4: [number, number, number, number] = [
+      (h[6]! >> 8) & 0xff,
+      h[6]! & 0xff,
+      (h[7]! >> 8) & 0xff,
+      h[7]! & 0xff
+    ];
+    if (isBlockedIpv4Octets(embeddedV4)) return true;
+  }
+
+  return false;
+}
+
+function isBlockedServerHost(host: string): boolean {
+  if (!host) return true;
+  if (host === 'metadata.google.internal' || host === 'metadata.goog' || host.endsWith('.internal')) {
+    return true;
+  }
+  const ipv4 = parseIpv4Octets(host);
+  if (ipv4) {
+    return isBlockedIpv4Octets(ipv4);
+  }
+  if (host.includes(':')) {
+    return isBlockedIpv6Host(host);
+  }
+  return false;
+}
+
 /**
  * Normalizes a user/client supplied Jellyfin base URL and blocks dangerous protocols
  * or cloud metadata endpoints while supporting legitimate LAN/local homelab hosts.
@@ -19,20 +122,8 @@ export function normalizeServerUrl(raw: string): string | null {
     }
 
     const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.+$/, '');
-    // Block cloud metadata service addresses, unspecified addresses, and IPv6 link-local scopes
-    if (
-      !host
-      || host === '0.0.0.0'
-      || host === '::'
-      || /^169\.254\.\d{1,3}\.\d{1,3}$/.test(host)
-      || host === '100.100.100.200'
-      || host === 'metadata.google.internal'
-      || host === 'metadata.goog'
-      || host.endsWith('.internal')
-      || /^::ffff:(?:169\.254\.\d{1,3}\.\d{1,3}|a9fe:[0-9a-f]{1,4}|100\.100\.100\.200|6464:64c8|0\.0\.0\.0)$/i.test(host)
-      || /^fd00:ec2::254$/i.test(host)
-      || /^fe[89ab][0-9a-f]:/i.test(host)
-    ) {
+    // Block cloud metadata service addresses, unspecified/0.0.0.0/8 addresses, and IPv6 link-local/NAT64 bypasses
+    if (isBlockedServerHost(host)) {
       return null;
     }
 

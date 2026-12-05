@@ -5,10 +5,32 @@ import type { UserDto } from '@jellyfin/sdk/lib/generated-client';
 
 const currentUser = vi.hoisted(() => vi.fn());
 const authenticateByName = vi.hoisted(() => vi.fn());
+const probeServerMock = vi.hoisted(() =>
+  vi.fn(async (rawUrl: string) => {
+    const normalized = rawUrl.trim().replace(/\/+$/, '');
+    return {
+      url: normalized,
+      id: normalized,
+      name: 'Mock Jellyfin',
+      version: '10.10.0',
+      startupWizardCompleted: true,
+      quickConnectEnabled: false,
+      branding: {},
+      publicUsers: []
+    };
+  })
+);
 vi.mock('@jellyfin/sdk/lib/utils/api/user-api', () => ({ getUserApi: () => ({ getCurrentUser: currentUser }) }));
 vi.mock('@jellyfin/sdk/lib/utils/api/authentication-api', () => ({
   getAuthenticationApi: () => ({ authenticateUserByName: authenticateByName })
 }));
+vi.mock('@/lib/jellyfin/client', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@/lib/jellyfin/client')>();
+  return {
+    ...actual,
+    probeJellyfinServer: probeServerMock
+  };
+});
 vi.mock('@/lib/jellyfin/socket', () => ({ obsidianSocket: { connect: vi.fn(), disconnect: vi.fn() } }));
 const initial = useAuthStore.getState();
 afterEach(() => { useAuthStore.setState(initial); localStorage.clear(); vi.unstubAllGlobals(); });
@@ -94,5 +116,104 @@ describe('background session verification', () => {
     useAuthStore.getState().removeServer('https://second.test');
     expect(useAuthStore.getState().quickConnect).toBeNull();
     expect(useAuthStore.getState().activeServerUrl).toBe('https://first.test');
+  });
+
+  it('enforces allowServerSelection=false on fast-boot, cold-boot, and connectServer (BH-77)', async () => {
+    const { obsidianSocket } = await import('@/lib/jellyfin/socket');
+    probeServerMock.mockClear();
+    vi.mocked(obsidianSocket.disconnect).mockClear();
+
+    const srv = (url: string) => ({
+      url,
+      id: url,
+      name: 'Server',
+      version: '10.10.0',
+      publicUsers: [],
+      branding: {},
+      startupWizardCompleted: true,
+      quickConnectEnabled: false
+    });
+
+    // 1. Fast-boot with persisted disallowed server & session -> runtime-config scrubs them
+    localStorage.setItem(
+      'obsidian.auth.v1',
+      JSON.stringify({
+        servers: [srv('https://disallowed.test')],
+        activeServerUrl: 'https://disallowed.test',
+        sessions: {
+          'https://disallowed.test': { accessToken: 'tok-disallowed', user: { Id: 'u-dis' } }
+        }
+      })
+    );
+    useAuthStore.setState({
+      initialized: false,
+      initializing: false,
+      servers: [],
+      sessions: {},
+      activeServerUrl: null,
+      error: null
+    });
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(() =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify({
+              defaultServerUrls: ['https://allowed.test'],
+              allowServerSelection: false
+            }),
+            { status: 200 }
+          )
+        )
+      )
+    );
+    currentUser.mockResolvedValue({ data: { Id: 'u-dis' } });
+
+    await useAuthStore.getState().initialize();
+    await Promise.resolve();
+    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 10));
+
+    expect(useAuthStore.getState().activeServerUrl).toBe('https://allowed.test');
+    expect(useAuthStore.getState().sessions['https://disallowed.test']).toBeUndefined();
+    expect(useAuthStore.getState().servers.some((s) => s.url === 'https://disallowed.test')).toBe(false);
+    expect(vi.mocked(obsidianSocket.disconnect)).toHaveBeenCalled();
+
+    const persistedFast = JSON.parse(localStorage.getItem('obsidian.auth.v1')!);
+    expect(persistedFast.activeServerUrl).toBe('https://allowed.test');
+    expect(persistedFast.sessions['https://disallowed.test']).toBeUndefined();
+    expect(persistedFast.servers.some((s: { url: string }) => s.url === 'https://disallowed.test')).toBe(false);
+
+    // 2. Direct connectServer to a disallowed server must be blocked before probing
+    probeServerMock.mockClear();
+    const blocked = await useAuthStore.getState().connectServer('https://disallowed.test');
+    expect(blocked).toBeNull();
+    expect(useAuthStore.getState().error).toBe('Server selection is restricted on this Reel instance.');
+    expect(probeServerMock).not.toHaveBeenCalled();
+
+    // 3. Cold-boot without session scrubs disallowed servers from persisted state before selecting default
+    localStorage.setItem(
+      'obsidian.auth.v1',
+      JSON.stringify({
+        servers: [srv('https://disallowed.test'), srv('https://allowed.test')],
+        activeServerUrl: 'https://disallowed.test',
+        sessions: {}
+      })
+    );
+    useAuthStore.setState({
+      initialized: false,
+      initializing: false,
+      servers: [],
+      sessions: {},
+      activeServerUrl: null,
+      error: null
+    });
+
+    await useAuthStore.getState().initialize();
+    expect(useAuthStore.getState().activeServerUrl).toBe('https://allowed.test');
+    expect(useAuthStore.getState().servers.map((s) => s.url)).toEqual(['https://allowed.test']);
+    const persistedCold = JSON.parse(localStorage.getItem('obsidian.auth.v1')!);
+    expect(persistedCold.servers.map((s: { url: string }) => s.url)).toEqual(['https://allowed.test']);
+    expect(persistedCold.activeServerUrl).toBe('https://allowed.test');
   });
 });

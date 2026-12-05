@@ -4,6 +4,7 @@ import type {
   SystemUpdateStatusResponse,
   UpdateJobSnapshot
 } from './update-types';
+import { reportUnauthorizedSession } from '@/lib/jellyfin/client';
 import { useAuthStore } from '@/store/auth-store';
 
 export const systemUpdateQueryKey = (serverUrl?: string, userId?: string) =>
@@ -32,6 +33,14 @@ function getAuthHeaders(): Record<string, string> | null {
   };
 }
 
+function notifyIfAuthExpired(res: Response, headers: Record<string, string>): void {
+  if (res.status === 401 && res.headers.get('x-obsidian-auth-expired') === '1') {
+    const authHeader = headers.Authorization ?? '';
+    const token = authHeader.replace(/^Bearer\s+/i, '').trim() || undefined;
+    reportUnauthorizedSession(headers['X-Obsidian-Server'] ?? '', token);
+  }
+}
+
 export async function fetchSystemUpdateStatus(
   force = false,
   signal?: AbortSignal
@@ -49,6 +58,7 @@ export async function fetchSystemUpdateStatus(
   });
 
   if (!res.ok) {
+    notifyIfAuthExpired(res, headers);
     const errJson = (await res.json().catch(() => null)) as { error?: string } | null;
     throw new SystemUpdateApiError(
       errJson?.error || `Failed to check for updates (HTTP ${res.status})`,
@@ -76,6 +86,7 @@ export async function triggerSystemUpdateRequest(): Promise<UpdateJobSnapshot> {
     | null;
 
   if (!res.ok || !data?.job) {
+    notifyIfAuthExpired(res, headers);
     throw new SystemUpdateApiError(
       data?.error || `Failed to start update (HTTP ${res.status})`,
       res.status
