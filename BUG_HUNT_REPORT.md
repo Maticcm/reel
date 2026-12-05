@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 31
+- **Claimed IDs** BH-A3-023
+- **Stage** Verified and preparing the GitHub push
+- **Scope** Artist card portrait repeats the link name
+- **Reserved files** packages/obsidian-web/src/components/music/music-cards.tsx, packages/obsidian-web/e2e/music.spec.ts
+- **Last updated** 2026-12-05 12:14:06 +01:00
+- **Next** Push the independently verified fix and update its report entry.
 
 ## Executive summary
 
@@ -726,3 +726,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/search/use-reel-search.ts`, `packages/obsidian-web/src/components/search/search-experience.tsx`, and `packages/obsidian-web/e2e/reel-search.spec.ts`.
 - **Verification** The local fixture and live browser probe failed before the patch. The live Chromium retest retained 60 cards and appended 60 unique results after retrying offset 60, with no request for page one. The Chromium suite passed 8/8. The focused mixed library and artist regression passed in Firefox and WebKit. TypeScript, targeted ESLint, and diff checks passed. The transport fault was scoped to the test browser.
 - **GitHub** Fix `c6384bcb542dde22175ce25cee10955a8303f879` pushed to `origin/main` and verified by fetching the remote branch.
+
+### BH-A3-023 | Keep the Related Artists link name concise
+
+- **Severity** Low. In live Chromium, a Related Artists card with a portrait exposed the artist name twice in its accessible link name at 320×568 and 1440×900.
+- **Cause and fix** The portrait alt text and visible name both contributed to the link name. The card now treats the portrait as decorative. Its visible name and Artist label provide the link name.
+- **Live verified** The portrait remained visible, the artist name appeared once in the accessibility snapshot, and Enter opened the expected artist at both sizes. This check measured browser accessibility output. Screen reader speech was outside its scope.
+- **Fixture verified** The test failed on the duplicated name before the change and passed in Chromium, Firefox, and WebKit afterward. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/music/music-cards.tsx` and `packages/obsidian-web/e2e/music.spec.ts`. Compare `cycle31-related-artist-320.png` and `cycle31-after-related-artist-320.png` in the Agent #3 evidence directory.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-023`.

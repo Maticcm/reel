@@ -186,7 +186,8 @@ export function MusicArtistCard({ artist }: { artist: BaseItemDto; reason?: stri
             srcSet={art.srcSet}
             sizes="(max-width: 640px) 50vw, (max-width: 1024px) 25vw, 240px"
             blurhash={art.blurhash}
-            alt={artist.Name ?? 'Artist'}
+            alt=""
+            decorative
             fallbackKind="music"
             className="size-full"
             imgClassName="transition-transform duration-300 ease-out group-hover:scale-[1.03]"
