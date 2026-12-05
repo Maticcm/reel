@@ -49,6 +49,7 @@ function EpisodeRow({
       <div className="reel-episode-thumb">
         <Link
           href={`/item/${item.Id}`}
+          data-reel-return-focus={`episode-artwork:${item.Id}`}
           aria-label={`Details for ${code} ${item.Name ?? 'Episode'}`}
           className="block h-full w-full"
         >
@@ -86,7 +87,11 @@ function EpisodeRow({
           )}
         </div>
         <h3 className="mt-1.5 text-sm font-semibold leading-snug sm:text-base">
-          <Link href={`/item/${item.Id}`} className="hover:text-accent">
+          <Link
+            href={`/item/${item.Id}`}
+            data-reel-return-focus={`episode-title:${item.Id}`}
+            className="hover:text-accent"
+          >
             {item.Name ?? 'Episode'}
           </Link>
         </h3>

@@ -273,6 +273,38 @@ test('series uses Next Up then the first regular episode when history is sparse'
   ).toHaveAttribute('href', '/watch/episode-one');
 });
 
+test('Back restores the exact episode link and selected season', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await installMediaFixture(page);
+  await visitDetail(page, '/item/show');
+
+  const season = page.getByRole('combobox', { name: 'Season', exact: true });
+  await season.click();
+  await page.getByRole('option', { name: 'Season 2', exact: true }).click();
+  await expect(page).toHaveURL(/season=season-two/);
+
+  const row = page.getByRole('region', { name: 'Episodes', exact: true }).getByTestId('episode-episode-three');
+  const artwork = row.getByRole('link', { name: /^Details for / });
+  const title = row.getByRole('heading', { level: 3 }).getByRole('link');
+  await expect(artwork).toHaveAttribute('href', '/item/episode-three');
+  await expect(title).toHaveAttribute('href', '/item/episode-three');
+
+  for (const link of [title, artwork]) {
+    await link.focus();
+    await expect(link).toBeFocused();
+    const before = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL(/\/item\/episode-three$/);
+    await expect(page.getByRole('navigation', { name: 'Episode navigation' })).toBeVisible();
+
+    await page.goBack();
+    await expect(page).toHaveURL(/season=season-two/);
+    await expect(season).toHaveText('Season 2');
+    await expect(link).toBeFocused();
+    expect(Math.abs((await page.evaluate(() => window.scrollY)) - before)).toBeLessThan(1);
+  }
+});
+
 test('direct season and episode URLs resolve context and actual accessible order', async ({
   page
 }) => {
