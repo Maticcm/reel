@@ -46,6 +46,39 @@ test('scrolls focused Playback controls above the mobile navigation dock', async
   }).toBeGreaterThanOrEqual(0);
 });
 
+test('very short mobile views keep page and header controls reachable at enlarged text', async ({ page }) => {
+  await installMediaFixture(page);
+  for (const viewport of [{ width: 422, height: 195 }, { width: 568, height: 240 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto('/settings?section=playback');
+    await page.addStyleTag({ content: 'html { font-size: 200% !important; }' });
+    await page.getByRole('heading', { name: 'Playback', exact: true }).focus();
+    await page.keyboard.press('Tab');
+
+    const quality = page.getByRole('combobox', { name: 'Maximum streaming quality' });
+    const dock = page.getByRole('navigation', { name: 'Mobile navigation', exact: true });
+    await expect(quality).toBeFocused();
+    await expect.poll(async () => {
+      const [control, navigation] = await Promise.all([quality.boundingBox(), dock.boundingBox()]);
+      return control && navigation ? navigation.y - (control.y + control.height) : -Infinity;
+    }).toBeGreaterThanOrEqual(0);
+    await expect.poll(() => quality.evaluate((control) => {
+      const box = control.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return control.contains(hit);
+    })).toBe(true);
+
+    const header = page.getByRole('navigation', { name: 'Primary navigation', exact: true });
+    const search = header.getByRole('button', { name: 'Search library' });
+    await search.focus();
+    await expect(search).toBeInViewport({ ratio: 0.99 });
+    await search.press('Enter');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(search).toBeFocused();
+  }
+});
+
 test('keeps the newest local setting when an older Jellyfin save finishes', async ({ page }) => {
   await installMediaFixture(page);
   const firstSave = Promise.withResolvers<void>();

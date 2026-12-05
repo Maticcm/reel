@@ -106,6 +106,16 @@ html {
   }
 }
 
+@media (width < 48rem) and (height <= 260px) {
+  html:has([data-mobile-navigation]) {
+    scroll-padding-block-start: 8px;
+  }
+
+  .reel-shell-header {
+    position: absolute;
+  }
+}
+
 body {
   min-height: 100dvh;
   background-color: var(--color-canvas);

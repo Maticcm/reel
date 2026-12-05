@@ -38,12 +38,12 @@
 ### Agent #3 coordination
 
 - **Cycle** Agent #3 Cycle 46
-- **Claimed IDs** None
-- **Stage** Investigating
+- **Claimed IDs** BH-A3-036
+- **Stage** Publishing
 - **Scope** Live fixed header obscures content in very short mobile viewports
-- **Reserved files** None
-- **Last updated** 2026-12-05 13:11:28 +01:00
-- **Next** Verify a scrolling header at very short mobile heights and confirm its controls remain reachable by keyboard.
+- **Reserved files** `packages/obsidian-web/src/app/globals.css`, `packages/obsidian-web/src/components/layout/floating-nav.tsx`, `packages/obsidian-web/e2e/settings.spec.ts`
+- **Last updated** 2026-12-05 13:13:59 +01:00
+- **Next** Verify the GitHub push and release the header files.
 
 ## Executive summary
 
@@ -905,3 +905,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live reproduced** With the compact dock and 200% root text, Tab focused Maximum streaming quality at 422×195 and 568×240. The control overlapped the dock by 21 px and 9 px, respectively, and its center was obscured. At 568×280 the control was clear.
 - **Browser-only prototype** Letting the top header scroll with the page through 260 px high made the control hit-testable with at least 18 px of dock clearance at both affected sizes. All five dock controls remained hit-testable. Search opened and Escape returned focus to its launcher. The 568×280 case kept the fixed header. No account data changed.
 - **Evidence** Compare `cycle46-settings-dock-422-195.png` and `cycle46-settings-scrolling-header-422-195.png`. The prototype was injected into the test browser.
+
+### BH-A3-036 | Keep content reachable in very short mobile views
+
+- **Severity** Medium. With a 200% root font, the fixed header and compact dock obscured the focused Maximum streaming quality selector at 422×195 and 568×240. The Chromium fixture measured 21 px of dock overlap at 422×195.
+- **Fix** At mobile widths and up to 260 px high, keep the header at the top of the document and let it scroll with the page. Remove the fixed header's scroll reservation at those heights. The bottom dock remains available.
+- **Live verified** At 422×195 and 568×240, the focused Playback setting was hit-testable and cleared the dock by 18 and 40 px, respectively. All five dock targets remained hit-testable. Header search could receive focus and open, and Escape returned focus. At 568×280 the header remained fixed and the Settings check passed. The first Movies poster was hit-testable at all three landscape sizes. From the Movies header, Tab moved from Reel Home to search. No live settings changed.
+- **Fixture verified** My List and Settings passed nine Chromium cases, with the opt-in live write audit skipped. The focused case passed in Firefox and WebKit. Targeted ESLint, TypeScript, production build, and the staged whitespace check passed.
+- **Evidence** Compare `cycle46-settings-dock-422-195.png` with `cycle46-settings-after-422-195.png`. The topic branch builds on BH-A3-035 for the compact dock.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-036`.
