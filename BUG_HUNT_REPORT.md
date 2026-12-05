@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 28 — Live Integration Hunt (https://video.maticcm.com)`
+- **Current cycle**: `Cycle 29 — Live Integration Hunt (https://video.maticcm.com)`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`
-- **Next free Bug ID for any agent**: `BH-68`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`
+- **Next free Bug ID for any agent**: `BH-69`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-67 fixed, verified (Vitest 48/48 files 206/206 tests + live Now Playing & MiniPlayer zero-volume Unmute, queue reorder/clear, SPA MiniPlayer persistence, & /music/search), and pushed (d09cff3) to origin/main — ready for Cycle 29` (Updated `2026-12-05 08:29 CET`)
-- **Claimed files**: `None active (BH-67 files released)`
+- **Status**: `BH-68 fixed, verified (Vitest 48/48 files 208/208 tests + live audio retry, ORBIT 200s, Seerr status 200, rapid /search & empty state, /settings account & integrations), and pushed (6ed55ea) to origin/main — ready for Cycle 30` (Updated `2026-12-05 08:34 CET`)
+- **Claimed files**: `None active (BH-68 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -672,3 +672,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/store/music-player-store.ts`, `packages/obsidian-web/src/components/music/mini-player.tsx`, `packages/obsidian-web/src/components/music/now-playing-overlay.tsx`, and `packages/obsidian-web/src/store/__tests__/music-player-store.test.ts` (+3 tests).
 - **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 206/206 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-bh67-cycle28-a1.mjs`, exit 0) opened `/music/album/884c5960c0f0c509e6eaa87473ff90f0`, verified `Volume` `Home` (`volume: 0, muted: true`, `"Unmute"`) -> `"Unmute"` restored `volume: 0.9, muted: false` (`"Mute"`), verified MiniPlayer `"Mute audio"`/`"Unmute audio"`, Shuffle/Repeat/Crossfade toggles, Queue reorder, SPA navigation to `/movies` with persistent MiniPlayer/`<audio>`, `Clear` queue hiding MiniPlayer & unmounting `<audio>`, and `/music/search` (`3` result links) with `0` `pageErrors` and `0` non-`/Audio/` HTTP `>=400` responses (transparent server note: the remote Jellyfin test server's `/mnt/combined/Jellyfin/Music/*` files returned `400`/`404` on `/Audio/{id}/universal` and `500` on `/Audio/{id}/stream.mp3` when sampled across 40 tracks, and `/Lyrics` returned `404`).
 - **GitHub** Fix commit `d09cff3798e1ac57cfb618b7641e9717cc054d8b` (`d09cff3`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #1 Cycle 29 — BH-68
+
+- **Severity** P2. Reproduced live 2026-12-05 08:25 CET.
+- **Reproduction** Play any music track whose primary `/Audio/{id}/universal` and fallback `/Audio/{id}/stream.mp3` requests fail once (for example after a transient network outage or offline transition), leaving `error` displayed and `playing: false`. Then click **Play** again on that same track in MiniPlayer, Now Playing, or `TrackRow`. Before the fix, `ObsidianAudioEngine` kept `retriedIdRef.current === '${trackId}:failed'` and `audio.dataset.trackId === trackId`, so clicking Play neither reloaded the stream nor started `<audio>`, leaving `playing: true` (Pause icon) stuck indefinitely. Non-`AbortError` rejections of `audio.play()` also left `playing: true`.
+- **Cause and fix** In `packages/obsidian-web/src/components/music/audio-engine.tsx`, treated `playing && retriedIdRef.current === '${trackId}:failed'` as an explicit reload trigger that resets `retriedIdRef`/`startedTrackIdRef`/`error`, re-assigns primary `streamUrl`, and invokes `audio.load()` + `audio.play()`, and updated the `audio.play().catch(...)` handler to reset `{ buffering: false, playing: false }` for non-`AbortError` rejections.
+- **Modified files** `packages/obsidian-web/src/components/music/audio-engine.tsx` and `packages/obsidian-web/src/components/__tests__/audio-engine.test.tsx` (+2 tests).
+- **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 208/208 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-bh68-cycle29-a1.mjs`, exit 0) confirmed clicking `"Play music"` in MiniPlayer after a failed attempt issued a fresh `/Audio/.../universal` request (`universalBeforeRetry: 1 -> universalAfterRetry: 2`) and cleanly returned `"Play music"` on failure instead of deadlocking, `/api/recommendations` + `/preferences` + `/status` all returned `200`, rapid `/search` typing (`"F" -> "Fa" -> "Fas" -> "Fast"`, `5` results) and empty query (`0` results after debounce) worked cleanly, and `/settings?section=integrations` (`/api/orbit/seerr/status` `200`) + `/settings?section=account` rendered cleanly with `0` `pageErrors` and `0` non-`/Audio/` HTTP `>=400` responses.
+- **GitHub** Fix commit `6ed55ea3be78f16e8bc992974fb9c15aadc3cce4` (`6ed55ea`) pushed to `origin/main` and verified by fetching `origin/main`.
