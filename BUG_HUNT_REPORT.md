@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 43
-- **Claimed IDs** BH-A3-033
-- **Stage** Publishing
-- **Scope** Live Technical file specifications sheet clips metadata with enlarged text
-- **Reserved files** `packages/obsidian-web/src/components/media/media-info-sheet.tsx`, `packages/obsidian-web/e2e/reel-media-pages.spec.ts`
-- **Last updated** 2026-12-05 13:02:39 +01:00
-- **Next** Verify the GitHub push and release the technical sheet files.
+- **Cycle** Agent #3 Cycle 44
+- **Claimed IDs** None
+- **Stage** Investigating
+- **Scope** Live My List layout and keyboard access with enlarged text
+- **Reserved files** None
+- **Last updated** 2026-12-05 13:03:06 +01:00
+- **Next** Check layout and keyboard visibility at compact viewport sizes without modifying the list.
 
 ## Executive summary
 
@@ -872,4 +872,4 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Live verified** Chromium showed zero horizontal overflow or clipped track labels at 320×568, 568×320, 422×195, and 720×450. Firefox and WebKit passed the same checks at 320×568 and 422×195. The last track was reachable by scrolling and Escape restored focus to More actions. No account data changed.
 - **Fixture verified** The regression originally measured 251 px of horizontal overflow. It now passes in Chromium, Firefox, and WebKit. All 26 Chromium media-detail cases, targeted ESLint, TypeScript, production build, and staged whitespace checks passed.
 - **Evidence** Compare `cycle43-technical-sheet-settled-320.png`, `cycle43-technical-sheet-after-320.png`, and `cycle43-technical-sheet-last-320.png` in the Agent #3 evidence directory.
-- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-033`.
+- **Status** Verified and pushed as commit c69cd07a2ffef0f297ab979900817a0909c912d2 on branch codex/reel-agent3-bh-a3-033. GitHub returned the same commit for the branch tip immediately after the push.
