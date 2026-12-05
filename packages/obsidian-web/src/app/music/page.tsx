@@ -129,6 +129,15 @@ function MusicHomeContent() {
             </Button>
           </div>
         </div>
+        {orbitMusicQuery.isError ? (
+          <ReelCompactLoader
+            layout="inline"
+            className="mt-4"
+            error={orbitShelves.length > 0
+              ? 'Unable to refresh music picks. Showing your previous picks.'
+              : 'Unable to load music picks. Use Refresh Picks to try again.'}
+          />
+        ) : null}
       </LiquidGlassSurface>
 
       {homeQuery.isError && !home ? (

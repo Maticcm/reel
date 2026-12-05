@@ -519,6 +519,69 @@ async function startMockJellyfinMusicServer(): Promise<MockMusicEnv> {
 }
 
 test.describe('Obsidian Music & Persistent Audio Engine', () => {
+  test('reports failed picks refreshes and keeps the previous recommendations available', async ({ page }) => {
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      let pickTitle: string | null = null;
+      await page.route((url) => url.pathname === '/api/recommendations/music', (route) => {
+        if (!pickTitle) return route.fulfill({ status: 503, json: { error: 'Picks temporarily unavailable' } });
+        return route.fulfill({
+          json: {
+            domain: 'music',
+            generatedAt: 1,
+            itemCount: 1,
+            shelves: [{
+              id: 'made_for_you',
+              title: pickTitle,
+              subtitle: 'Music from your library',
+              items: [{
+                item: { Id: 'album-double', Name: 'Glass Horizons (Deluxe Edition)', Type: 'MusicAlbum' },
+                kind: 'MusicAlbum',
+                shelfId: 'made_for_you',
+                reason: 'Picked from your listening history',
+                userFeedback: null
+              }]
+            }]
+          }
+        });
+      });
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music');
+
+      const genres = page.getByRole('region', { name: 'Browse Music Genres' });
+      const alert = page.getByRole('alert').filter({ hasText: /Unable to (?:load|refresh) music picks/ });
+      const refresh = page.getByRole('button', { name: 'Refresh Picks' });
+      await expect(alert).toContainText('Unable to load music picks. Use Refresh Picks to try again.');
+      await expect(genres).toBeVisible();
+
+      pickTitle = 'Original Picks';
+      await refresh.press('Enter');
+      const shelf = page.getByTestId('orbit-music-shelf-made_for_you');
+      await expect(shelf).toContainText('Original Picks');
+      await expect(alert).toBeHidden();
+
+      pickTitle = null;
+      await refresh.press('Enter');
+      await expect(alert).toContainText('Unable to refresh music picks. Showing your previous picks.');
+      await expect(shelf).toContainText('Original Picks');
+      await expect(genres).toBeVisible();
+
+      pickTitle = 'Recovered Picks';
+      await refresh.press('Enter');
+      await expect(shelf).toContainText('Recovered Picks');
+      await expect(alert).toBeHidden();
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('clears a shared music query without losing input focus or adding a history entry', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     try {
