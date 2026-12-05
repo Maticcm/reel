@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 26 — Live Integration Hunt (https://video.maticcm.com)`
+- **Current cycle**: `Cycle 27 — Live Integration Hunt (https://video.maticcm.com)`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`
-- **Next free Bug ID for any agent**: `BH-66`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`
+- **Next free Bug ID for any agent**: `BH-67`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-65 fixed, verified (Vitest 48/48 files 202/202 tests + live Seek timeline/Ctrl+/Command Search/Tech specs/Switch profile 0 HTTP/console errors), and pushed (25f91ee) to origin/main — ready for Cycle 27` (Updated `2026-12-05 08:12 CET`)
-- **Claimed files**: `None active (BH-65 files released)`
+- **Status**: `BH-66 fixed, verified (Vitest 48/48 files 203/203 tests + live HeroBillboard/LiquidGlassSurface reduceMotionOverride + /music + /series + /settings audit 0 HTTP/console errors), and pushed (7384fe2) to origin/main — ready for Cycle 28` (Updated `2026-12-05 08:20 CET`)
+- **Claimed files**: `None active (BH-66 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -654,3 +654,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/player/player-timeline.tsx`, `packages/obsidian-web/src/components/providers.tsx`, and `packages/obsidian-web/src/components/__tests__/video-player.test.tsx` (+1 test).
 - **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 202/202 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-bh65-cycle26-a1.mjs`, exit 0) confirmed `Ctrl+/` stayed uncanceled without opening Command Search while plain `/` opened/closed it, modified shortcuts on the focused `Seek timeline` slider (`Alt+ArrowLeft`, `Alt+ArrowRight`, `Ctrl+Home`, `Meta+ArrowLeft`) bubbled uncanceled without seeking, timeline hover rendered `[data-slot="timeline-preview"]`, duration toggle switched `"1:47:41"` ↔ `"-1:47:41"`, item `More actions -> Technical file specifications` rendered stream metadata (`329` chars), and Header `Account and settings menu -> Switch profile` navigated to `/login` with `0` console errors, `0` page errors, and `0` HTTP `>=400` responses.
 - **GitHub** Fix commit `25f91ee7848ae219ebf586d381642e11b4603038` (`25f91ee`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #1 Cycle 27 — BH-66
+
+- **Severity** P3. Verified in code & live standalone build 2026-12-05 08:19 CET.
+- **Reproduction** Enable **Settings -> General -> Reduce motion** (`#pref-reduce-motion` / `reduceMotionOverride: true`) without OS-level `prefers-reduced-motion: reduce`, then open `/` on a desktop viewport (`>=1024px`). Before the fix, `HeroBillboard`, `LiquidGlassSurface`, and `ContextualIconSwap` checked only `useReducedMotion()` / `window.matchMedia('(prefers-reduced-motion: reduce)')`, so `HeroBillboard` kept auto-rotating every 9 seconds, running `translate3d(...)` scroll parallax, and rendering the Pause rotation control, while `LiquidGlassSurface` kept optical SVG refraction active.
+- **Cause and fix** Combined `usePreferencesStore((s) => s.reduceMotionOverride)` with `useReducedMotion()` in `packages/obsidian-web/src/components/media/hero-billboard.tsx` (also clearing inline parallax transform and hiding the Pause/Resume toggle while keeping manual slide dots active) and in `ContextualIconSwap` (`packages/obsidian-web/src/components/obsidian/motion-primitives.tsx`). Updated `packages/obsidian-web/src/components/obsidian/liquid-glass.tsx` (`supportsOpticalSvgRefraction`, `subscribeReducedMotion`, and `useOpticalRefraction` with optional store-method guards) so optical SVG refraction honors `reduceMotionOverride`.
+- **Modified files** `packages/obsidian-web/src/components/media/hero-billboard.tsx`, `packages/obsidian-web/src/components/obsidian/liquid-glass.tsx`, `packages/obsidian-web/src/components/obsidian/motion-primitives.tsx`, and `packages/obsidian-web/src/components/__tests__/ui-components.test.tsx` (+1 test).
+- **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 203/203 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-bh66-cycle27-a1.mjs`, exit 0) confirmed baseline `HeroBillboard` parallax (`translate3d(0px, 28.6px, 0px)` at `scrollY=300`) and Pause button disappeared when `#pref-reduce-motion` was toggled on (both across SPA Home navigation and full `page.reload()`), manual slide switching worked across 5 hero slides, `0` `.obsidian-glass-refract` elements rendered, toggling `#pref-reduce-motion` back off cleanly restored state, and live `/music` (`57` album links), `/music/search`, `/music/favorites`, `/music/playlists`, `/series` Genre `"Action & Adventure"` filter -> series detail, `/settings?section=personalization`, and `/settings?section=updates` non-admin fallback completed with `0` console errors, `0` page errors, and `0` HTTP `>=400` responses.
+- **GitHub** Fix commit `7384fe2bcc4b08765995efae72f7073b0a4a4e6c` (`7384fe2`) pushed to `origin/main` and verified by fetching `origin/main`.
