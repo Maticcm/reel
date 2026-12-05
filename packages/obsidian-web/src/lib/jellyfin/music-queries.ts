@@ -514,6 +514,7 @@ export async function fetchMusicGenreDetail(
 }
 
 export interface MusicSearchData {
+  failedCategories: string[];
   tracks: BaseItemDto[];
   albums: BaseItemDto[];
   artists: BaseItemDto[];
@@ -528,13 +529,13 @@ export async function fetchMusicSearch(
 ): Promise<MusicSearchData> {
   const clean = term.trim();
   if (!clean) {
-    return { tracks: [], albums: [], artists: [], playlists: [] };
+    return { tracks: [], albums: [], artists: [], playlists: [], failedCategories: [] };
   }
 
   const libraryApi = getLibraryApi(api);
   const artistApi = getArtistApi(api);
 
-  const [tracksRes, albumsRes, artistsRes, playlistsRes] = await Promise.all([
+  const results = await Promise.allSettled([
     libraryApi.getItems(
       {
         userId,
@@ -559,17 +560,15 @@ export async function fetchMusicSearch(
       },
       { signal }
     ),
-    artistApi
-      .getArtists(
-        {
-          userId,
-          searchTerm: clean,
-          enableUserData: true,
-          limit: 18
-        },
-        { signal }
-      )
-      .catch(() => null),
+    artistApi.getArtists(
+      {
+        userId,
+        searchTerm: clean,
+        enableUserData: true,
+        limit: 18
+      },
+      { signal }
+    ),
     libraryApi.getItems(
       {
         userId,
@@ -584,17 +583,37 @@ export async function fetchMusicSearch(
     )
   ]);
 
+  signal?.throwIfAborted();
+  for (const result of results) {
+    if (result.status === 'rejected' && isAxiosError(result.reason) && result.reason.response?.status === 401) {
+      throw result.reason;
+    }
+  }
+  const [tracksRes, albumsRes, artistsRes, playlistsRes] = results;
+  if (tracksRes.status === 'rejected' && results.every((result) => result.status === 'rejected')) {
+    throw tracksRes.reason;
+  }
+
+  const failedCategories = Object.entries({
+    Songs: tracksRes,
+    Albums: albumsRes,
+    Artists: artistsRes,
+    Playlists: playlistsRes
+  }).flatMap(([category, result]) => result.status === 'rejected' ? [category] : []);
+  const getItems = (result: typeof tracksRes) =>
+    result.status === 'fulfilled' ? result.value.data.Items ?? [] : [];
   const symbolOnly = isSymbolOnlySearch(clean);
   const filterItems = (items: BaseItemDto[]) =>
     symbolOnly ? items.filter((item) => matchesLiteralSymbolQuery(item, clean)) : items;
 
   return {
-    tracks: filterItems(tracksRes.data.Items ?? []),
-    albums: filterItems(albumsRes.data.Items ?? []),
-    artists: filterItems(artistsRes?.data.Items ?? []),
+    tracks: filterItems(getItems(tracksRes)),
+    albums: filterItems(getItems(albumsRes)),
+    artists: filterItems(getItems(artistsRes)),
     playlists: filterItems(
-      (playlistsRes.data.Items ?? []).filter((p) => !p.MediaType || p.MediaType === MediaType.Audio)
-    )
+      getItems(playlistsRes).filter((p) => !p.MediaType || p.MediaType === MediaType.Audio)
+    ),
+    failedCategories
   };
 }
 

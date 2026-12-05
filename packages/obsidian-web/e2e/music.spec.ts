@@ -650,6 +650,57 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
     }
   });
 
+  test('keeps music search results visible when a category fails and recovers on retry', async ({ page }) => {
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      let failSearch = true;
+      await page.route((url) => {
+        if (url.origin !== mock.url) return false;
+        const term = url.searchParams.get('searchTerm');
+        return (term === 'Harbor' && url.pathname === '/Artists')
+          || (term === 'Glass Horizons' && url.searchParams.get('includeItemTypes') === 'MusicAlbum')
+          || (term === 'missing-note-123' && (/\/Items$/.test(url.pathname) || url.pathname === '/Artists'));
+      }, (route) => failSearch ? route.fulfill({ status: 503 }) : route.continue());
+
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+
+      await page.goto('/music/search?q=Harbor');
+      const partialError = page.getByRole('alert').filter({ hasText: 'Some music results are unavailable' });
+      await expect(partialError).toContainText('Artists');
+      const song = page.getByRole('button', { name: 'Play Harbor Fog' });
+      await expect(song).toBeVisible();
+      failSearch = false;
+      await partialError.getByRole('button', { name: 'Retry' }).click();
+      await expect(page.getByRole('region', { name: 'Artists' }).getByText('Harbor Strings')).toBeVisible();
+      await expect(partialError).toBeHidden();
+      await expect(song).toBeVisible();
+
+      failSearch = true;
+      const input = page.getByRole('textbox', { name: 'Search music library' });
+      await input.fill('Glass Horizons');
+      await expect(partialError).toContainText('Albums');
+      const emptyState = page.getByText(/^No music matches/);
+      await expect(emptyState).toBeHidden();
+
+      await input.fill('missing-note-123');
+      const fullError = page.getByRole('alert').filter({ hasText: 'Unable to search your music library' });
+      await expect(fullError).toBeVisible();
+      await expect(emptyState).toBeHidden();
+      failSearch = false;
+      await fullError.getByRole('button', { name: 'Retry' }).click();
+      await expect(emptyState).toBeVisible();
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('waits for one playlist move before accepting another', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     const moveStarted = Promise.withResolvers<void>();

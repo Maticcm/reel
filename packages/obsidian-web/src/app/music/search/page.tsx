@@ -81,6 +81,9 @@ function MusicSearchContent({ initialParam }: { initialParam: string }) {
   });
 
   const data = debounced.length >= 1 && !searchQuery.isError ? searchQuery.data : undefined;
+  const failedCategories = searchQuery.isPlaceholderData ? [] : data?.failedCategories ?? [];
+  const hasPartialFailure = failedCategories.length > 0;
+  const showSearchError = debounced && searchQuery.isError && !searchQuery.isFetching;
   const hasResults =
     (data?.tracks.length ?? 0) > 0 ||
     (data?.albums.length ?? 0) > 0 ||
@@ -146,26 +149,38 @@ function MusicSearchContent({ initialParam }: { initialParam: string }) {
         <Skeleton className="h-64 w-full rounded-[var(--radius-panel)]" />
       ) : null}
 
-      {debounced && searchQuery.isError && !searchQuery.isFetching ? (
+      {showSearchError || hasPartialFailure ? (
         <LiquidGlassSurface
           tier="subtle"
           glassQuality={glassQuality}
           role="alert"
           className="rounded-[var(--radius-panel)] border border-error/35 p-8 text-center space-y-3"
         >
-          <p className="text-base font-medium text-error">Unable to search your music library</p>
-          <p className="text-sm text-text-muted">
-            {searchQuery.error instanceof Error
-              ? searchQuery.error.message
-              : 'Check your Jellyfin connection and try again.'}
+          <p className="text-base font-medium text-error">
+            {hasPartialFailure ? 'Some music results are unavailable' : 'Unable to search your music library'}
           </p>
-          <Button type="button" variant="secondary" size="sm" onClick={() => void searchQuery.refetch()}>
+          <p className="text-sm text-text-muted">
+            {hasPartialFailure ? (
+              <>Could not load {failedCategories.join(', ')}.</>
+            ) : searchQuery.error instanceof Error ? (
+              searchQuery.error.message
+            ) : (
+              'Check your Jellyfin connection and try again.'
+            )}
+          </p>
+          <Button
+            type="button"
+            variant="secondary"
+            size="sm"
+            disabled={searchQuery.isFetching}
+            onClick={() => void searchQuery.refetch()}
+          >
             Retry
           </Button>
         </LiquidGlassSurface>
       ) : null}
 
-      {debounced && !searchQuery.isLoading && !searchQuery.isError && !hasResults ? (
+      {debounced && !searchQuery.isLoading && !searchQuery.isError && !searchQuery.isPlaceholderData && !hasPartialFailure && !hasResults ? (
         <LiquidGlassSurface
           tier="subtle"
           glassQuality={glassQuality}
