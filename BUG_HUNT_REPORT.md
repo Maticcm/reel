@@ -11,13 +11,13 @@
 > Live lock updated by each agent before claiming bugs, running tests, or committing. Any parallel agent should claim bug IDs starting at **Next free Bug ID** and avoid editing files listed under **Claimed files**.
 
 - **Active agent**: `A1 — Antigravity (Main Loop)`
-- **Current cycle**: `Cycle 29 — Live Integration Hunt (https://video.maticcm.com)`
+- **Current cycle**: `Cycle 30 — Live Integration Hunt (https://video.maticcm.com)`
 - **Claimed Bug ID**: `None active`
-- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`
-- **Next free Bug ID for any agent**: `BH-69`
+- **Last completed bug IDs**: `BH-46`, `BH-47`, `BH-48`, `BH-49`, `BH-50`, `BH-51`, `BH-52`, `BH-53`, `BH-54`, `BH-55`, `BH-56`, `BH-57`, `BH-58`, `BH-59`, `BH-60`, `BH-61`, `BH-62`, `BH-63`, `BH-64`, `BH-65`, `BH-66`, `BH-67`, `BH-68`, `BH-69`
+- **Next free Bug ID for any agent**: `BH-70`
 - **Git operation lock**: `Free` (mutex: `reel-bug-hunt-git.lock` in `git rev-parse --git-common-dir`)
-- **Status**: `BH-68 fixed, verified (Vitest 48/48 files 208/208 tests + live audio retry, ORBIT 200s, Seerr status 200, rapid /search & empty state, /settings account & integrations), and pushed (6ed55ea) to origin/main — ready for Cycle 30` (Updated `2026-12-05 08:34 CET`)
-- **Claimed files**: `None active (BH-68 files released)`
+- **Status**: `BH-69 fixed, verified (Vitest 48/48 files 209/209 tests + live Command Search aria-describedby & option nav, Stream.vtt & Stream.ass 200s, Settings Sign out flow), and pushed (fa337a3) to origin/main — ready for Cycle 31` (Updated `2026-12-05 08:39 CET`)
+- **Claimed files**: `None active (BH-69 files released)`
 - **Safe untouched surfaces for parallel agents**:
   - `packages/obsidian-web/src/components/player/player-menus.tsx`
   - `packages/obsidian-web/src/orbit/candidates/**`, `src/orbit/profiles/**`, `src/orbit/ranking/**`
@@ -681,3 +681,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/src/components/music/audio-engine.tsx` and `packages/obsidian-web/src/components/__tests__/audio-engine.test.tsx` (+2 tests).
 - **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 208/208 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-bh68-cycle29-a1.mjs`, exit 0) confirmed clicking `"Play music"` in MiniPlayer after a failed attempt issued a fresh `/Audio/.../universal` request (`universalBeforeRetry: 1 -> universalAfterRetry: 2`) and cleanly returned `"Play music"` on failure instead of deadlocking, `/api/recommendations` + `/preferences` + `/status` all returned `200`, rapid `/search` typing (`"F" -> "Fa" -> "Fas" -> "Fast"`, `5` results) and empty query (`0` results after debounce) worked cleanly, and `/settings?section=integrations` (`/api/orbit/seerr/status` `200`) + `/settings?section=account` rendered cleanly with `0` `pageErrors` and `0` non-`/Audio/` HTTP `>=400` responses.
 - **GitHub** Fix commit `6ed55ea3be78f16e8bc992974fb9c15aadc3cce4` (`6ed55ea`) pushed to `origin/main` and verified by fetching `origin/main`.
+
+### Agent #1 Cycle 30 — BH-69
+
+- **Severity** P3. Verified in code & live standalone build 2026-12-05 08:39 CET.
+- **Reproduction** Parse a WebVTT/SRT subtitle cue containing literal angle brackets such as `"If x < 5 and y > 2, pick <i>A</i>."` or `<lt>3` alongside cues whose ID starts with `NOTE-1` or `STYLE_2`, or open Command Search (`/` or `Ctrl+K`) and inspect `aria-describedby` on the Radix `[role="dialog"]`. Before the fix, `parseLineTokens` stripped everything between literal `<` and `>`, `parseSubtitleText` dropped cues whose identifier started with `NOTE`/`STYLE`/`REGION`/`WEBVTT`, and `CommandSearchModal` omitted `<DialogDescription>`.
+- **Cause and fix** In `packages/obsidian-web/src/lib/subtitles/caption-parser.ts`, narrowed tag splitting to valid WebVTT/SRT markup (`i`, `b`, `u`, `v`, `c`, `lang`, `ruby`, `rt`, `font`) and inline timestamps (`<HH:MM:SS.mmm>`), preserving literal `<...>` dialogue, and required whitespace/end-of-line after `WEBVTT|NOTE|STYLE|REGION` block prefixes. In `packages/obsidian-web/src/components/search/command-search-modal.tsx`, added an accessible screen-reader `<DialogDescription>`.
+- **Modified files** `packages/obsidian-web/src/lib/subtitles/caption-parser.ts`, `packages/obsidian-web/src/components/search/command-search-modal.tsx`, and `packages/obsidian-web/src/lib/subtitles/__tests__/reel-captions.test.ts` (+1 test).
+- **Verification** Local checks passed after the final edit (`tsc --noEmit` 0 errors, `eslint .` 0 errors, Vitest **48/48 files, 209/209 tests**, `pnpm build:worker` 37 JS modules). Standalone live verification against the configured test server (`live-bh69-cycle30-a1.mjs`, exit 0) confirmed `/` Command Search dialog resolved `aria-describedby` to `"Search movies, series, episodes, and music across your Jellyfin library."` and navigated cleanly via its `"Fast"` `[role="option"]`, `/watch/e389ee1a17248211323fe4fccef670e9` loaded `Stream.vtt` (HTTP `200`, `4` English subtitle tracks), `/watch/08e2907cc0fdb5109bbc547966b3a21d` loaded `Stream.ass` (HTTP `200`, `12` track buttons), and Settings -> Account `Sign out` -> Cancel stayed signed in -> Confirm redirected to `/login` with `0` console errors, `0` page errors, and `0` HTTP `>=400` responses (observation for Cycle 31: `reel-caption-stage` rendered `""` across `t=35..150` on both episodes despite HTTP `200` subtitle fetches).
+- **GitHub** Fix commit `fa337a3a76d31748532b8b5e8c75e99e3dbaab4e` (`fa337a3`) pushed to `origin/main` and verified by fetching `origin/main`.
