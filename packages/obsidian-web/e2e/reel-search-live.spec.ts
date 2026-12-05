@@ -1,28 +1,26 @@
 import { expect, test } from '@playwright/test';
 
-test.use({ trace: 'off', screenshot: 'off' });
+test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 test('live test profile: exact, partial, typo, metadata filters and mobile keyboard search', async ({
   page
 }) => {
-  test.skip(
-    !process.env.REEL_LIVE_SERVER_URL,
-    'Set REEL_LIVE_SERVER_URL to enable read-only live search.'
-  );
+  const { REEL_LIVE_SERVER_URL: server, REEL_LIVE_USER: username, REEL_LIVE_PASSWORD: password } = process.env;
+  test.skip(!server || !username || !password, 'Set REEL_LIVE_SERVER_URL, REEL_LIVE_USER, and REEL_LIVE_PASSWORD to run this live check.');
   test.setTimeout(120000);
   page.setDefaultTimeout(12000);
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.route('**/api/runtime-config', (route) =>
     route.fulfill({
-      json: { defaultServerUrls: [process.env.REEL_LIVE_SERVER_URL], allowServerSelection: true }
+      json: { defaultServerUrls: [server], allowServerSelection: true }
     })
   );
   await page.goto('/login');
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled({
     timeout: 20000
   });
-  await page.getByLabel('Username', { exact: true }).fill('test');
-  await page.locator('input[name=password]').fill('test');
+  await page.getByLabel('Username', { exact: true }).fill(username!);
+  await page.locator('input[name=password]').fill(password!);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.waitForURL('/', { timeout: 20000 });
   // Exercise Reel's actual client navigation rather than forcibly reloading the

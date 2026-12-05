@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
 
-test.use({ trace: 'off', screenshot: 'off' });
+test.use({ trace: 'off', screenshot: 'off', video: 'off' });
 test('real accessible detail routes, metadata, seasons and episodes', async ({ page, context }) => {
-  test.skip(!process.env.REEL_LIVE_SERVER_URL, 'Set REEL_LIVE_SERVER_URL for live item checks.');
+  const { REEL_LIVE_SERVER_URL: server, REEL_LIVE_USER: username, REEL_LIVE_PASSWORD: password } = process.env;
+  test.skip(!server || !username || !password, 'Set REEL_LIVE_SERVER_URL, REEL_LIVE_USER, and REEL_LIVE_PASSWORD to run this live check.');
   test.setTimeout(180000);
   if (test.info().project.name !== 'chromium')
     test
@@ -15,15 +16,15 @@ test('real accessible detail routes, metadata, seasons and episodes', async ({ p
       });
   await page.route('**/api/runtime-config', (route) =>
     route.fulfill({
-      json: { defaultServerUrls: [process.env.REEL_LIVE_SERVER_URL], allowServerSelection: true }
+      json: { defaultServerUrls: [server], allowServerSelection: true }
     })
   );
   await page.goto('/login');
   await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled({
     timeout: 20000
   });
-  await page.getByLabel('Username', { exact: true }).fill('test');
-  await page.locator('input[name=password]').fill('test');
+  await page.getByLabel('Username', { exact: true }).fill(username!);
+  await page.locator('input[name=password]').fill(password!);
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await page.waitForURL('/', { timeout: 20000 });
   await page.getByRole('button', { name: 'Search library', exact: true }).click();
