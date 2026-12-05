@@ -544,6 +544,57 @@ test.describe('Obsidian Music & Persistent Audio Engine', () => {
     }
   });
 
+  test('returns to the track menu button after closing Add to Playlist', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const mock = await startMockJellyfinMusicServer();
+    try {
+      await page.route('**/api/runtime-config', (route) => route.fulfill({
+        json: { defaultServerUrls: [mock.url], allowServerSelection: true }
+      }));
+      await page.goto('/login');
+      await page.getByRole('textbox', { name: 'Username' }).fill('listener');
+      await page.getByRole('textbox', { name: 'Password' }).fill('pass123');
+      await page.getByRole('button', { name: /sign in/i }).click();
+      await page.waitForURL('**/');
+      await page.goto('/music/album/album-double');
+
+      const trigger = page.getByRole('button', { name: 'More actions for Telemetry One', exact: true });
+      const menu = page.getByRole('menu');
+      const dialog = page.getByRole('dialog', { name: 'Add to Playlist', exact: true });
+      const menuSurface = page.locator('[data-slot="dropdown-menu-content"]');
+      await page.addStyleTag({
+        content: '[data-slot="dropdown-menu-content"][data-state="closed"] { animation-duration: 600ms !important; }'
+      });
+      for (const dismiss of ['Escape', 'Close']) {
+        await trigger.press('Enter');
+        await expect(menu.getByRole('menuitem', { name: 'Play Next', exact: true })).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await expect(menu.getByRole('menuitem', { name: 'Add to Queue', exact: true })).toBeFocused();
+        await page.keyboard.press('ArrowDown');
+        await expect(menu.getByRole('menuitem', { name: /^Add to Playlist/ })).toBeFocused();
+        await page.keyboard.press('Enter');
+        await expect(dialog.getByRole('textbox', { name: 'New playlist name' })).toBeFocused();
+        await expect(menuSurface).toHaveCount(0);
+        if (dismiss === 'Escape') {
+          await page.keyboard.press('Escape');
+        } else {
+          await dialog.getByRole('button', { name: 'Close', exact: true }).press('Enter');
+        }
+        await expect(dialog).toBeHidden();
+        await expect(trigger).toBeFocused();
+      }
+
+      const albumAction = page.getByRole('button', { name: 'Add to Playlist', exact: true });
+      await albumAction.press('Enter');
+      await expect(dialog.getByRole('textbox', { name: 'New playlist name' })).toBeFocused();
+      await page.keyboard.press('Escape');
+      await expect(dialog).toBeHidden();
+      await expect(albumAction).toBeFocused();
+    } finally {
+      await mock.close();
+    }
+  });
+
   test('waits for one playlist move before accepting another', async ({ page }) => {
     const mock = await startMockJellyfinMusicServer();
     const moveStarted = Promise.withResolvers<void>();

@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useQueryClient } from '@tanstack/react-query';
 import type { BaseItemDto } from '@jellyfin/sdk/lib/generated-client';
@@ -73,6 +73,7 @@ export function TrackRow({
   const setTrackFavorite = useMusicPlayerStore((s) => s.setTrackFavorite);
 
   const [playlistOpen, setPlaylistOpen] = useState(false);
+  const moreActionsRef = useRef<HTMLButtonElement>(null);
   const [favOverride, setFavOverride] = useState<{
     id: string;
     base: boolean;
@@ -240,6 +241,7 @@ export function TrackRow({
               variant="ghost"
               size="icon"
               type="button"
+              ref={moreActionsRef}
               aria-label={`More actions for ${track.Name}`}
               className="shrink-0 text-text-secondary hover:bg-white/10 hover:text-text-primary"
             >
@@ -310,6 +312,7 @@ export function TrackRow({
           onOpenChange={setPlaylistOpen}
           trackIds={[track.Id]}
           trackLabel={track.Name ?? undefined}
+          returnFocusRef={moreActionsRef}
         />
       ) : null}
     </>

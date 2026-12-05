@@ -37,13 +37,13 @@
 
 ### Agent #3 coordination
 
-- **Cycle** Agent #3 Cycle 8
-- **Claimed IDs** None
-- **Stage** Main branch integration
-- **Scope** Responsive global search overlay at small visual viewport heights
-- **Reserved files** None
-- **Last updated** 2026-12-04 22:45:56 +01:00
-- **Next** Open the empty search overlay and resize to a keyboard-sized viewport, then check the close button and input.
+- **Cycle** Agent #3 Cycle 27
+- **Claimed IDs** BH-A3-021
+- **Stage** Verified and preparing the GitHub push
+- **Scope** Track menu loses focus after Add to Playlist closes
+- **Reserved files** packages/obsidian-web/src/components/music/track-row.tsx, packages/obsidian-web/src/components/music/add-to-playlist-dialog.tsx, packages/obsidian-web/e2e/music.spec.ts
+- **Last updated** 2026-12-05 07:35:11 +01:00
+- **Next** Push the independently verified fix and update its report entry.
 
 ## Executive summary
 
@@ -609,3 +609,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Modified files** `packages/obsidian-web/e2e/reel-items-live.spec.ts` and `packages/obsidian-web/e2e/reel-search-live.spec.ts`.
 - **Verification** Both suites skipped with empty, URL-only, and URL-plus-user configurations. The source check verified runtime inputs in all three opt-in live suites. With the full environment supplied privately, the live search suite passed before and after synchronizing the remote branch. The Chromium search fixtures passed 7/7, plus TypeScript, targeted ESLint, and diff checks. The items suite was verified for its opt-in gate. Playback actions from that suite were outside this check.
 - **GitHub** Fix `4d22b4f371d80461e76ec7d9bf3c2f00fdae9582` pushed to `origin/main` and verified by fetching the remote branch.
+
+### BH-A3-021 | Restore the track menu button after Add to Playlist closes
+
+- **Severity** Medium. On tablet and desktop, Escape or Close after opening Add to Playlist from a track menu could leave keyboard focus on the page body.
+- **Cause and fix** When the dialog opens during the menu exit, generic restoration can capture the transient menu item. The row now supplies the original More actions button as the dialog's return target. The album-wide direct trigger continues to use the dialog's built-in focus restoration.
+- **Live verified** Add to Playlist opened via keyboard and restored focus to the same track button at 320×568, 568×320, 768×1024, and 1440×900. The dialog fit each viewport. No playlist changes were submitted.
+- **Fixture verified** A longer menu exit animation made the focus loss reproducible before the change. The new test checks Escape and Close, and verifies the album-wide direct trigger. It passed in Chromium, Firefox, and WebKit. All four Chromium music tests, targeted ESLint, TypeScript, the production build, and the staged whitespace check passed.
+- **Files and evidence** Changed `packages/obsidian-web/src/components/music/track-row.tsx`, `packages/obsidian-web/src/components/music/add-to-playlist-dialog.tsx`, and `packages/obsidian-web/e2e/music.spec.ts`. Agent #3 evidence includes `BH-A3-021-before` and `cycle27-after-playlist-focus-1440.png`.
+- **Status** Verified. Publishing to `codex/reel-agent3-bh-a3-021`.
