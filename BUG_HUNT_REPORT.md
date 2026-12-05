@@ -26,13 +26,13 @@
 
 ### Agent #2 coordination
 
-- **Cycle** Agent #2 Cycle 39
-- **Claimed IDs** BH-A2-039 reserved pending reproduction
+- **Cycle** Agent #2 Cycle 40
+- **Claimed IDs** BH-A2-040 reserved pending reproduction
 - **Stage** Investigating
-- **Scope** Live movie details recovery after an interrupted metadata request
+- **Scope** Live movie details when optional recommendations fail
 - **Reserved files** None. Read-only investigation.
-- **Last updated** 2026-12-05 12:21:27 +01:00
-- **Next** Interrupt the browser request for movie metadata, then test the visible recovery action without starting playback.
+- **Last updated** 2026-12-05 12:25:51 +01:00
+- **Next** Interrupt the optional recommendations read and verify the core detail and actions remain usable.
 - **Shared Git lock** Open `reel-bug-hunt-git.lock` inside the directory returned by `git rev-parse --git-common-dir` using an exclusive Windows file handle (`FileMode.OpenOrCreate`, `FileShare.None`). Hold it across fetch, staging, staged-diff review, commit, push, and remote verification. Release by closing the handle.
 
 ### Agent #3 coordination
@@ -765,3 +765,12 @@ Custom Jellyfin server selection remains available by default for self-hosting. 
 - **Result** A 43-character title and the action controls fit horizontally at both sizes. The More actions control received a real tap after scrolling into view, and Escape closed the menu. The browser reported no horizontal document overflow.
 - **Verification** One Playwright Chromium touch-viewport probe against live Jellyfin passed in 4.6s. The check opened and dismissed the action menu without activating a library or playback action.
 - **GitHub** Report-only cycle. No product defect was confirmed.
+
+### Agent #2 Cycle 39 — BH-A2-039
+
+- **Severity** P2. Reproduced 2026-12-05 CET.
+- **Reproduction** Load a movie, go back to Movies, and reopen it after its metadata cache has aged. Interrupt the metadata refresh in the browser. Reel replaces the already loaded title with the full-page unavailable state. A cold-load interruption recovered with the existing Retry button.
+- **Cause and fix** The detail page used the same fallback for initial loading errors and failed refreshes. It now keeps fully loaded details visible during transport or temporary HTTP failures and offers inline Retry. Missing titles, failed authorization, and the initial failure still use the existing unavailable state.
+- **Modified files** `packages/obsidian-web/src/components/media/detail/media-detail-page.tsx` and `packages/obsidian-web/e2e/reel-media-pages.spec.ts`.
+- **Verification** The fixture and live browser probe reproduced loss of the cached detail. The final live probes recovered both cached and cold movie details in the original route. Chromium media detail tests passed 22/22. Firefox and WebKit passed the focused 503 recovery and 403 denial checks. Twelve supporting unit tests, TypeScript, targeted ESLint, and diff checks passed. The first verification changed the fault while an automatic refetch was active, allowing recovery before the manual click. The final test waits for Retry to become enabled. Fault injection was confined to the browser.
+- **GitHub** Fix `f8b759fda217c4c35d183dcf6b3ac487777790c2` pushed to `origin/main` and verified by fetching the remote branch.
